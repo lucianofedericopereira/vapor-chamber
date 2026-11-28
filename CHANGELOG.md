@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## v1.38.0 - 2026-11-28
 
 Aligned with Vue 3.6.0-rc.17: 28 commits, every diff read. One fix in development builds only; production builds are byte-identical. Two tests moved with Vue: the Vapor server render's range marker, and the manual's `inline` rule, whose failure without it is now silent. `ab:vue` against rc.16 reads the same on both reactivity workloads (log 36.F60).
 
