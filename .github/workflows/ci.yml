@@ -87,7 +87,10 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - run: npm ci --workspaces=false --include-workspace-root
+      # The workspaces, not only the root: the suite type-checks the examples'
+      # SFCs (tests/check-sfc-types.test.ts), which resolves the self-link and
+      # their dependencies. Without them 9 of its 10 tests fail.
+      - run: npm ci
       - run: npm run gate
       - run: npm run loc
 
@@ -109,15 +112,16 @@ jobs:
         with:
           node-version: 24.22.2
           cache: npm
-      - run: npm ci --workspaces=false --include-workspace-root
+      - run: npm ci
       - run: npm run test:run
       - run: npm run test:vapor
       - run: node scripts/check-size.mjs
 
   examples:
-    # The example builds, with their workspaces installed: the one job whose
-    # install differs. Not in the local gate: an example build belongs to the
-    # alignment cycle (scripts/gate.mjs).
+    # The example builds, with their workspaces installed. The suite type-checks
+    # the examples' SFCs, so check and node24 install the workspaces too; the
+    # browser job is the one that installs only the root. Not in the local gate:
+    # an example build belongs to the alignment cycle (scripts/gate.mjs).
     name: examples
     needs: [receipt]
     if: ${{ !cancelled() && needs.receipt.outputs.examples != 'true' }}
