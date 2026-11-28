@@ -203,8 +203,9 @@ does, which a test cannot:
 - `check` runs the local gate itself (`npm run gate`), then the LOC report: the same twelve steps,
   so green locally and green in CI are one definition. The build comes from `prepare` at install.
 - `node24` repeats the build, both test projects and the size budgets on Node 24, after `check`.
-- The example builds and the browser suite are their own jobs, because each needs a different
-  install. The perf A/B runs only by hand (Actions, Run workflow, `perf-base`).
+- The example builds and the browser suite are their own jobs: `examples` needs the workspaces,
+  `browser` needs Chromium and installs only the root. The perf A/B runs only by hand (Actions,
+  Run workflow, `perf-base`).
 - A pushed gate receipt (`npm run push:gated`) skips each of these jobs it already covered for the
   same tree; see "Push with the gate's receipt" above.
 - The suite is the same under coverage: the timing loops run only with `VC_TIMING=1`
@@ -221,8 +222,10 @@ which aliases `vue` to a build that includes Vapor (its header says why). The ro
 outlet's acceptance guards live there. `npm test` runs both projects back to back. Run
 `test:vapor` after `build`, since its size guard measures a real production bundle.
 
-The `examples/` workspaces sit outside that gate. They build against the working tree on demand.
-`examples/apps/exo-astro` takes the same `engines` range as the library. It has no directive scanner of its
+The `examples/` workspaces are installed by `check`, `node24` and `examples`, because the gate's
+suite type-checks the examples' SFCs (`tests/check-sfc-types.test.ts`); `browser` installs only the
+root. Their builds run on demand, outside the gate. `examples/apps/exo-astro` takes the same
+`engines` range as the library. It has no directive scanner of its
 own (it uses the library's page bindings, which the suite covers), so `npm test` from the root
 does not exercise that example's code.
 
