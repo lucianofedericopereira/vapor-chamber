@@ -1,7 +1,7 @@
 /**
  * `vapor-chamber/vapor` (src/vapor.ts) wires a real Vapor registry by static import, under the with-vapor `vue` alias.
  * Why: the runtime probe is a bare dynamic `import()` that cannot resolve in a production bundle, so without the static wiring `createVaporChamberApp()` would throw "No Vue detected" in a built Vapor app.
- * Shows: the registry is seeded during module evaluation, a Vapor app mounts with no `configureVue()` call, root props follow Vue's raw-props contract, and the KeepAlive guard keeps a dispatch into a deactivated view out of command history.
+ * Shows: the registry is seeded during module evaluation, `useInstanceInfo` arrives with it (the KeepAlive guard makes no Vue warning inside `app.runWithContext()`), a Vapor app mounts with no `configureVue()` call, root props follow Vue's raw-props contract, and the KeepAlive guard keeps a dispatch into a deactivated view out of command history.
  * See: tests/vapor-sfc-prod-detection.test.ts, tests/vapor/vapor-subpath-at-module-scope.ts, tests/vue-subpath-wiring-fixture.test.ts
  */
 
@@ -11,6 +11,12 @@ describe('vapor-chamber/vapor under a real with-vapor Vue', () => {
   it('seeds the registry during module evaluation, before any probe could settle', async () => {
     const { vaporReadyAtModuleScope } = await import('./vapor-subpath-at-module-scope');
     expect(vaporReadyAtModuleScope).toBe(true);
+  });
+
+  // Vue 3.6.0-rc.17's useInstanceInfo() tells a setup from app.runWithContext(); the guard reads it only if /vapor wires it (log 36.F60).
+  it('wires useInstanceInfo statically: the guard makes no Vue warning inside runWithContext', async () => {
+    const { hookWarningsAtModuleScope } = await import('./keepalive-guard-at-module-scope');
+    expect(hookWarningsAtModuleScope).toEqual([]);
   });
 
   it('mounts a real Vapor app with no configureVue() call in user code', async () => {

@@ -91,3 +91,10 @@ demo-app/
 # but the pattern stays - a killed run of any successor probe must still be
 # unable to commit deliberately broken code into an example.
 **/__vue_tsc_gap_probe.vue
+
+# The TypeScript files examples/shared/check-sfc-types.mjs writes into an example while it checks it; it
+# removes them when it ends, and this keeps a killed run from committing them.
+.sfc-check/
+
+# The copy of src scripts/type-rules.mjs checks (one folder per run); removed when the run ends.
+.type-rules*/

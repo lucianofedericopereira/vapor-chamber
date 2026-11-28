@@ -5,7 +5,8 @@
  * or report a spurious error, and a superseded navigation would commit. Also the only file reaching the query-only
  * refetch's failure and supersede arms, null query values and setRouteData's dev warning, so the 100% floor needs it.
  * Shows: a refresh patches only while on the same route and a rejected one keeps stale data and never reaches onError;
- * a query-only refetch patches, reports a failure through onError, and is dropped when superseded or cancelled;
+ * a query-only refetch patches, reports a failure through onError, is dropped when superseded or cancelled, and lands
+ * past a change no loader reads;
  * query and hash are split, array values stringified, null and undefined dropped; setRouteData warns in dev only;
  * a superseded navigation returns router:aborted:navigation; non-router throws are coded.
  * See: log s35.108, s35.118
@@ -371,9 +372,10 @@ describe('hook unsubscribe', () => {
 });
 
 describe('refetchAffected - stale guards', () => {
-  // A navigation aborts the refetch, which returns at the aborted check. Reaching the fullPath check needs the location to
-  // move without aborting: a second query-only change whose keys affect no loader returns before the abort.
-  it('discards a refetch whose location moved on beneath it', async () => {
+  // A committed navigation or a newer refetch aborts the refetch, which returns at the aborted check. A second query-only
+  // change whose keys affect no loader returns before the abort, and the refetch still lands (owner, 2026-11-27; it was
+  // dropped before, log 36.F60.17).
+  it('patches a refetch whose location moved on by a key no loader reads', async () => {
     let calls = 0;
     let release!: (v: string) => void;
     const router = fixtureRouter({
@@ -400,12 +402,12 @@ describe('refetchAffected - stale guards', () => {
     await router.push('/list?page=2'); // starts the slow refetch
     await router.push('/list?page=2&tag=x'); // affects no loader, so the refetch is not aborted
 
-    release('too-late');
+    release('page-2');
     await flush();
 
-    // Still on the newer URL, and the stale payload never patched in.
+    // Still on the newer URL, and page 2's data, which `tag` does not change, patched in.
     expect(router.currentRoute.value.location.fullPath).toBe('/list?page=2&tag=x');
-    expect(router.currentRoute.value.data.get('list')).toBe('data-1');
+    expect(router.currentRoute.value.data.get('list')).toBe('page-2');
     expect(onError).not.toHaveBeenCalled();
     router.dispose();
   });

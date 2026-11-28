@@ -7,30 +7,30 @@ measured, and the knobs in depth, are in [performance.md](../performance.md).
 
 Minified, comment-free, brotli q=11. The always-current per-export table is
 **[docs/BUNDLE-SIZES.md](../BUNDLE-SIZES.md)** (`npm run size:doc`). `npm run size:check`
-fails CI on any regression past budget.
+fails on an IIFE variant past its budget; the ESM rows are reported, not budgeted.
 
 The two that matter: the dispatch core is **<!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB**, and the import-everything barrel
-is <!-- vc:sizeBarrel -->48.9<!-- /vc:sizeBarrel --> KB.
+is <!-- vc:sizeBarrel -->49.0<!-- /vc:sizeBarrel --> KB.
 
 ### The main entries
 
 | Entry | brotli |
 |---|--:|
 | dispatch core (`createCommandBus`, tree-shaken) | **<!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB** |
-| `vapor-chamber` (main barrel, import-*everything*) | <!-- vc:sizeBarrel -->48.9<!-- /vc:sizeBarrel --> KB |
-| `vapor-chamber/router` | <!-- vc:sizeRouter -->11.6<!-- /vc:sizeRouter --> KB |
+| `vapor-chamber` (main barrel, import-*everything*) | <!-- vc:sizeBarrel -->49.0<!-- /vc:sizeBarrel --> KB |
+| `vapor-chamber/router` | <!-- vc:sizeRouter -->11.7<!-- /vc:sizeRouter --> KB |
 | `vapor-chamber/router/vdom` | <!-- vc:sizeRouterVdom -->0.7<!-- /vc:sizeRouterVdom --> KB |
 | `vapor-chamber/router/vapor` | <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB |
 | `vapor-chamber/router/remote` | <!-- vc:sizeRouterRemote -->6.6<!-- /vc:sizeRouterRemote --> KB |
 | `vapor-chamber/router-fetch` | <!-- vc:sizeRouterFetch -->7.0<!-- /vc:sizeRouterFetch --> KB |
 | `vapor-chamber/vue` (with the root's surface, import-*everything*) | <!-- vc:sizeVue -->49.1<!-- /vc:sizeVue --> KB |
-| `vapor-chamber/vapor` (the same) | <!-- vc:sizeVapor -->49.1<!-- /vc:sizeVapor --> KB |
+| `vapor-chamber/vapor` (the same) | <!-- vc:sizeVapor -->49.2<!-- /vc:sizeVapor --> KB |
 | `vapor-chamber/reactive` | <!-- vc:sizeReactive -->0.5<!-- /vc:sizeReactive --> KB |
 | `vapor-chamber/transports` | <!-- vc:sizeTransports -->12.1<!-- /vc:sizeTransports --> KB |
 | `vapor-chamber/outbox` | <!-- vc:sizeOutbox -->6.1<!-- /vc:sizeOutbox --> KB |
 | `vapor-chamber/mcp` | <!-- vc:sizeMcp -->1.9<!-- /vc:sizeMcp --> KB |
 | `vapor-chamber/ssr` | <!-- vc:sizeSsr -->1.0<!-- /vc:sizeSsr --> KB |
-| `vapor-chamber/store` | <!-- vc:sizeStore -->6.0<!-- /vc:sizeStore --> KB |
+| `vapor-chamber/store` | <!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB |
 
 **Rows are not additive.** Every row includes the shared core, which your bundle carries once.
 The `/vue` and `/vapor` rows include the whole root they carry. An app pays only for what it

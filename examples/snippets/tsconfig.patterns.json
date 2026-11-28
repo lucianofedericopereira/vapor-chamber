@@ -24,9 +24,9 @@
   // A glob, so an example added tomorrow is checked too. Not checked here,
   // each for its reason:
   //   vue-vapor-component.vue - an SFC, which plain tsc cannot read: the
-  //                             vapor-sfc example's vue-tsc checks it
+  //                             vapor-sfc example's SFC type check covers it
   // The HTML pages live in ../pages and the shared Vite config factory in
-  // ../shared (each app's own `vue-tsc` type-checks it during that app's
+  // ../shared (each app's own SFC type check covers it during that app's
   // build), so this folder holds snippets only.
   "include": ["*.ts", "patterns-ambient.d.ts"],
   "exclude": [

@@ -27,7 +27,7 @@
  * `check:example` ALSO BUILDS examples/apps/vapor-island-cart and examples/apps/exo-astro
  * afterwards, which this script has nothing to do with and which is why it is
  * said here rather than nowhere: package.json cannot carry a comment.
- * vapor-island-cart is a workspace with its own `vue-tsc --noEmit && vite
+ * vapor-island-cart is a workspace with its own SFC type check and `vite
  * build`, and it is the only end-to-end exercise of `sync()` against a real bus
  * and fast lane. A build is not a behaviour check, but it does pin the example
  * against the current `sync({ channel, lane, events })` signature, which is the
@@ -126,7 +126,7 @@ if (!loading || !busy) {
 // warns about that - in DEV. This page is a PRODUCTION build, where the warning
 // is stripped, so the failure is a control that renders and quietly does less
 // than it says. That is how the same mistake reached this example in rc9/57 on
-// the command directive with vue-tsc and vite build both green.
+// the command directive with the type check (vue-tsc then) and vite build both green.
 //
 // The assertion discriminates rather than merely passing. The optimistic
 // function receives the Command and bumps by `cmd.payload?.qty ?? 1`, and the

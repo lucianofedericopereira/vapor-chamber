@@ -2,7 +2,6 @@
 
 This chapter keeps app state in a store whose every mutation is a command, so undo, saving,
 optimistic updates and tab sharing come from the bus. The full guide is [store.md](../store.md).
-`vapor-chamber/store` is experimental.
 
 ## Define a store and use it
 

@@ -1,7 +1,7 @@
 /**
  * The Vapor alias rule of docs/manual/10-testing.md, its config block run as written in a packed, installed consumer project under a real Vitest.
- * Why: a bare `vue` under Vitest has no Vapor, and the library in node_modules loads its own `vue` unless it is inlined, so an app's Vapor test fails with "no router provided" for a reason that is not in the app.
- * Shows: with the block, bare `vue` carries Vapor, a deep import is the same module, the library's router injects inside a mounted Vapor component, and `vapor-chamber/vitest` still works beside it; a control for each half (no alias, no inline), and the bundler entry the rule warns against.
+ * Why: a bare `vue` under Vitest has no Vapor, and the library in node_modules loads its own `vue` unless it is inlined, so an app's Vapor test fails for a reason that is not in the app. Until Vue 3.6.0-rc.16 it failed loudly, "no router provided". Since rc.17 (vuejs/core#16373) the browser build shares its current instance with that second copy, so the router injects, and the failure is silent: the view never follows a navigation, because the two copies still track reactivity apart.
+ * Shows: with the block, bare `vue` carries Vapor, a deep import is the same module, the library's router injects inside a mounted Vapor component and the component follows a navigation, and `vapor-chamber/vitest` still works beside it; a control for each half (no alias, no inline), and the bundler entry the rule warns against.
  * See: docs/manual/10-testing.md, vitest.vapor.config.ts, tests/vitest-consumer.test.ts
  */
 import { execFile } from 'node:child_process';
@@ -19,7 +19,7 @@ const BLOCK = [...CHAPTER.matchAll(/^```typescript vapor-alias\n([\s\S]*?)^```$/
 
 const SPEC = `import { expect, it } from 'vitest';
 import * as Vue from 'vue';
-import { createMemoryHistory, createRouter, useRouter } from 'vapor-chamber/router';
+import { createMemoryHistory, createRouter, useRoute, useRouter } from 'vapor-chamber/router';
 it('bare vue carries Vapor', () => {
   expect(typeof Vue.createVaporApp).toBe('function');
 });
@@ -42,6 +42,35 @@ it('the router injects inside a mounted Vapor component', () => {
   app.mount(host);
   expect(seen).toBe(router);
   expect(host.textContent).toBe('ok');
+  app.unmount();
+});
+it('a mounted Vapor component follows a navigation', async () => {
+  const router = createRouter({
+    base: '/',
+    history: createMemoryHistory('/'),
+    routes: [
+      { name: 'home', path: '/', parent: null, component: 'Home' },
+      { name: 'about', path: '/about', parent: null, component: 'Home' },
+    ],
+    components: { Home: { name: 'Home' } },
+  });
+  const App = Vue.defineVaporComponent({
+    setup() {
+      const route = useRoute();
+      const p = Vue.template('<p> </p>', true)();
+      const text = p.firstChild;
+      Vue.renderEffect(() => Vue.setText(text, route.value.path));
+      return p;
+    },
+  });
+  const host = document.createElement('div');
+  const app = Vue.createVaporApp(App);
+  app.use(router);
+  app.mount(host);
+  expect(host.textContent).toBe('/');
+  await router.push('/about');
+  await Vue.nextTick();
+  expect(host.textContent).toBe('/about');
   app.unmount();
 });
 `;
@@ -134,11 +163,12 @@ describe("the manual's Vapor alias block", () => {
       ['bare vue carries Vapor', 'passed', ''],
       ['a deep import of the file is the same module', 'passed', ''],
       ['the router injects inside a mounted Vapor component', 'passed', ''],
+      ['a mounted Vapor component follows a navigation', 'passed', ''],
     ]);
   });
 
   it('beside vapor-chamber/vitest: the same tests pass and a matcher still works', () => {
-    expect(withMatchers).toHaveLength(4);
+    expect(withMatchers).toHaveLength(5);
     expect(withMatchers.filter((o) => o.status !== 'passed')).toEqual([]);
     expect(statusOf(withMatchers, 'a matcher sees a dispatch')).toBe('passed');
   });
@@ -149,9 +179,14 @@ describe('each part of the rule is needed', () => {
     expect(statusOf(noAlias, 'bare vue carries Vapor')).toBe('failed');
   });
 
-  it('no inline: Vapor is there, and the library misses the app on its own vue', () => {
+  // Until rc.16 the second copy saw no current instance and `useRouter()` threw "no router provided". Since rc.17
+  // (vuejs/core#16373) the browser build registers the global instance setters, so the copies share the current
+  // instance and the router injects. Reactivity stays apart (Vue's own comment calls that sharing incomplete), so a
+  // view renders the first route and never follows a navigation: the failure is silent now, which is why the rule stays.
+  it('no inline: Vapor is there, the router injects, and the view never follows a navigation', () => {
     expect(statusOf(noInline, 'bare vue carries Vapor')).toBe('passed');
-    expect(failureOf(noInline, 'the router injects inside a mounted Vapor component')).toContain('no router provided');
+    expect(statusOf(noInline, 'the router injects inside a mounted Vapor component')).toBe('passed');
+    expect(failureOf(noInline, 'a mounted Vapor component follows a navigation')).toContain("expected '/' to be '/about'");
   });
 
   // On a Vue that loads this entry under Vitest this goes red: the manual's warning can then go.
@@ -164,6 +199,7 @@ describe('each part of the rule is needed', () => {
       ['bare vue carries Vapor', 'passed'],
       ['a deep import of the file is the same module', 'failed'],
       ['the router injects inside a mounted Vapor component', 'failed'],
+      ['a mounted Vapor component follows a navigation', 'failed'],
     ]);
     expect(failureOf(bundlerEntry, 'the router injects inside a mounted Vapor component')).toMatch(/initFeatureFlags\)? is not a function/);
   });

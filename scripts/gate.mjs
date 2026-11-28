@@ -45,28 +45,67 @@
  * WHERE IT IS MEANT TO RUN: on a COMMITTED tree - before a commit lands, on the
  * commit after it, or under `git rebase --exec`. The last step asserts a clean
  * tree, so running it with work in progress ends red at `clean tree` by design;
- * the ten steps before it still report.
+ * the eleven steps before it still report.
  *
  * NOT IN THE CHAIN, deliberately: `npm run bench` (its ratios are host state and
- * would make the gate non-deterministic, and its markers are never stamped here),
- * `check:example` (it drives an example build and belongs to the alignment
- * cycle, not to every commit), `ab:vue` (needs a second Vue installed), and
- * `test:browser` (needs a Chromium install; CI runs it).
+ * would make the gate non-deterministic, and its markers are never stamped here)
+ * and `ab:vue` (needs a second Vue installed). `--full` adds the two steps CI
+ * otherwise runs in jobs of their own: `check:example` (the example builds, with
+ * their workspaces installed) and `test:browser` in both builds (needs a
+ * Chromium install, `npx playwright install chromium`).
+ *
+ * THE RECEIPT. CI runs this same gate (.github/workflows/ci.yml), so green here
+ * and green there are one definition. A green run also writes a receipt: a git
+ * note on HEAD (`refs/notes/gate`) holding the commit's TREE hash and what ran -
+ * Node version, platform, `--full` or not. Pushed with `npm run push:gated`, it
+ * lets CI skip the jobs this run already covered for that exact tree, and only
+ * those (scripts/gate-receipt.mjs). A changed tree - an amend, a rebase, a merge
+ * onto a moved base - has no receipt and runs in full. Run the gate under Node 24
+ * as well (`.node-version` is 26) and the receipt covers CI's Node 24 job too.
+ *
+ * EVERY STEP HAS A TIME LIMIT (STEP_TIMEOUT_MS). A coverage run once hung at 0%
+ * CPU for 26 minutes; a hung step now fails by name instead of holding the run.
  */
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { coverage, writeReceipt } from './gate-receipt.mjs';
 
 const t0 = Date.now();
 let stepIndex = 0;
+const FULL = process.argv.includes('--full');
+const STEP_TIMEOUT_MS = 15 * 60_000;
+const lines = [];
 
-function run(cmd, args, { capture = false } = {}) {
-  return spawnSync(cmd, args, {
+/**
+ * OPEN FILES. macOS starts a process from the GUI with a soft limit of 256 open files
+ * (`launchctl limit maxfiles`). Under it the suite's parallel workers fail at random -
+ * a worker whose DOM environment could not load reports `document is not defined` -
+ * or wait at 0% CPU (log 36.F60.14). Every step therefore runs with the soft limit
+ * raised to the hard limit, at most 65536, which needs no privilege. Windows has no
+ * such limit to raise.
+ */
+const RAISE_FILES =
+  'h=$(ulimit -Hn); if [ "$h" = unlimited ] || [ "$h" -gt 65536 ]; then h=65536; fi; ' +
+  '[ "$(ulimit -n)" -lt "$h" ] && ulimit -n "$h" 2>/dev/null; exec "$@"';
+const softFiles = process.platform === 'win32' ? null : Number(spawnSync('/bin/sh', ['-c', 'ulimit -n'], { encoding: 'utf8' }).stdout.trim());
+if (softFiles !== null && softFiles < 4096) {
+  console.log(`open-file limit here is ${softFiles}; each step runs with it raised (see RAISE_FILES)`);
+}
+
+function run(cmd0, args0, { capture = false, env } = {}) {
+  const [cmd, args] = process.platform === 'win32' ? [cmd0, args0] : ['/bin/sh', ['-c', RAISE_FILES, 'sh', cmd0, ...args0]];
+  const r = spawnSync(cmd, args, {
     cwd: process.cwd(),
     encoding: 'utf8',
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     shell: false,
+    timeout: STEP_TIMEOUT_MS,
+    maxBuffer: 256 * 1024 * 1024,
+    env: env ? { ...process.env, ...env } : process.env,
   });
+  if (r.error?.code === 'ETIMEDOUT') r.stderr = `${r.stderr ?? ''}\n${cmd} ${args.join(' ')} ran past ${STEP_TIMEOUT_MS / 60_000} minutes and was stopped`;
+  return r;
 }
 
 function fail(step, detail) {
@@ -78,7 +117,9 @@ function fail(step, detail) {
 }
 
 function ok(step, detail) {
-  console.log(`ok   ${String(stepIndex).padStart(2)}  ${step.padEnd(14)} ${detail}`);
+  const line = `ok   ${String(stepIndex).padStart(2)}  ${step.padEnd(14)} ${detail}`;
+  lines.push(line);
+  console.log(line);
 }
 
 /** Runs one step: prints its heading, then one result line, or fails the chain. */
@@ -103,7 +144,11 @@ step('build', (name) => {
 });
 
 /** Vitest prints "Tests  N passed | M skipped"; report it rather than "ok". */
-function testCounts(out) {
+function testCounts(raw) {
+  // A terminal that sets FORCE_COLOR makes Vitest colour its summary, and a colour code before
+  // "Tests" defeated the anchored pattern: the step printed "?" for counts that were there.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the colour codes are the control characters
+  const out = raw.replace(/\x1b\[[0-9;]*m/g, '');
   // Anchored: a TEST NAME containing the word "Tests" matched an unanchored
   // pattern on the first run and the step reported a test title as its count.
   const tests = /^\s*Tests\s+(.+)$/m.exec(out);
@@ -232,6 +277,37 @@ step('size:doc', (name) => {
   ok(name, 'docs/BUNDLE-SIZES.md regenerated, no diff');
 });
 
+step('coverage doc', (name) => {
+  // docs/COVERAGE.md from the coverage run above, diffed like BUNDLE-SIZES.md:
+  // it used to be regenerated and committed by a CI bot on every push to main.
+  const r = run('node', ['scripts/measure-coverage.mjs', '--md'], { capture: true });
+  if (r.status !== 0) fail(name, (r.stdout || '') + (r.stderr || ''));
+  writeFileSync('docs/COVERAGE.md', r.stdout);
+  const d = run('git', ['diff', '--exit-code', '--stat', '--', 'docs/COVERAGE.md'], { capture: true });
+  if (d.status !== 0) fail(name, `docs/COVERAGE.md regenerated with a diff - it was stale:\n${d.stdout || ''}`);
+  ok(name, 'docs/COVERAGE.md regenerated, no diff');
+});
+
+if (FULL) {
+  step('examples', (name) => {
+    const r = run('npm', ['run', '--silent', 'check:example'], { capture: true });
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (r.status !== 0) fail(name, out.slice(-4000));
+    ok(name, 'the three examples build; the SFC checks and the directive check pass');
+  });
+
+  step('browser', (name) => {
+    const counts = [];
+    for (const mode of ['production', 'development']) {
+      const r = run('npx', ['vitest', 'run', '-c', 'vitest.browser.config.ts'], { capture: true, env: mode === 'development' ? { VC_MODE: 'development' } : {} });
+      const out = (r.stdout || '') + (r.stderr || '');
+      if (r.status !== 0) fail(name, `${mode} build:\n${out.slice(-4000)}`);
+      counts.push(`${mode} ${testCounts(out)}`);
+    }
+    ok(name, `Chromium, ${counts.join('; ')}`);
+  });
+}
+
 step('clean tree', (name) => {
   const r = run('git', ['status', '--porcelain'], { capture: true });
   const dirty = (r.stdout || '').trim();
@@ -242,3 +318,13 @@ step('clean tree', (name) => {
 });
 
 console.log(`\nGATE GREEN - ${stepIndex} steps, ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+
+// The receipt: this exact tree passed these steps on this Node. Local only until
+// `npm run push:gated` pushes refs/notes/gate with the branch.
+const receipt = writeReceipt({ full: FULL, steps: lines });
+console.log(`receipt: ${receipt}`);
+if (process.env.GITHUB_ACTIONS !== 'true') {
+  const c = coverage();
+  const jobs = ['check', 'node24', 'examples', 'browser'].filter((_, i) => c[['gate', 'node24', 'examples', 'browser'][i]]);
+  console.log(`CI skips for this tree: ${jobs.join(', ') || 'nothing'}${c.gate ? '' : ' (run the gate on .node-version\'s Node as well to cover check)'}`);
+}

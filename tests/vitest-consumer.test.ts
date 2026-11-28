@@ -8,9 +8,9 @@ import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requireDist } from './require-dist';
+import { declaredModules, importedFiles } from './syntax';
 
 const REPO = process.cwd();
 const dist = (f: string) => resolve(REPO, 'dist', f);
@@ -127,7 +127,7 @@ async function typecheck(root: string, file: string, types: string[]): Promise<{
       files: [file],
     }),
   );
-  return exec(root, [join(REPO, 'node_modules/typescript/bin/tsc'), '-p', root]);
+  return exec(root, [join(REPO, 'node_modules/typescript7/bin/tsc'), '-p', root]);
 }
 
 // `vitest bench --run` in the project: how many times each file ran, and in which projects.
@@ -629,11 +629,8 @@ function emittedImports(file: string) {
   };
 }
 
-// Module names a declaration file declares or augments with `declare module 'x'`, from the AST: preProcessFile's `ambientExternalModules` misses an augmentation inside a module.
-function augmentedModules(text: string): string[] {
-  const source = ts.createSourceFile('x.d.ts', text, ts.ScriptTarget.ES2022, true);
-  return source.statements.filter(ts.isModuleDeclaration).map((m) => m.name.text);
-}
+// Module names a declaration file declares or augments with `declare module 'x'`, from the AST: an augmentation inside a module is not an ambient module (tests/syntax.ts).
+const augmentedModules = (text: string): string[] => declaredModules(text);
 
 describe('A5 packaging', () => {
   it('dist/vitest.js keeps import("vapor-chamber") external, never bundled', () => {
@@ -657,7 +654,7 @@ describe('A5 packaging', () => {
       if (seen.has(file)) continue;
       seen.add(file);
       const text = readFileSync(dist(file), 'utf8');
-      for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles) {
+      for (const fileName of importedFiles(text, file)) {
         if (fileName.startsWith('.')) {
           const base = join(dirname(file), fileName).replace(/\.js$/, '');
           queue.push(existsSync(dist(`${base}.d.ts`)) ? `${base}.d.ts` : join(base, 'index.d.ts'));
@@ -671,8 +668,8 @@ describe('A5 packaging', () => {
     expect(seen.has('vitest.d.ts')).toBe(false);
     // Control: the augmentation is in the entry that owns it.
     const declared = (file: string) => {
-      const info = ts.preProcessFile(readFileSync(dist(file), 'utf8'), true, true);
-      return { imports: info.importedFiles.map((f) => f.fileName), ambient: augmentedModules(readFileSync(dist(file), 'utf8')) };
+      const text = readFileSync(dist(file), 'utf8');
+      return { imports: importedFiles(text, file), ambient: augmentedModules(text) };
     };
     expect(declared('vitest.d.ts').ambient).toEqual(['vitest']);
     expect(declared('vitest-pure.d.ts')).toEqual({ imports: ['./command-bus', './mcp'], ambient: [] });

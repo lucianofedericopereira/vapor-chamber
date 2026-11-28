@@ -21,7 +21,7 @@ Also exports everything from [`vapor-chamber/vue`](vue.md), documented there.
 
 ### defineVaporAsyncComponent
 
-**Function** - [src/vapor.ts:209](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L209)
+**Function** - [src/vapor.ts:223](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L223)
 
 ```ts
 defineVaporAsyncComponent<T = any>(loader: (() => Promise<unknown>) | object) => T
@@ -199,7 +199,7 @@ const result = await dispatch('orderCreate', { items: cart });
 
 ### VaporChamberApp
 
-**Interface** - [src/vapor.ts:165](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L165)
+**Interface** - [src/vapor.ts:179](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L179)
 
 ```ts
 export interface VaporChamberApp extends App<ParentNode> {
@@ -220,7 +220,7 @@ function directive and skips an object one. Extending the interface keeps
 
 ### createVaporChamberApp
 
-**Variable** - [src/vapor.ts:180](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L180)
+**Variable** - [src/vapor.ts:194](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L194)
 
 ```ts
 createVaporChamberApp(rootComponent: VaporComponent, rootProps?: Record<string, unknown>) => VaporChamberApp

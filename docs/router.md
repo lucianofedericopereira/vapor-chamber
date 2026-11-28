@@ -59,7 +59,7 @@ A `load` with no matching handler is a coded `router:missing:loader`.
 |---|---|
 | `vapor-chamber/router` (this) | the router: table, engine, dom, loader SPI. **No renderer** |
 | `vapor-chamber/router/vdom` | `RouterOutlet`, `makeBladeComponent`. Opts you into Vue's vDOM runtime |
-| `vapor-chamber/router/vapor` | `RouterOutlet`, Vapor-native. Opts you into the Vapor runtime (Vue 3.6 only). Experimental |
+| `vapor-chamber/router/vapor` | `RouterOutlet`, Vapor-native. Opts you into the Vapor runtime (Vue 3.6 only) |
 | `vapor-chamber/router/remote` | `routerHttp()` + `bladeFetcher()`. Opts you into the chamber HTTP client |
 | `vapor-chamber/router-fetch` | in-box preset: plain-JSON URL loaders, any backend |
 | your own preset | write a `LoaderHandlers` (`prefixes` + `url` + `affects`) |
@@ -238,7 +238,8 @@ Six rules for a handler. The engine acts on what it returns, throws and reports.
 inspects the shape, so return what your components want.
 
 **Honour the `signal`.** Starting a navigation aborts the previous one's loaders at once, and a
-query-only change aborts the previous refetch. Pass the signal to `fetch`, or check
+query-only change that refetches aborts the previous refetch (and runs its loaders again), as a
+navigation that commits does. Pass the signal to `fetch`, or check
 `signal.aborted` around a non-fetch source. Otherwise a superseded request keeps running and
 resolves into a snapshot nobody is looking at.
 
@@ -435,7 +436,7 @@ const crumbs = useBreadcrumbs(); // the matched parent chain, titled rows only,
 
 ## Vapor interop
 
-Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
+Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
 inferred from the [Vapor roadmap](https://github.com/vuejs/core/issues/13687). Two fixtures, and
 the split matters:
 
@@ -453,7 +454,7 @@ System" item.[^provide-rc4]
 
 [^provide-rc4]: It worked from rc.4, while the roadmap's box was still unchecked. The box was checked by 2026-10-12.
 
-**A Vapor-native outlet ships** (experimental, v1.x). `outlet.ts` renders through the vDOM, but
+**A Vapor-native outlet ships** (since v1.18.0). `outlet.ts` renders through the vDOM, but
 the router as a whole does not have to. `vapor-chamber/router/vapor` exports the same
 `RouterOutlet` name, built from Vapor's own helpers: `createDynamicComponent` for the branch,
 `createSlot` for the no-match fallback, and `createIf` to switch between them. So a pure-Vapor
@@ -466,12 +467,12 @@ import { RouterOutlet } from 'vapor-chamber/router/vapor';  // Vapor, no interop
 
 What it costs, and what it needs:
 
-- **Measured saving: <!-- vc:outletSaving -->19.91<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->62.6<!-- /vc:outletSavingRaw --> KB raw** against the same
+- **Measured saving: <!-- vc:outletSaving -->19.80<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->62.3<!-- /vc:outletSavingRaw --> KB raw** against the same
   app rendering through the vDOM outlet plus interop. The subpath's own cost is
   <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB brotli. The guard holds two limits:
   - the saving stays at least <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB.
   - the Vapor outlet's own machinery, over a router-without-outlet floor, stays at most
-    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.25<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
+    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.21<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
 - **Route components must be `defineVaporComponent` output** (Vapor-compiled SFCs are). This is a
   real constraint, not a convention. The outlet checks the `__vapor` marker itself and throws a
   coded `router:invalid:component`: a loud failure in place of wrong-mode
@@ -570,7 +571,7 @@ Still not usable here:
 
 [^gci-measured]: Measured on 3.6.0-rc.4: inside `defineVaporComponent({ setup() })` `getCurrentInstance()` returns null, while an `onDeactivated()` registered at the same point works and fires. While the guard was gated on it, `useCommandHistory` and `useCommandError` kept recording commands dispatched into a deactivated Vapor view. VDOM worked, so the suite stayed green. `tests/keepalive-input-scope-fixture.test.ts` drives a real `VaporKeepAlive` and pins it. The older stand-in fixture could not: a fixture that substitutes for the integration it reasons about only checks the half you already understood.
 
-[^gci-design]: On the Vapor roadmap ([#13687](https://github.com/vuejs/core/issues/13687), July 20) a Vue core maintainer confirmed that `getCurrentInstance()` returning `null` inside Vapor components **is intentional**. An internal `useInstanceOption` API exists but is deliberately not public. In August they added that Vapor "does not expose a general-purpose component instance tree to userland", because user code should not depend on internal instances.
+[^gci-design]: On the Vapor roadmap ([#13687](https://github.com/vuejs/core/issues/13687), July 20) a Vue core maintainer confirmed that `getCurrentInstance()` returning `null` inside Vapor components **is intentional**. In August they added that Vapor "does not expose a general-purpose component instance tree to userland", because user code should not depend on internal instances. Vue 3.6.0-rc.17 replaced the internal `useInstanceOption` with a public `useInstanceInfo()`: read-only facts about the current component (uid, type, root elements, whether it is Vapor or hydrating), not an instance, and null outside a component.
 
 Read the roadmap both ways. An unchecked box does not mean missing (provide/inject, above), and a
 checked box does not mean working. Still unchecked when read on 2026-10-12, and worth remembering
@@ -613,7 +614,8 @@ No plugin runs, so the router's guards stay the only gate. DevTools shows the fa
 
 ## Status
 
-Experimental, covered by the router node specs (`npm test`). The Vapor-native outlet ships (see
+Out of experimental since 2026-11-27, after every Vue release candidate from rc.1 to rc.17, and on the same terms as every other export (ROADMAP: free to change shape until Vue 3.6 stable, each change named in the CHANGELOG).
+Covered by the router node specs (`npm test`). The Vapor-native outlet ships (see
 "Vapor interop" above). Next: a reference route generator with generated modules (end-to-end
 proof), a browser playground, and a Vapor blade path. That path is the one caveat the Vapor
 outlet does not close.

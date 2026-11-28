@@ -159,15 +159,7 @@ if (metrics?.bench) {
 
 const main = metrics?.default?.dist && metrics.default.coverage ? metrics.default : null;
 const vapor = metrics?.vapor?.dist ? metrics.vapor : null;
-if (main) {
-  VALUES.tests = String(main.passed);
-  VALUES.testFiles = String(main.files);
-  // Both projects, the shape the whitepaper's alignment log states.
-  if (vapor) {
-    VALUES.testsAll = `${main.passed} + ${vapor.passed}`;
-    VALUES.testFilesAll = String(main.files + vapor.files);
-  }
-}
+if (main) Object.assign(VALUES, countValues(main, vapor));
 
 /**
  * Bundle sizes, read from the GENERATED `docs/BUNDLE-SIZES.md`.
@@ -320,6 +312,27 @@ function examplePinFiles() {
 
 // A prerelease of 1.31 satisfies `@1.31`, so a pin stamps during its RC.
 const PIN = { includePrerelease: true };
+
+/**
+ * The test counts as the docs state them: ROUNDED DOWN, tests to the hundred and files to the ten, with a
+ * `+` ("5000+ tests in 490+ files").
+ *
+ * Exact counts made every added test a stale marker: the gate failed at its stamp check and a commit of
+ * three numbers followed, four times in one day (log 36.F60.13). A count in prose is a size, not a total to
+ * audit; the exact figure is in every test run's output. Rounded, a marker moves when a hundred tests or ten
+ * files have been added, and the stamp check stays unconditional: what the docs say is still derived, never
+ * typed, and still fails when it is wrong.
+ */
+export function countValues(main, vapor) {
+  const floor = (n, step) => `${Math.floor(n / step) * step}+`;
+  const out = { tests: floor(main.passed, 100), testFiles: floor(main.files, 10) };
+  // Both projects, the shape the whitepaper's alignment table states.
+  if (vapor) {
+    out.testsAll = `${floor(main.passed, 100)} + ${floor(vapor.passed, 10)}`;
+    out.testFilesAll = floor(main.files + vapor.files, 10);
+  }
+  return out;
+}
 
 /**
  * One file's text with every marker named in `values` stamped. Returns the new

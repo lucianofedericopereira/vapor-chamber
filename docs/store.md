@@ -1,8 +1,8 @@
 # `vapor-chamber/store`
 
-**Experimental.** State whose every mutation is a command.
+State whose every mutation is a command.
 
-<!-- vc:sizeStore -->6.0<!-- /vc:sizeStore --> KB brotli. Its graph reaches `vue`, and never the bus or the Vue probe (see "The bus is always an argument" below).
+<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB brotli. Its graph reaches `vue`, and never the bus or the Vue probe (see "The bus is always an argument" below).
 
 ```ts
 import { createCommandBus } from 'vapor-chamber';
@@ -102,8 +102,9 @@ rebases:[^rebase]
 
 - It starts from that step's state before, and re-applies every later step it holds by calling
   the reducer directly. Plugins and transports do not see those steps again.
-- Every later write survives, including another tab's command, which is a step too and is
-  re-applied by its reducer.
+- Every later write survives, including another tab's command and one the server already
+  confirmed, each re-applied by its reducer. A refused write goes back to the state before it;
+  the confirmed ones stay.
 - A later `$reset`, a state a tab answered or a server's answer (below) keeps the state it set.
 - An undo for a step the store does not hold, or for one already undone, changes nothing.
 - An optimistic change the ring moved past cannot be rolled back. Its `$undo` fails with
@@ -314,8 +315,8 @@ with no handler.
   module global is the one thing that cannot give that, so defaulting to it would hand every
   request the same state.
 
-With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->16.2<!-- /vc:sizeStoreRaw --> KB minified
-(<!-- vc:sizeStore -->6.0<!-- /vc:sizeStore --> KB brotli), the `./store` row of
+With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->16.6<!-- /vc:sizeStoreRaw --> KB minified
+(<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB brotli), the `./store` row of
 [BUNDLE-SIZES.md](./BUNDLE-SIZES.md).[^first-draft] Its built entry's one external is `vue`, and
 no chunk in it is `chamber.js`, the bus or the root barrel.[^graph] What it holds:
 
@@ -706,8 +707,9 @@ refusals behave the same. What differs:
 
 ## Status
 
-Experimental, like the router. The action-name convention (`cart` + `add` -> `cartAdd`) matches
-`useCommandGroup`, and the shape is expected to move before it is marked stable.
+Out of experimental since 2026-11-27, like the router: shipped in v1.x (2026-08-31) and aligned with every Vue release
+candidate since, now on the same terms as every other export (ROADMAP: free to change shape until Vue 3.6 stable, each change named in the CHANGELOG). The action-name convention (`cart` + `add` -> `cartAdd`) matches
+`useCommandGroup`.
 
 ### Open questions
 

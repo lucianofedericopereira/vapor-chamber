@@ -60,7 +60,7 @@ createInertiaApp({
  *
  * defineProps<{ orders: Order[]; refunded: boolean }>()
  * // Kept as objects: a template unwraps top-level refs, so the nested
- * // `cmd.pending(...).value` reads the same at runtime and for vue-tsc.
+ * // `cmd.pending(...).value` reads the same at runtime and for the type checker.
  * const cmd = useCommand()
  * const errs = useCommandError({ actions: ['orderCancel'] })
  *

@@ -45,9 +45,11 @@ export async function compileVapor(v: VaporApi, source: string): Promise<Compile
  * stamps it, and a component without it does not claim the server's `<!--[-->`,
  * so hydration recreates its first root (Vue 3.6.0-rc.14 #16052).
  * Vue 3.6.0-rc.15 (#16088) removed the flag: `compileTemplate` reports no
- * `multiRoot`, and a Vapor component claims the `<!--{-->` range its server
- * build (`vapor: true`) wraps a multi-root render in, so a fixture's server
- * half passes `vapor` to `renderOnTheServer`.
+ * `multiRoot`, and a Vapor component claims the range its server build
+ * (`vapor: true`) wraps a multi-root render in, so a fixture's server half
+ * passes `vapor` to `renderOnTheServer`. That range opened with `<!--{-->`
+ * until rc.16 and opens with `<!--[$-->` since rc.17 (#16435), closed by
+ * `<!--]-->` like every range.
  */
 export async function compileVaporComponent(v: VaporApi, source: string, ctx: unknown): Promise<unknown> {
   const { render } = await compileVapor(v, source);

@@ -11,9 +11,9 @@
  *      node scripts/measure-coverage.mjs --json      machine-readable
  *      node scripts/measure-coverage.mjs --md         full generated doc (docs/COVERAGE.md)
  *
- * `npm run coverage:doc` writes --md to docs/COVERAGE.md. CI's push-only
- * documentation step regenerates and commits it; no check fails on a stale copy
- * (unlike docs/BUNDLE-SIZES.md, which `npm run gate` regenerates and diffs).
+ * `npm run coverage:doc` writes --md to docs/COVERAGE.md. `npm run gate`, locally
+ * and in CI, regenerates it from its own coverage run and fails on a diff, as it
+ * does for docs/BUNDLE-SIZES.md.
  */
 import { readFileSync, existsSync } from 'node:fs';
 

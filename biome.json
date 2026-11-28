@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
 	"files": {
 		"includes": [
 			"**/src/**/*.ts",
@@ -58,6 +58,16 @@
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["**/src/**/*.ts"],
+			"linter": { "rules": { "suspicious": { "noConsole": { "level": "error", "options": { "allow": ["assert", "clear", "count", "countReset", "debug", "dir", "dirxml", "group", "groupCollapsed", "groupEnd", "info", "log", "profile", "profileEnd", "table", "time", "timeEnd", "timeLog", "timeStamp", "trace"] } } } } }
+		},
+		{
+			"includes": ["**/src/report.ts"],
+			"linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+		}
+	],
 	"formatter": {
 		"enabled": false
 	},

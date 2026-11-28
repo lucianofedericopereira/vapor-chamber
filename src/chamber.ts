@@ -13,6 +13,10 @@
  * `useCommandGroup` writes the dispatching bracket inline, as `runCommand`
  * does: a thunk per call was an allocation with no work behind it
  * (V8-RULES rules 4 and 5; log 36.F59).
+ * In development, with Vue 3.6.0-rc.17+, the KeepAlive guard also relies on the
+ * PUBLIC `useInstanceInfo()`, null inside `app.runWithContext()`; it is composed
+ * at wiring, so `tryKeepAliveHooks` is unchanged, and `DEV` folds it out of a
+ * production build, which is byte-identical (log 36.F60.4).
  * `warnUnwired()` is the one production warning, for a Vue app whose
  * composables came from the root with nothing wired. The history is in
  * CHANGELOG.md.
@@ -93,8 +97,11 @@ export { signal };
 let _vueOnScopeDispose: ((fn: () => void) => void) | null = null;
 let _vueGetCurrentScope: (() => any) | null = null;
 let _vueGetCurrentInstance: (() => any) | null = null;
-/** Vue 3.3+. True inside BOTH a Vapor and a VDOM setup() - see tryKeepAliveHooks. */
+/** Vue 3.3+. True inside BOTH a Vapor and a VDOM setup() - see tryKeepAliveHooks. In development, with Vue 3.6.0-rc.17+, also confirmed by useInstanceInfo() (applyVueModule). */
 let _vueHasInjectionContext: (() => boolean) | null = null;
+/** Development only: Vue's own hasInjectionContext and useInstanceInfo, which applyVueModule composes into the one above. */
+let _devInjectionContext: (() => boolean) | null = null;
+let _devInstanceInfo: (() => unknown) | null = null;
 let _vueOnActivated: ((fn: () => void) => void) | null = null;
 let _vueOnDeactivated: ((fn: () => void) => void) | null = null;
 let _vueProbed = false;
@@ -175,6 +182,20 @@ function applyVueModule(vue: any): void {
   // that answers TRUE in Vapor as well as VDOM. See tryKeepAliveHooks.
   if (typeof vue.hasInjectionContext === 'function') {
     _vueHasInjectionContext = vue.hasInjectionContext;
+  }
+  // Development only (Vue 3.6.0-rc.17+): hasInjectionContext() is also true
+  // inside app.runWithContext(), where no component exists and Vue warns for
+  // the KeepAlive hooks; useInstanceInfo() is null there. The two are composed
+  // here, once, so tryKeepAliveHooks is unchanged (V8-RULES rule 3), and a
+  // production build folds this block away through `DEV` (src/dev.ts): its
+  // code is the code before (log 36.F60.4). Merged across calls, as every
+  // entry here is.
+  if (DEV) {
+    if (typeof vue.hasInjectionContext === 'function') _devInjectionContext = vue.hasInjectionContext;
+    if (typeof vue.useInstanceInfo === 'function') _devInstanceInfo = vue.useInstanceInfo;
+    const inContext = _devInjectionContext;
+    const info = _devInstanceInfo;
+    if (inContext !== null && info !== null) _vueHasInjectionContext = () => inContext() && info() !== null;
   }
 
   // KeepAlive lifecycle hooks (Vue 3.x)
@@ -772,10 +793,18 @@ export function _pendingOnce(bus: BaseBus, action: string, target?: unknown): Re
  *
  * The null is PERMANENT, not a gap awaiting a fix: on the Vapor roadmap
  * (vuejs/core#13687, Jul 20) a Vue core maintainer confirmed it is
- * INTENTIONAL, with an internal `useInstanceOption` API kept deliberately
- * non-public, and reaffirmed in August that Vapor exposes no general-purpose
+ * INTENTIONAL, and reaffirmed in August that Vapor exposes no general-purpose
  * component instance tree to userland by design. So do not "restore"
- * an instance-accessor probe here on the theory that it will start working.
+ * a `getCurrentInstance()` probe here on the theory that it will start working.
+ * Vue 3.6.0-rc.17 removed the internal `useInstanceOption` and added
+ * `useInstanceInfo()` (6e33846): read-only facts about the current component,
+ * non-null in Vapor and vDOM setup alike, and null inside
+ * `app.runWithContext()`, where `hasInjectionContext()` is true and Vue warned
+ * twice for the hooks below. In development `applyVueModule` composes the two
+ * into the probe this function reads, so a composable created there registers
+ * nothing; this body is unchanged, and production keeps
+ * `hasInjectionContext()` alone, as do Vue 3.5 and a page with no bundler
+ * (log 36.F60.4). Pinned by `tests/keepalive-guard-run-with-context.test.ts`.
  *
  * @internal - used by composables that manage bus subscriptions.
  */

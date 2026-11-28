@@ -10,7 +10,7 @@
 
   Templates unwrap TOP-LEVEL refs, so a composable's result is kept as an
   object here (`hist.canUndo.value`): a nested `.value` is the same at
-  runtime and for vue-tsc.
+  runtime and for the type checker.
 -->
 
 <script setup vapor lang="ts">
