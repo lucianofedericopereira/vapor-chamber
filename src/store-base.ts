@@ -12,7 +12,7 @@ import type { BaseBus, Command, CommandMeta, RegisterOptions } from './command-b
 import type { ResultOn } from './shared-bus';
 import { _failures } from './failure';
 import { _isLibraryAction, _registerAsLibrary } from './library-names';
-import { _appliedRemotely, _hearers, _hotUpdate, _registryEntry, _sendsOn, _storesOf, type RegistryEntry, type StoreFact, type TabHearer } from './applied-remotely';
+import { _SEEDED as SEEDED, _hearers, _hotUpdate, _registryEntry, _sendsOn, _storesOf, type RegistryEntry, type StoreFact, type TabHearer } from './applied-remotely';
 import { DEV } from './dev';
 import { _report } from './report';
 import { type FastLane, createFastLane } from './fast-lane';
@@ -190,8 +190,6 @@ type StoreEntry = RegistryEntry;
  */
 const declaredOf = /* @__PURE__ */ new WeakMap<StoreEntry, () => unknown>();
 
-/** The command a seeded state is written under: a `$` name no reducer has. */
-const SEEDED = { action: '$seeded', target: undefined };
 
 /** A write `coalesce` does not hold: nothing to land. */
 const landed = (): void => {};
@@ -409,8 +407,12 @@ export type StoreRuntime = {
 export type HalfOwner<S> = {
   /** The owner's write of a reducer, which persist replays on a state read late. */
   write: StoreWrite<S>;
-  /** Lands a write the owner holds, before another tab's state is written. Read only with `share`. */
+  /** Lands a write the owner holds (a coalesced one), before another tab's state or a saved state
+   *  read late is written over it. Read by `share` and by persist's replay. */
   land?: () => void;
+  /** Replays the owner's held steps from a saved state read late, and returns the state they make;
+   *  undefined when it holds no ring, or its ring no longer holds them all. Persist's replay. */
+  rebase?: (saved: S) => S | undefined;
   /** Writes another tab's state, merged by its owner (the outbox). Read only with `share`. */
   put?: (next: S) => void;
 };
@@ -477,7 +479,7 @@ export function _stateHalf<S>(
   // and the owner's write; it gives back its save, and, while an async read
   // is pending, a handler and a server-state hook that keep each write for
   // the replay.
-  const hooks: PersistHooks<S> | null = opened === null ? null : opened.attach(cell, () => live, owner!.write);
+  const hooks: PersistHooks<S> | null = opened === null ? null : opened.attach(cell, () => live, owner!.write, owner!.land, owner!.rebase);
   if (hooks !== null) {
     save = hooks.save;
     watch();
@@ -617,6 +619,8 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
       first: DEV ? (f) => hotFirst(bus, id, existing?.store === null ? undefined : existing, f) : undefined,
     }, {
       write: (cmd, f) => (step ? step(cmd, state.value, f) : pend ? pend(cmd, f) : (state.value = f(state.value, cmd.target, cmd.payload))),
+      land: () => land(),
+      rebase: (saved) => rebase?.(saved),
     });
     const state: { value: S } = half.cell;
     const hooks: PersistHooks<S> | null = half.hooks;
@@ -640,6 +644,11 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
     // the reducer again: same object, same ids. tests/store-undo.test.ts,
     // tests/store-rollback-rebase.test.ts, tests/store-redo-recorded.test.ts.
     let step: ((cmd: any, prev: S, f: StoreReducer<S>) => S) | undefined;
+    // A saved state read late: the ring's steps replayed from it (persist).
+    let rebase: ((saved: S) => S | undefined) | undefined;
+    // Marks the step just written as a state set from outside (a server's, a
+    // tab's, a seed), which a late saved read keeps: set with the ring.
+    let markFact: (() => void) | undefined;
     let inverse: { undo: (cmd: any) => unknown; canUndo: (cmd: any) => boolean } | undefined;
     // `share`, across tabs: the command a step was credited to (a redo's is
     // the command it redoes), the step holding a command by id, and the undone
@@ -654,6 +663,11 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
     if (options.undo || options.optimistic) {
       // One flat array, three slots a step: [cmd, before, after].
       const ring: unknown[] = new Array(UNDO_RING * 3).fill(undefined);
+      // Per step: a state set from outside rather than by a reducer. The same
+      // command can hold both (its reducer's step and its server's state), so
+      // the command alone cannot tell them apart. Read by `rebase` only.
+      const fact: boolean[] = new Array(UNDO_RING).fill(false);
+      markFact = () => { fact[(next - 1) & (UNDO_RING - 1)] = true; };
       let next = 0;
       // Undone steps, three slots each: [cmd, before, after].
       const undone: unknown[] = [];
@@ -735,8 +749,34 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
         if (redo) undone.length = n - 3;
         ring[i + 1] = prev;
         ring[i + 2] = s;
+        fact[next] = false;
         next = (next + 1) & (UNDO_RING - 1);
         return (state.value = s);
+      };
+      // A saved state that landed after writes were made: every held step
+      // replayed from it, oldest first, as persist's own replay does: a
+      // reducer's step runs again (a command a server confirmed included), a
+      // state set from outside (`fact`) is kept, an undone step is skipped.
+      // Computed first and written after, as the undo does. So the
+      // ring's "before" of the first step is the saved state, and a later
+      // rollback goes back to it, not to `state()`. Undefined once the ring has
+      // wrapped: it no longer holds every write, and persist replays its own.
+      // tests/store-optimistic-saved-rollback.test.ts (log 36.F60.15).
+      rebase = (saved) => {
+        if (ring[next * 3] !== undefined) return undefined;
+        let s = saved;
+        const w: unknown[] = [];
+        for (let t = 0; t !== next; t++) {
+          const c = ring[t * 3] as { action: string; target: any; payload?: any };
+          if (c === UNDONE) continue;
+          const f = fact[t] ? undefined : replay.get(c.action);
+          w.push(t * 3, s, (s = f ? f(s, c.target, c.payload) : (ring[t * 3 + 2] as S)));
+        }
+        for (let k = 0; k < w.length; k += 3) {
+          ring[(w[k] as number) + 1] = w[k + 1];
+          ring[(w[k] as number) + 2] = w[k + 2];
+        }
+        return s;
       };
       inverse = {
         undo: (cmd) => {
@@ -752,15 +792,18 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
           }
           // Each later step as [slot, before, after], computed first and written
           // after, so a reducer that throws leaves the ring and the state as
-          // they were. A reducer runs again; `$reset`, a tab's state and a
-          // server's answer set a state whatever came before, so they keep the
-          // one they set.
+          // they were. A reducer runs again, a command the server confirmed
+          // included: each write is its own attempt, so a refused one goes back
+          // to the prior state and a confirmed one is re-applied on it (the
+          // owner's model, 2026-11-13). A state set from outside (`fact`: a
+          // server's answer, a tab's state, a seed) and `$reset` keep the one they
+          // set. tests/store-rollback-after-confirmed.test.ts (log 36.F60.16).
           let s = ring[i + 1] as S;
           const w: unknown[] = [];
           for (let t = (i / 3 + 1) & (UNDO_RING - 1); t !== next; t = (t + 1) & (UNDO_RING - 1)) {
             const c = ring[t * 3] as { action: string; target: any; payload?: any };
             if (c === UNDONE) continue;
-            const f = _appliedRemotely.has(c) ? undefined : replay.get(c.action);
+            const f = fact[t] ? undefined : replay.get(c.action);
             w.push(t * 3, s, (s = f ? f(s, c.target, c.payload) : (ring[t * 3 + 2] as S)));
           }
           for (let k = 0; k < w.length; k += 3) {
@@ -862,7 +905,10 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
         }
       }
       hooks?.held?.(cmd, next as S);
-      if (step) step(cmd, state.value, () => next as S);
+      if (step) {
+        step(cmd, state.value, () => next as S);
+        markFact!();
+      }
       else state.value = next as S;
       // A server's state reached this tab alone: it crosses as a state. A
       // seed is each page's own, and another tab's state is not sent back.
@@ -1035,6 +1081,10 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
       $onField: half.onField,
       $ready: ready ?? DONE,
       $dispose() {
+        // A coalesced write still pending lands first, as a plain store's
+        // write already has: persist then saves it, and the DEV hot-update
+        // carry reads it. tests/store-coalesce-dispose-saves.test.ts.
+        land();
         if (DEV) hotStates(bus)?.set(id, { state: state.value, declared: options.state });
         // Each cleanup in its own try: one that threw stopped the loop before
         // the registry line below, and the next useStore(bus) joined this

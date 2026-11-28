@@ -6,11 +6,11 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { vaporChamberTest } from '../src/vite-hmr';
 import { stubEnv, VcTestError } from '../src/vitest-pure';
 import { requireDist } from './require-dist';
+import { importedFiles, typeReferences } from './syntax';
 
 const SETUP = 'vapor-chamber/vitest';
 
@@ -285,9 +285,8 @@ requireDist(existsSync(resolve(process.cwd(), 'dist/vite-hmr.d.ts')));
 describe('R14 the public type stays structural', () => {
   it('dist/vite-hmr.d.ts references no vitest module', () => {
     const text = readFileSync(resolve(process.cwd(), 'dist/vite-hmr.d.ts'), 'utf8');
-    const info = ts.preProcessFile(text, true, true);
-    expect(info.importedFiles.map((f) => f.fileName)).toEqual([]);
-    expect(info.typeReferenceDirectives).toEqual([]);
+    expect(importedFiles(text, 'vite-hmr.d.ts')).toEqual([]);
+    expect(typeReferences(text)).toEqual([]);
     expect(text).toMatch(/export declare function vaporChamberTest\(options\?: VaporChamberTestOptions\): any;/);
   });
 });

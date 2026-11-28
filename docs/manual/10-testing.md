@@ -12,8 +12,9 @@ On Vitest 5, `setupFiles: ['vapor-chamber/vitest']` tests the real bus with matc
 `createTestBus()` records every dispatched command without running real handlers.
 
 ```typescript
-import { createTestBus, setCommandBus, resetCommandBus } from 'vapor-chamber';
+import { createTestBus, setCommandBus, resetCommandBus, type TestBus } from 'vapor-chamber';
 
+let bus: TestBus;
 beforeEach(() => { bus = createTestBus(); setCommandBus(bus); });
 afterEach(()  => { resetCommandBus(); });
 
@@ -57,7 +58,9 @@ export default defineConfig({
   its file.
 - **`inline` puts vapor-chamber on the same Vue.** Without it the library in `node_modules` loads
   its own `vue`, past the alias. The app and the library are then two disconnected reactivity
-  instances, and `useRouter()` throws `no router provided` under a router that is installed.
+  instances. Since Vue 3.6.0-rc.17 the failure is silent: the copies share the current component,
+  so `useRouter()` finds the router, but a view renders the first route and never follows a
+  navigation. Up to rc.16, `useRouter()` threw `no router provided`.
 - **Alias to this file, not to `vue.runtime.esm-bundler.js`.** Under Vitest on Vue 3.6.0-rc.15 that
   entry loads, but it is a second module beside a deep import of this file, and a Vapor app cannot
   mount: its nested `@vue/*` imports reach runtime-core's CJS builds, which lack `initFeatureFlags`

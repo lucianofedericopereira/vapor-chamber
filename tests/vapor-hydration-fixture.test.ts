@@ -43,7 +43,8 @@ describe('v-vc-command on hydrated markup', () => {
 
   it('adopts the server element, mounts exactly once, dispatches, and tears down clean', async () => {
     const html = await renderOnTheServer(SOURCE, CTX, true);
-    expect(html).toContain('<!--{-->');
+    // The range a Vapor server render opens for several roots: `<!--{-->` until rc.16, `<!--[$-->` closed by `<!--]-->` since rc.17 (vuejs/core#16435).
+    expect(html).toContain('<!--[$-->');
     expect(html).toContain('<button>go</button>');
 
     const v = (await import(/* @vite-ignore */ WITH_VAPOR)) as unknown as VaporApi;

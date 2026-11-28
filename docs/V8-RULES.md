@@ -141,9 +141,9 @@ A rule added after rule 18 takes the next number, so a cited number never moves.
     - The tool is `npm run ab -- <distA> <distB> <workload>` (`scripts/ab/`, its gates pinned by
       `tests/ab-tool.test.ts`, each seeded red).
     - The arms come from `npm run ab:dists`, and the workloads live in `scripts/ab/workloads/`.
-    - CI runs it on every push to main and every pull request against it, base against head
-      (`perf-ab`, `npm run ab:ci`). With no base commit to build, or no source change since it, it
-      skips with a notice.
+    - CI runs it by hand, base against head (`perf-ab`, `npm run ab:ci`; Actions, Run workflow,
+      `perf-base`), since 2026-11-27 not on every push (rule 17: timing waits for the owner's go).
+      With no base commit to build, or no source change since it, it skips with a notice.
     - A counted "slower" fails the job, and so does a run in which no control passed. The job is
       advisory (`continue-on-error`), so the run stays green and the report is attached.
 17. **Measure on the machine as it is; demote only when asked.** Plain `npm run ab` is the default

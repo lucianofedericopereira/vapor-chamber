@@ -261,7 +261,7 @@ export type StorePersist<S> = (init: () => S) => {
   /** The store's first state: the saved one, or `init()`. */
   first: S;
   /** Wires the store's cell, its lifetime and its write. */
-  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>): PersistHooks<S>;
+  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>, land?: () => void, rebase?: (saved: S) => S | undefined): PersistHooks<S>;
 };
 ```
 

@@ -9,7 +9,7 @@
 import { useSharedCommandState } from 'vapor-chamber/vapor';
 
 // From `vapor-chamber/vapor` the command state's signals are typed as the Vue
-// shallowRefs they are, so vue-tsc unwraps them in the template with no cast.
+// shallowRefs they are, so the template type check unwraps them with no cast.
 const { anyPending, errors, clear } = useSharedCommandState({ maxSize: 5 });
 </script>
 

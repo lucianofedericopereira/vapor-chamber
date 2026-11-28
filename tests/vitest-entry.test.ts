@@ -6,12 +6,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ts from 'typescript';
 import { chai, describe, expect, it } from 'vitest';
 import { getCommandBus } from '../src/chamber';
 import { BusError, createAsyncCommandBus, createCommandBus, inspectBus } from '../src/command-bus';
 import { createTestBus } from '../src/testing';
 import { beginTest, _explainFailure, _setInstalledBus, tap, VcTestError } from '../src/vitest-pure';
+import { importedFiles, importsOf as importsOfSource } from './syntax';
 
 type Shop = {
   cartAdd: { target: { id: number }; payload: { qty: number }; result: number };
@@ -78,35 +78,10 @@ describe('A3 freshness', () => {
 });
 
 describe('A6 lazy import', () => {
-  // Static and dynamic import specifiers of a source file, from the compiler's own AST.
-  function importsOf(file: string) {
-    const source = ts.createSourceFile(file, readFileSync(resolve(process.cwd(), file), 'utf8'), ts.ScriptTarget.ES2022, true);
-    const statics: string[] = [];
-    const dynamics: { specifier: string; runsIn: string }[] = [];
-    const visit = (node: ts.Node) => {
-      if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
-        statics.push((node.moduleSpecifier as ts.StringLiteral).text);
-      }
-      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-        // The call the nearest enclosing function is passed to: 'beforeEach', "extend('bus')" for a fixture, or 'module load' outside any function.
-        let fn: ts.Node | undefined = node.parent;
-        while (fn && !ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn) && !ts.isFunctionDeclaration(fn)) fn = fn.parent;
-        let runsIn = fn === undefined ? 'module load' : 'a function not passed to a hook or a fixture';
-        const call = fn?.parent;
-        if (call && ts.isCallExpression(call)) {
-          const callee = call.expression;
-          if (ts.isIdentifier(callee) && callee.text === 'beforeEach') runsIn = 'beforeEach';
-          if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'extend' && call.arguments[0] && ts.isStringLiteral(call.arguments[0])) {
-            runsIn = `extend('${call.arguments[0].text}')`;
-          }
-        }
-        dynamics.push({ specifier: (node.arguments[0] as ts.StringLiteral).text, runsIn });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-    return { statics, dynamics };
-  }
+  // Static and dynamic import specifiers of a source file, from its syntax tree (tests/syntax.ts): each import()
+  // with the call its nearest enclosing function is passed to, 'beforeEach' or "extend('bus')" for a fixture, or
+  // 'module load' outside any function.
+  const importsOf = (file: string) => importsOfSource(readFileSync(resolve(process.cwd(), file), 'utf8'), file);
 
   it('the static import graph of both entries reaches no src/ module but the two entries', () => {
     expect(importsOf('src/vitest.ts').statics).toEqual(['vitest', './vitest-pure']);
@@ -568,8 +543,8 @@ describe('A12 pure is pure (in-repo half)', () => {
   it('the pure entry imports nothing at runtime', () => {
     const file = resolve(process.cwd(), 'src/vitest-pure.ts');
     const source = readFileSync(file, 'utf8');
-    const runtime = ts.preProcessFile(source, true, true).importedFiles.map((f) => f.fileName);
-    // preProcessFile lists type-only imports too; the only ones allowed are type imports.
+    const runtime = importedFiles(source, 'vitest-pure.ts');
+    // importedFiles lists type-only imports too; the only ones allowed are type imports.
     expect(runtime).toEqual(['./command-bus', './mcp']);
     expect(source).toMatch(/import type \{[^}]*\} from '\.\/command-bus';/);
     expect(source).toMatch(/import type \{[^}]*\} from '\.\/mcp';/);

@@ -12,7 +12,13 @@ on:
       - '.github/PULL_REQUEST_TEMPLATE.md'
   pull_request:
     branches: [main]
+  # Run by hand: the whole workflow, and the perf A/B (which runs on nothing else) against `perf-base`.
   workflow_dispatch:
+    inputs:
+      perf-base:
+        description: Commit or ref the perf A/B compares HEAD against (perf-ab runs only by hand)
+        required: false
+        default: ''
 
 # A newer pull request push replaces the older run. A push to main queues: a
 # cancelled run could lose its bot commit or stop a Pages deploy halfway.
@@ -20,12 +26,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Jobs are split only where the install, the runner or the time budget
-# differs. The Node 24 job waits for `check`, so it runs only on a head already
-# green on Node 26 and repeats only the build and the tests. Node comes from
-# .node-version in every job but that one, which pins the other major
-# `engines` admits: V8 shapes are under test, so a Node bump is a deliberate
-# commit.
+# ONE DEFINITION. The `check` job runs the local gate itself (scripts/gate.mjs),
+# so green on a laptop and green here are the same steps; nothing here repeats
+# or rephrases them. Jobs are split only where the install, the runner or the
+# time budget differs. The Node 24 job waits for `check` and repeats only the
+# build and the tests. Node comes from .node-version in every job but that one,
+# which pins the other major `engines` admits: V8 shapes are under test, so a
+# Node bump is a deliberate commit.
+#
+# THE RECEIPT. A green local gate writes a git note on the commit naming its
+# tree and what ran (scripts/gate-receipt.mjs); `npm run push:gated` pushes it.
+# The `receipt` job reads it first, in seconds, and every job it covers for
+# this exact tree is skipped: `check` for a run on .node-version's major,
+# `node24` for a Node 24 run, `examples` and `browser` for `npm run gate:full`.
+# A changed tree has no receipt and runs in full; a fork is never trusted.
 permissions:
   contents: read
 
@@ -33,22 +47,40 @@ env:
   NPM_CONFIG_FETCH_RETRIES: '5'
 
 jobs:
+  receipt:
+    # What a local gate run already covered for this tree. No install: git and
+    # the runner's own Node read a note.
+    name: gate receipt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      gate: ${{ steps.read.outputs.gate }}
+      node24: ${{ steps.read.outputs.node24 }}
+      examples: ${{ steps.read.outputs.examples }}
+      browser: ${{ steps.read.outputs.browser }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+      - id: read
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+        env:
+          NOTE_ON: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin refs/notes/gate:refs/notes/gate || echo "no receipts pushed"
+          node scripts/gate-receipt.mjs --github --note-on "$NOTE_ON"
+
   check:
-    # Typecheck, guards, suite under coverage (the floors in vitest.config.ts),
-    # Vapor project, size budgets, LOC report. Generated files are regenerated
-    # first, so tests read a fresh contract/ and a version bump passes the
-    # stamp check. A pull request fails on stale generated files; a push to
-    # main commits them instead. The local gate (scripts/gate.mjs) still fails
-    # on any drift. `npm ci` builds dist/ through `prepare`.
+    # The local gate, step for step: typecheck, build, the suite, the Vapor
+    # project, size budgets, the guards, coverage at 100 on four axes, the stamp
+    # check, and every generated file regenerated with no diff (docs/api,
+    # contract/, BUNDLE-SIZES.md, COVERAGE.md). Stale generated files fail here
+    # as they fail locally; nothing is committed by a bot. Skipped when the
+    # receipt covers this tree.
     name: check (Node 26, ubuntu)
+    needs: [receipt]
+    # !cancelled(): a failed receipt job reads as no receipt, so this runs.
+    if: ${{ !cancelled() && needs.receipt.outputs.gate != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    permissions:
-      contents: write
-    env:
-      # Everything `npm run docs`, `docs:stamp`, `size:doc` and the coverage
-      # report write.
-      GENERATED: docs README.md CONTRIBUTING.md ROADMAP.md SECURITY.md examples contract php/src/Contract/Fixture
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -56,44 +88,8 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --workspaces=false --include-workspace-root
-      - run: npm run typecheck
-      - run: npm run docs && npm run docs:stamp
-      - name: Generated files are committed (pull requests only)
-        if: github.event_name == 'pull_request'
-        run: |
-          git add -N $GENERATED
-          if ! git diff --exit-code --stat -- $GENERATED; then
-            echo "::error::Generated files are stale. Run 'npm run docs && npm run docs:stamp' and commit the result."
-            exit 1
-          fi
-      - run: npm run lint:check
-      - run: npm run test:coverage
-      - run: npm run test:vapor
-      - run: node scripts/check-size.mjs
+      - run: npm run gate
       - run: npm run loc
-
-      - name: Commit generated files (push to main)
-        # Reuses the coverage run above: docs/COVERAGE.md and the stamped
-        # counts come from the same run that gated this push.
-        if: github.event_name == 'push'
-        run: |
-          npm run size:doc
-          node scripts/measure-coverage.mjs --md > docs/COVERAGE.md
-          npm run docs:stamp
-
-          git add $GENERATED
-          if ! git diff --cached --quiet; then
-            git config --global user.name "github-actions[bot]"
-            git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "docs: regenerate generated files [skip ci]"
-            # A push that landed meanwhile only needs a rebase. The tests passed,
-            # so a refused push warns: the next push regenerates these files.
-            for _ in 1 2 3; do
-              git push && exit 0
-              git pull --rebase origin main || { git rebase --abort; break; }
-            done
-            echo "::warning::Could not push the generated files. The next push to main regenerates them."
-          fi
 
   node24:
     # The same build, both test projects and the size budgets on Node 24, the
@@ -102,7 +98,9 @@ jobs:
     # coverage: the floors were gated above. Pinned, not `24`: a Node bump is a
     # commit (decisions.md, 2026-11-13: this job replaced the macOS one).
     name: test (Node 24, ubuntu)
-    needs: [check]
+    needs: [receipt, check]
+    # After a green or receipt-skipped check; skipped itself when the receipt has a Node 24 run.
+    if: ${{ !cancelled() && needs.check.result != 'failure' && needs.receipt.outputs.node24 != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -121,6 +119,8 @@ jobs:
     # install differs. Not in the local gate: an example build belongs to the
     # alignment cycle (scripts/gate.mjs).
     name: examples
+    needs: [receipt]
+    if: ${{ !cancelled() && needs.receipt.outputs.examples != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -140,6 +140,8 @@ jobs:
     # (docs/accessibility.md, definition of done). Both builds: production is
     # what users ship, development is what they debug.
     name: browser (Chromium, production + development)
+    needs: [receipt]
+    if: ${{ !cancelled() && needs.receipt.outputs.browser != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -165,8 +167,11 @@ jobs:
     # docs/V8-RULES.md rule 16). Advisory: a shared VM is noisy, so a reported
     # "slower" shows as a failed job with its report attached but never turns
     # the run red. Skips with a notice when there is no comparable base
-    # (scripts/ab/base-ok.sh).
+    # (scripts/ab/base-ok.sh). BY HAND ONLY (Actions, Run workflow, perf-base):
+    # it was the longest job on every push and it only advises, and timing waits
+    # for the owner's go (V8-RULES rule 17).
     name: perf A/B vs base (advisory)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.perf-base != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     continue-on-error: true
@@ -182,9 +187,10 @@ jobs:
       - name: build base and head, then compare
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ inputs.perf-base }}
         run: |
           set -euo pipefail
+          BASE=$(git rev-parse --verify "$BASE_REF^{commit}")
           # No comparable base (see base-ok.sh): skip with the reason, not a
           # silent red.
           if ! why=$(bash scripts/ab/base-ok.sh "$BASE"); then
@@ -212,11 +218,12 @@ jobs:
           retention-days: 14
 
   deploy-docs:
-    # Waits for check and node24 (not for browser, examples or perf-ab); pushes
-    # to main only. Publishes the repository root as the Pages site.
+    # Waits for check and node24 (not for browser, examples or perf-ab), passed or
+    # covered by the receipt; pushes to main only. Publishes the repository root
+    # as the Pages site.
     name: deploy docs
     needs: [check, node24]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

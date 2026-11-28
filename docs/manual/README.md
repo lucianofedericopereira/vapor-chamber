@@ -1,6 +1,6 @@
 # vapor-chamber manual
 
-How to do things with vapor-chamber <!-- vc:version -->1.37.0<!-- /vc:version -->, aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned -->. Each
+How to do things with vapor-chamber <!-- vc:version -->1.37.0<!-- /vc:version -->, aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->. Each
 chapter covers one area, with the steps in the order you need them. Read chapters 1 and 2 first.
 The rest stand alone.
 
@@ -35,7 +35,7 @@ The manual says how. These pages say why, or list everything:
 | [performance.md](../performance.md) | guide | see what is optimized, and tune it |
 | [accessibility.md](../accessibility.md) | reference | see what the library guarantees to keyboard and screen reader users |
 | [timestamps.md](../timestamps.md) | reference | see every timestamp the library produces, and its form |
-| [typescript.md](../typescript.md) | reference | see the two TypeScript versions, and why `tsc` runs by path |
+| [typescript.md](../typescript.md) | reference | see why `tsc` runs by path, and what replaced the TypeScript 6 API tools |
 | [integrations/vitest.md](../integrations/vitest.md) | guide | test with Vitest 5: matchers, fixtures, an MCP server |
 | [integrations/laravel.md](../integrations/laravel.md) | guide | build the backend in Laravel |
 | [migrating/from-mitt.md](../migrating/from-mitt.md), [from-event-emitter.md](../migrating/from-event-emitter.md) | how-to | move from an event emitter |

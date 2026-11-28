@@ -3,7 +3,7 @@
 *Luciano Federico Pereira - ORCID 0009-0002-4591-6568 - luciano-pereira.pages.dev*
 
 This paper describes the library as it stands, aligned with Vue
-<!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
+<!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
 carry the reasons, the evidence and the history. The appendix, Notes and
 history, keeps the original header and abstract, the per-release Vue alignment
 log, this paper's corrections to itself and the performance findings.
@@ -101,7 +101,7 @@ plugin.
   TypeScript project can still use the core.
 
 Vue is an optional peer. The composables need `>=3.5.45`. The full Vapor
-surface needs <!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
+surface needs <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
 in `package.json`). The core bus runs with no Vue at all.
 
 ### 2.2 Against Vue's own router and store
@@ -231,7 +231,7 @@ none.[^stateless-history]
 every mutation of it arrives as a dispatch. So the plugin catalogue (undo,
 optimistic updates, per-key ordering) applies to state with no code of the
 store's own. Undo takes one option, `undo: true`, and saving takes one,
-`persist`. The store is <!-- vc:sizeStore -->6.0<!-- /vc:sizeStore --> KB.[^store-options]
+`persist`. The store is <!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB.[^store-options]
 
 [^store-options]: An inverse belongs to the action, and only the store knows the state it replaced, so undo is the store's option. Only the store sees all its writes, so saving is too. Appendix A.3 says which half of the original "no state" argument this reversed, and why.
 
@@ -771,7 +771,7 @@ static entry that hands Vue to the library at build time.
 
 [^root-only]: The root can only look for Vue at runtime, through a bare `import('vue')`. That resolves under a dev server and fails in a production bundle. Composables imported from the root then get plain `{ value }` state with no reactivity, arm no automatic cleanup and skip the KeepAlive guard (`tests/root-only-prod-fixture.test.ts`). The library warns once, in production too, when it sees Vue running with nothing wired.
 
-[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->79.4<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
+[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->79.6<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
 
 [^wire]: `tests/vite-wire-plugin.test.ts`. On esbuild or webpack an app imports from the subpath and adds `define: { __VC_WIRED_BUILD__: 'true' }` (`tests/root-probe-builds.test.ts`).
 
@@ -826,7 +826,7 @@ app.use(vaporInteropPlugin)
 ```
 
 A pure Vapor app does not carry the vDOM interop renderer that a mixed tree
-installs: +<!-- vc:sizeVaporInteropRaw -->79.4<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
+installs: +<!-- vc:sizeVaporInteropRaw -->79.6<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
 wiring table).
 
 ### 7.5 Lifecycle cleanup
@@ -1054,7 +1054,7 @@ module. **The bus owns writes (commands), and the router owns reads
 
 A pure-Vapor app renders routes through `vapor-chamber/router/vapor`, built from
 Vapor's own helpers, with no `vaporInteropPlugin`. Its startup chunk is
-<!-- vc:outletSaving -->19.91<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
+<!-- vc:outletSaving -->19.80<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
 plus interop.[^outlet] There, a non-Vapor route component throws
 `router:invalid:component`, and blade rows still need the vDOM outlet. The full
 guide is [docs/router.md](./router.md).
@@ -1223,8 +1223,8 @@ shape**:
 | Variant   | Audience                                                  | Brotli |
 |-----------|-----------------------------------------------------------|--------|
 | core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> KB |
-| elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.5<!-- /vc:sizeIifeElements --> KB |
-| full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.0<!-- /vc:sizeIifeFull --> KB |
+| elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.6<!-- /vc:sizeIifeElements --> KB |
+| full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
 
 _(Generated, always-current per-export sizes: [BUNDLE-SIZES.md](./BUNDLE-SIZES.md).)_
 
@@ -1493,7 +1493,7 @@ createVaporChamberApp(App).mount('#app')
 ```
 
 Dropping `vaporInteropPlugin` drops the vDOM interop renderer,
-+<!-- vc:sizeVaporInteropRaw -->79.4<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
++<!-- vc:sizeVaporInteropRaw -->79.6<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
 through the Vapor outlet (8.1).
 
 ---
@@ -1717,8 +1717,8 @@ a consumer ships it and runs K processes per comparison (rule 16).[^one-draw]
 
 [^light]: Six full jobs, with the user's applications demoted, left a shared machine unresponsive for 20 minutes and widened their own controls (log s35.63). A run under background QoS lands on the efficiency cores, where every control failed (log s35.66).
 
-CI runs the same tool, base against head, on every push to main and every pull
-request against it (`perf-ab`, `npm run ab:ci`). A counted "slower" fails the
+CI runs the same tool, base against head, when it is run by hand (`perf-ab`,
+`npm run ab:ci`; since 2026-11-27 not on every push). A counted "slower" fails the
 job, which is advisory, and so does a run with no passing control or a workload that measured
 nothing. With no base to build, or no source change since it, the job skips and
 says why.[^no-base]
@@ -1873,7 +1873,7 @@ src/
     announce.ts     - tells assistive technology the page changed
     outlet.ts       - the outlet's one render path
     vdom.ts         - RouterOutlet (vDOM), makeBladeComponent
-    vapor.ts        - RouterOutlet (Vapor-native, experimental)
+    vapor.ts        - RouterOutlet (Vapor-native)
     blade.ts        - blade rows as ordinary components
     remote.ts       - routerHttp, bladeFetcher (opts into the http client)
     errors.ts       - the router's one error taxonomy (codes `router:condition:subject`)
@@ -1885,7 +1885,7 @@ src/
   iife-elements.ts  - CDN entry, elements variant
   index.ts          - public ESM barrel
 
-tests/                           (<!-- vc:testFiles -->487<!-- /vc:testFiles --> files, <!-- vc:tests -->4966<!-- /vc:tests --> tests)
+tests/                           (<!-- vc:testFiles -->500+<!-- /vc:testFiles --> files, <!-- vc:tests -->5000+<!-- /vc:tests --> tests)
 ```
 
 | current numbers | where |
@@ -1965,7 +1965,7 @@ lines inside itself (4.0.3, read 2026-10-06: `action()` 44 lines, its
 `$onAction` subscriptions 15). It gives actions the observability that
 plugins, undo, cross-tab sync and a devtools timeline need, because no bus
 existed underneath it. Here one does, so the store is
-<!-- vc:sizeStore -->6.0<!-- /vc:sizeStore --> KB rather than a competitor. It is the existing plugin
+<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB rather than a competitor. It is the existing plugin
 catalogue applied to state, with every capability in it already written and
 tested. A fourth source of truth would be a store that rebuilds persistence,
 history and sync. This one cannot, because it has none of its own.
@@ -1995,7 +1995,7 @@ the bus, normalized entity storage. The wall held every time.
 That wall still holds with `vapor-chamber/store` shipped: the store owns state,
 the bus does not, and a store's actions reach it only as dispatches.
 
-### B. The Vue 3.6 alignment log, beta.8 to rc.16 (was section 9.2)
+### B. The Vue 3.6 alignment log, beta.8 to rc.17 (was section 9.2)
 
 
 Every Vue 3.6 release gets an alignment cycle. Read each commit at source and
@@ -2044,7 +2044,8 @@ assumptions is what surfaced them.
 | rc.13 (Oct 23) | 43 commits, 43 in full | no code change, four tests rc.13 makes pass | 4827 + 43 | 29.5 / 21.5 / 22.2 |
 | rc.14 (Oct 30) | 30 commits, 30 in full | no code change needed, eight tests rc.14 makes pass, a module-by-module reading found two defects of ours | 4850 + 45 | 29.8 / 21.7 / 22.4 |
 | rc.15 (Nov 12) | 104 commits, 104 in full | two regressions of ours from #16108 fixed, four tests rc.15 moves, a module-by-module reading found fifteen defects of ours, and five more proved by failing tests | 4952 + 55 | 30.0 / 21.8 / 22.6 |
-| rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | <!-- vc:testsAll -->4966 + 55<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.0<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.5<!-- /vc:sizeIifeElements --> |
+| rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | 4966 + 55 | 30.0 / 21.9 / 22.5 |
+| rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | <!-- vc:testsAll -->5000+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.6<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
@@ -2967,10 +2968,10 @@ unchanged.
 cycle:
 
 - the saving stays >= <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB
-  (today <!-- vc:outletSaving -->19.91<!-- /vc:outletSaving -->)
+  (today <!-- vc:outletSaving -->19.80<!-- /vc:outletSaving -->)
 - the Vapor outlet's own machinery over the router-without-outlet floor stays <=
   <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (today
-  <!-- vc:outletOwnArm -->4.25<!-- /vc:outletOwnArm -->)
+  <!-- vc:outletOwnArm -->4.21<!-- /vc:outletOwnArm -->)
 
 It is deliberately written to fail when a later RC erodes either. Growth in
 `DynamicFragment` or `SlotFragment` lands in the second, and that failure is a
@@ -3372,7 +3373,9 @@ So `examples/apps/vapor-sfc` no longer registers the directive app-wide. That
 registration was never a style choice. It existed only to give `vue-tsc` no
 declaration to check, which is opting out of checking rather than satisfying it.
 The example now imports the binding, the way the documentation recommends, and its
-own `vue-tsc --noEmit` build step is the proof. `npm run check:tsc-gap` and
+own build step's type check is the proof (`vue-tsc --noEmit` then; since 2026-11-27
+`examples/shared/check-sfc-types.mjs` on TypeScript 7, which calls the imported directive the
+way Vapor does). `npm run check:tsc-gap` and
 `scripts/check-vue-tsc-directive-gap.mjs` are deleted: **a guard that can only go
 red for a reason that cannot affect this package carries no information about it.**
 
@@ -4404,6 +4407,66 @@ nine, so it was reverted; the smaller store candidates stayed below the floor.
 - The `vue35` test copy is at 3.5.46.
 
 The cycle record is docs/rc-alignment-log.md, section 36.F59.
+
+---
+
+#### rc.17 (Nov 27): one range marker, a silent second copy, and `useInstanceInfo`
+
+**Landed.** 28 commits in `v3.6.0-rc.16..v3.6.0-rc.17`, every diff read.
+The weight is runtime-vapor hydration and `useId`: one refactor unifies the
+SSR range markers (`#16435`), and the `useId` boundary and slot owner move
+(`#16456`, `#16459`, `#16461`). Reactivity releases a computed read outside
+its scope when that scope stops (`#16429`) and allocates cleanups lazily
+(`#16413`). runtime-core adds `getCurrentApp()` (`#16446`) and
+`useInstanceInfo()`, which replaces the internal `useInstanceOption`, and
+releases a watcher's unmounted owner (`#16437`). The peer range narrows to
+`>=3.5.45 || >=3.6.0-rc.17`; the 3.5 floor stays.
+
+**Decided: two tests move with Vue, and one development-only fix.**
+
+- **One range marker** (`#16435`). A Vapor server render opens a multi-root
+  range with `<!--[$-->` and a slot fallback with `<!--[!-->`, and every
+  range closes with `<!--]-->`. `tests/vapor-hydration-fixture.test.ts`
+  asserts the new open.
+- **A second copy of Vue now fails silently** (`#16373`). The esm-browser
+  builds are built with `__SSR__` on, so they share the current component
+  with another copy through `__VUE_INSTANCE_SETTERS__`. Without the
+  manual's `server.deps.inline`, the library's `useRouter()` finds the
+  router instead of throwing, but the two copies still track reactivity
+  apart, and a view never follows a navigation. The rule stays; manual
+  chapter 10 and `tests/vapor-alias-consumer.test.ts` pin the silent form.
+
+**Expected, then found.** The internal accessor this document called
+"deliberately non-public" (rc.5, above) is gone, and `useInstanceInfo()`
+is public: read-only facts, not an instance, so the rc.5 reading of
+"no general-purpose instance tree" holds and `getCurrentInstance()` still
+answers null in Vapor. A probe found it answers one question better than
+the `hasInjectionContext()` gate: inside `app.runWithContext()` the gate
+passes and Vue warns twice, while `useInstanceInfo()` is null. In a
+development build the two are now composed at wiring, so the guard's body
+is unchanged (V8-RULES rule 3) and `DEV` folds the rest out of production:
+Vite production builds of consumer apps and the IIFEs are byte-identical,
+so no app runs different code. Vue 3.5 keeps `hasInjectionContext()` alone.
+
+**Contacts that are pass-through.** `src/router/vapor.ts` passes a
+component, never a string, to `createDynamicComponent`, so `#16459`'s
+owner lookup does not reach it. The router composables' computeds made in
+a setup are held by the component when read from a handler (`#16429`). No
+module here reads `cleanups` or calls `queueJob`.
+
+**Measured.** `ab:vue` against rc.16: scope create and dispose 1.026x
+(floor 4.0%) and `shallowRef` writes 0.993x (floor 1.5%), both SAME. The
+IIFE variants did not move with Vue. Vite 8.4.0, in the same cycle's
+dependency update, builds them 21-102 B brotli smaller with no source
+change; the budgets follow. The suites pass on Node 24 and Node 26, and
+the V8 flag defaults and shapes V8-RULES rests on read as recorded at
+rc.15.
+
+**Still watching.** Form ids through `useId()` under SSR (`src/form.ts`'s
+module counter), with the owner; `getCurrentApp()`, which nothing here needs while `inject`
+already prefers a `runWithContext` app.
+
+The cycle record is docs/rc-alignment-log.md, section 36.F60.
 
 ---
 

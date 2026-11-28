@@ -23,7 +23,9 @@
  * soft failure - so a 3.5 consumer importing `vapor-chamber/vue` must not be
  * made to resolve them. Splitting them out is what lets both audiences have a
  * static entry. `src/vue.ts`'s SCOPE note puts Vapor wiring in a 3.6-only
- * subpath; this is that subpath.
+ * subpath; this is that subpath. It is also where a development build wires
+ * `useInstanceInfo` (Vue 3.6.0-rc.17+) for the KeepAlive guard; a production
+ * build folds that call away and is the bytes it was (log 36.F60.4).
  *
  * WHAT IT FIXES, concretely. The package root reaches Vue through a runtime
  * probe - a bare dynamic `import()` of a specifier held in a variable - because
@@ -69,9 +71,11 @@ import {
   createVaporApp as vueCreateVaporApp,
   defineVaporAsyncComponent as vueDefineVaporAsyncComponent,
   defineVaporComponent as vueDefineVaporComponent,
+  useInstanceInfo as vueUseInstanceInfo,
 } from 'vue';
 import type { App, Directive, ShallowRef, VaporComponent, VaporDirective } from 'vue';
 import { configureVue } from './chamber';
+import { DEV } from './dev';
 import { createVaporChamberApp as vaporApp } from './chamber-vapor';
 
 // Types only: the backing wired at import (`./vue`, `shallowRef`) makes every
@@ -147,6 +151,16 @@ configureVue({
   // undefined entry.
   defineVaporAsyncComponent: typeof __VC_WIRED_VAPOR__ !== 'undefined' && __VC_WIRED_VAPOR__ ? undefined : vueDefineVaporAsyncComponent,
 });
+
+// Development only: `useInstanceInfo` (Vue 3.6.0-rc.17+, so here and not in
+// `./vue`, where it is a link error on 3.5) lets the KeepAlive guard tell a
+// setup from `app.runWithContext()` (chamber.ts, applyVueModule). Its own call
+// behind `DEV` (src/dev.ts), so a production build folds the whole statement
+// and drops the import: a production `/vapor` app is the bytes it was
+// (log 36.F60.4).
+if (DEV) {
+  configureVue({ useInstanceInfo: vueUseInstanceInfo });
+}
 
 // Re-exporting `./vue` is also what EVALUATES it, which is the point: one
 // import specifier wires both halves. Its surface is the Vue-dependent

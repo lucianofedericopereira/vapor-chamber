@@ -5,7 +5,7 @@
  * See: scripts/generate-api-docs.mjs.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -92,10 +92,31 @@ export function secretHelper(): void {}
 
 /** A plain counter. */
 export const counter = 0;
+
+/** A box whose type argument has a default. */
+export interface Box<M extends string = 'a' | 'b'> {
+  m: M;
+}
+
+/** Takes a box. */
+export function useBox<B extends Box = Box>(box?: B): B | undefined {
+  return box;
+}
+
+/** A code, spelled from a union. */
+export type Code = \`x:\${'one' | 'two'}\`;
+
+/** Every code. */
+export const CODES: ReadonlySet<Code> = new Set<Code>(['x:one', 'x:two']);
+
+/** Whether a value is the code. */
+export function isCode(value: string, code?: Code): boolean {
+  return value === code;
+}
 `,
   );
 
-  writeFileSync(join(dir, 'src', 'index.ts'), `export { makeWidget, secretHelper, counter } from './core';\nexport type { Widget } from './core';\n`);
+  writeFileSync(join(dir, 'src', 'index.ts'), `export { makeWidget, secretHelper, counter, useBox, CODES, isCode } from './core';\nexport type { Widget, Box, Code } from './core';\n`);
   // extra re-exports the root whole, and one of its names by name as well.
   writeFileSync(join(dir, 'src', 'extra.ts'), `/** Extra thing. */\nexport function extraThing(): void {}\nexport { counter } from './core';\nexport * from './index';\n`);
   writeFileSync(join(dir, 'src', 'iife.ts'), `export const globalNamespace = {};\n`);
@@ -182,9 +203,52 @@ describe('generate-api-docs', () => {
     expect(page).not.toMatch(/\]\(#\w+\), \[/);
   });
 
+  // TypeScript 6's typeToString printed a type parameter's default and a variable's type from the resolved
+  // type, and a parameter's type as written; the generator keeps that split (scripts/api-docs/types.mjs).
+  it('prints a default with its own defaults filled in', () => {
+    expect(read('index.md')).toContain('useBox<B extends Box = Box<"a" | "b">>(box?: B) => B | undefined');
+  });
+
+  it("spells out a variable's template-literal alias, and keeps the alias a parameter names", () => {
+    const page = read('index.md');
+    expect(page).toContain('CODES: ReadonlySet<"x:one" | "x:two">');
+    expect(page).toContain('isCode(value: string, code?: Code) => boolean');
+  });
+
   it('regenerates deterministically', () => {
     const first = read('index.md');
     run();
     expect(read('index.md')).toBe(first);
+  });
+
+  it('fails naming the file on a construct it does not model', () => {
+    const index = join(dir, 'src', 'index.ts');
+    const before = readFileSync(index, 'utf8');
+    writeFileSync(index, `${before}export * as everything from './core';\n`);
+    try {
+      const r = run();
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain('src/index.ts: `export * as name` is not modelled');
+    } finally {
+      writeFileSync(index, before);
+    }
+    // Control: the same fixture without it generates.
+    expect(run().status).toBe(0);
+  });
+
+  it('leaves the pages as they were when a page fails to render', () => {
+    const index = join(dir, 'src', 'index.ts');
+    const before = readFileSync(index, 'utf8');
+    const page = read('index.md');
+    writeFileSync(index, `${before}/** @type {number} */\nexport const typed = 1;\n`);
+    try {
+      const r = run();
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain('the @type tag is not ported');
+      expect(existsSync(join(dir, 'docs', 'api', 'extra.md'))).toBe(true);
+      expect(read('index.md')).toBe(page);
+    } finally {
+      writeFileSync(index, before);
+    }
   });
 });

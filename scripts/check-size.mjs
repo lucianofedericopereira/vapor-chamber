@@ -950,7 +950,10 @@ const BUDGETS = {
   // Then log 36.F58 (no `release` closure per composable: dispose() reads the scope's `active`, which Vue clears before it runs the cleanup; creation about 3 ns faster, owner: performance over size): +26/+14. 98,894/30,725. Raised to measured.
   // Then log 36.F58 (that change reverted: measured by docs/TESTING_PROCEDURE.md against main on the examples' component shapes it read no result, and it cost +46 bytes per full ESM entry): -26/-14. 98,868/30,711. Lowered to measured.
   // Then log 36.F59 (rc.16 perf: the group thunk, the emit bucket, the request/WS frames): +71/-10. 98,939/30,701. Raw raised to measured; brotli moved down and is lowered to measured.
-  'vapor-chamber.iife.min.js':          { rawMax: 98_939, brotliMax: 30_701 },
+  // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-21, 98,935/30,680. Lowered to measured.
+  // Then log 36.F60.15 (four store defects: one seed marker, a coalesced write landed at $dispose and before a late saved read, the undo ring rebased onto a late saved state, its steps marked when a state came from outside): +428/+106. 99,363/30,786. Raised to measured.
+  // Then log 36.F60.16 (a refused write goes back after a later one was confirmed: the rollback reads the ring's `fact`, no `_appliedRemotely` import): -5/0. 99,358/30,786. Raw lowered to measured.
+  'vapor-chamber.iife.min.js':          { rawMax: 99_358, brotliMax: 30_786 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1097,7 +1100,10 @@ const BUDGETS = {
   // Then log 36.F58 (the 419 refresh slot, see the full IIFE's note): +28/+11. 71,501/22,367. Raised to measured.
   // Then log 36.F58 (a body with no JSON text, see the full IIFE's note): +19/-60, 71,520/22,307. Raw raised to measured; brotli moved down and stays under.
   // Then log 36.F59 (rc.16 perf, see the full IIFE's note): +43/+23. 71,563/22,390. Raw and brotli raised to measured.
-  'vapor-chamber-core.iife.min.js':     { rawMax: 71_563, brotliMax: 22_390 },
+  // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-102, 71,559/22,288. Lowered to measured.
+  // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+161. 71,937/22,449. Raised to measured.
+  // Then log 36.F60.16 (see the full IIFE's note): -2/-8. 71,935/22,441. Lowered to measured.
+  'vapor-chamber-core.iife.min.js':     { rawMax: 71_935, brotliMax: 22_441 },
   // Then the bundler alone (rolldown 1.2.12 -> 1.2.15 with vite 8.3.5, no source changed): elements brotli 22,542 -> 22,581 (+39), raw 72,256 -> 72,208. Raised to measured. Full and core moved down and stay under.
   // Then log 36.F41, `store.$ready` (see the full IIFE's note): 72,321/22,634. Raised to measured.
   // Then log 36.F42 (B4, see the full IIFE's note): 72,636/22,719. Raised to measured.
@@ -1113,7 +1119,10 @@ const BUDGETS = {
   // Then log 36.F58 (the 419 refresh slot, see the full IIFE's note): +28/-56, 73,950/23,055. Raw raised to measured; brotli moved down and stays under.
   // Then log 36.F58 (a body with no JSON text, see the full IIFE's note): +19/+54, 73,969/23,109. Raw raised to measured; brotli stays under.
   // Then log 36.F59 (rc.16 perf, see the full IIFE's note): measured 74,012/23,068. Raw raised to measured; brotli moved down and is lowered to measured.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 74_012, brotliMax: 23_068 },
+  // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-30, 74,008/23,038. Lowered to measured.
+  // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+115. 74,386/23,153. Raised to measured.
+  // Then log 36.F60.16 (see the full IIFE's note): -2/-7. 74,384/23,146. Lowered to measured.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 74_384, brotliMax: 23_146 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };

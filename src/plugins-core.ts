@@ -61,6 +61,7 @@ export function logger(options: ScopeOptions & {
       if (result.ok) {
         console.log('result:', result.value);
       } else {
+        // biome-ignore lint/suspicious/noConsole: the logger plugin's job is printing (scripts/check-console-shape.mjs, rule 1)
         console.error('error:', result.error);
       }
       console.groupEnd();

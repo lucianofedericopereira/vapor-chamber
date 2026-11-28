@@ -49,7 +49,7 @@
 
 import type { BaseBus } from './command-bus';
 import type { ChamberStore } from './store-base';
-import { _busStores, _registryEntry, _storesOf, type RegistryEntry, type StoreFact } from './applied-remotely';
+import { _SEEDED, _busStores, _registryEntry, _storesOf, type RegistryEntry, type StoreFact } from './applied-remotely';
 
 /** What a <script> element, or an engine older than ES2019, would read in JSON text. */
 const SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
@@ -136,9 +136,8 @@ const nothingHeld = (): void => {};
  * seedStores(getCommandBus(), window.__VAPOR_STATES__);
  */
 export function seedStores(bus: BaseBus, states: Record<string, unknown>): void {
-  const { entries, lane } = _storesOf(bus);
-  const registry = entries;
-  const cmd = { action: '$seeded', target: undefined };
+  const { entries: registry, lane } = _storesOf(bus);
+  const cmd = _SEEDED;
   for (const id of Object.keys(states)) {
     if (!registry.has(id)) {
       const entry = _registryEntry(null, [], null, nothingHeld, nothingHeld, nothingHeld, undefined, null, undefined);

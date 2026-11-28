@@ -92,7 +92,7 @@ window.addEventListener('beforeunload', () => sse.dispose())
  * import { useCommand, useCommandError } from 'vapor-chamber/vue'
  *
  * // Kept as objects: a template unwraps top-level refs, so the nested
- * // `cmd.pending(...).value` reads the same at runtime and for vue-tsc.
+ * // `cmd.pending(...).value` reads the same at runtime and for the type checker.
  * const cmd = useCommand()
  * const errs = useCommandError({ actions: ['cartAdd'] })
  * const cart = inject<{ state: { value: { count: number; total: number; lastAdded: string } } }>('cart')!

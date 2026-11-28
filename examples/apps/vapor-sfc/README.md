@@ -54,7 +54,7 @@ the library and runs `npm run check:example`, which builds every example.
 
 ```
 examples/apps/vapor-sfc/
-├── package.json          # workspace member - vue@<!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned -->, vite@^8
+├── package.json          # workspace member - vue@<!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->, vite@^8
 ├── vite.config.ts        # @vitejs/plugin-vue + vaporChamberHMR
 ├── tsconfig.json         # strict TS, ES2022, vite/client types
 ├── index.html            # mount point + minimal styles
@@ -70,7 +70,7 @@ examples/apps/vapor-sfc/
 ## Build
 
 ```bash
-npm run build      # vue-tsc check + vite build
+npm run build      # SFC type check (TypeScript 7) + vite build
 npm run preview    # serve the production build locally
 ```
 
@@ -80,7 +80,7 @@ npm run preview    # serve the production build locally
   `"file:../../.."` in `package.json`. To run against a published version,
   swap to `"vapor-chamber": "^<!-- vc:version -->1.37.0<!-- /vc:version -->"`.
 - Vue 3.6 is in **release candidate**. The example pins the RC the library is
-  aligned to, `^<!-- vc:vueAligned -->3.6.0-rc.16<!-- /vc:vueAligned -->`, and
+  aligned to, `^<!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->`, and
   the root `devDependencies.vue` owns that pin. `npm run docs:stamp`
   rewrites it, and `lint:check` fails when the two disagree. When Vue 3.6 ships
   stable, bump the root and re-stamp. Nothing here is retyped by hand.

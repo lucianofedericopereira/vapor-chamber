@@ -281,7 +281,7 @@ bus.respond('getAuthToken', async () => (await fetch('/api/token')).json());
 const result = await bus.request('getAuthToken', { userId: 42 }, undefined, { timeout: 3000 });
 ```
 
-**Cancel a dispatch** by passing an `AbortSignal` as the fourth argument. What each kind of abort
+**Cancel a dispatch** by passing `{ signal }` (an `AbortSignal`) as the fourth argument. What each kind of abort
 returns is in [performance.md](../performance.md), "`dispatch(..., { signal })`".
 
 ## Describe the bus to a language model

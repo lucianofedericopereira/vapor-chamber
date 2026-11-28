@@ -10,7 +10,7 @@
 // imports everything it needs from `vapor-chamber/vapor`.
 //
 // Directives are imported per component (CartPanel.vue), not registered
-// app-wide: the selector is in the directive's name, so vue-tsc checks the
+// app-wide: the selector is in the directive's name, so the type check reads the
 // imported form.
 // The examples' shared layout (column, panels, pre); index.html keeps this app's own rules.
 import '../../../shared/base.css';

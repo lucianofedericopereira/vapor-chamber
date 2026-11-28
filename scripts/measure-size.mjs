@@ -14,9 +14,8 @@
  *      node scripts/measure-size.mjs --json      machine-readable
  *      node scripts/measure-size.mjs --md         full generated doc (docs/BUNDLE-SIZES.md)
  *
- * `npm run size:doc` writes --md to docs/BUNDLE-SIZES.md; `npm run gate`
- * regenerates it and `git diff --exit-code`s the result, and CI's push-only
- * documentation step regenerates and commits it.
+ * `npm run size:doc` writes --md to docs/BUNDLE-SIZES.md; `npm run gate`, locally
+ * and in CI, regenerates it and `git diff --exit-code`s the result.
  * Needs `npm run build` first: every row reads `dist/`.
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';

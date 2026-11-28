@@ -33,7 +33,7 @@ Say `message` to assistive technology, politely unless `assertive`.
 
 ### authGuard
 
-**Function** - [src/plugins-core.ts:165](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L165)
+**Function** - [src/plugins-core.ts:166](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L166)
 
 ```ts
 authGuard(options: { isAuthenticated: () => boolean; protected: string[]; onUnauthenticated?: (cmd: Command) => void; }) => PluginParts
@@ -297,7 +297,7 @@ configureUid(() => crypto.randomUUID());
 
 ### configureVue
 
-**Function** - [src/chamber.ts:273](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L273)
+**Function** - [src/chamber.ts:294](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L294)
 
 ```ts
 configureVue(vue: object) => void
@@ -1175,7 +1175,7 @@ if (plugin) createApp(App).use(plugin).mount('#app');
 
 ### history
 
-**Function** - [src/plugins-core.ts:117](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L117)
+**Function** - [src/plugins-core.ts:118](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L118)
 
 ```ts
 history(options: ScopeOptions & { bus: CommandBus | AsyncCommandBus; maxSize?: number; undoAction?: string; redoAction?: string; }) => { getState: () => HistoryState; undo: () => Command | undefined; redo: () => Command | undefined; clear: () => void; dispose: () => void; }
@@ -1352,7 +1352,7 @@ transient one (408, 429, 503) for any request, an uncertain one (500, 502,
 
 ### isVaporAvailable
 
-**Function** - [src/chamber.ts:584](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L584)
+**Function** - [src/chamber.ts:605](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L605)
 
 ```ts
 isVaporAvailable() => boolean
@@ -1816,7 +1816,7 @@ if (import.meta.hot) {
 
 ### untracked
 
-**Function** - [src/chamber.ts:337](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L337)
+**Function** - [src/chamber.ts:358](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L358)
 
 ```ts
 untracked<T>(fn: () => T) => T
@@ -1845,7 +1845,7 @@ suspending tracking around callbacks - this is that idea at the bus edge.
 
 ### useCommand
 
-**Function** - [src/chamber.ts:957](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L957)
+**Function** - [src/chamber.ts:986](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L986)
 
 ```ts
 useCommand<B extends BaseBus = CommandBus<CommandMap>, D extends number | undefined = undefined, T extends number | undefined = undefined>(options?: BusOption<B> & PaceOption<D, T>) => { dispatch: <A extends keyof SharedCommandMap & string>(action: A, target: TargetOf<SharedCommandMap, A>, payload?: PayloadOf<SharedCommandMap, A>) => PacedOn<B, CommandResult<ResultOf<SharedCommandMap, A>>, D, T>; pending: <A extends keyof SharedCommandMap & string>(action: A, target?: TargetOf<SharedCommandMap, A>) => Readonly<Signal<boolean>>; register: <A extends keyof SharedCommandMap & string>(action: A, handler: (cmd: Command<A, TargetOf<SharedCommandMap, A>, PayloadOf<SharedCommandMap, A>>) => ResultOf<SharedCommandMap, A> | Promise<ResultOf<SharedCommandMap, A>>, opts?: RegisterOptions) => () => void; on: (pattern: string, listener: (cmd: Command, result: CommandResult) => void) => () => void; emit: (event: string, data?: any) => void; dispose: () => void; }
@@ -1873,7 +1873,7 @@ dispatch('cartAdd', { id: product.id });
 
 ### useCommandError
 
-**Function** - [src/chamber.ts:1360](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1360)
+**Function** - [src/chamber.ts:1389](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1389)
 
 ```ts
 useCommandError(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { errors: Signal<{ cmd: Command; error: Error; timestamp: number; }[]>; latestError: Signal<Error | null>; clearErrors: () => void; dispose: () => void; }
@@ -1893,7 +1893,7 @@ const { latestError } = useCommandError({ actions: ['cart*'] })
 
 ### useCommandGroup
 
-**Function** - [src/chamber.ts:1223](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1223)
+**Function** - [src/chamber.ts:1252](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1252)
 
 ```ts
 useCommandGroup<B extends BaseBus = CommandBus<CommandMap>>(namespace: string, options?: BusOption<B>) => { dispatch: (action: string, target: any, payload?: any) => ResultOn<B>; query: (action: string, target: any, payload?: any) => ResultOn<B>; emit: (event: string, data?: any) => void; register: (action: string, handler: Handler, opts?: RegisterOptions) => () => void; use: (plugin: PluginParts) => () => void; on: (pattern: string, listener: Listener) => () => void; namespace: string; dispose: () => void; }
@@ -1919,7 +1919,7 @@ orders.dispatch('cancel', { id }) // dispatches 'ordersCancel'
 
 ### useCommandHistory
 
-**Function** - [src/chamber.ts:1101](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1101)
+**Function** - [src/chamber.ts:1130](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1130)
 
 ```ts
 useCommandHistory(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { past: Signal<readonly Command[]>; future: Signal<readonly Command[]>; canUndo: Signal<boolean>; canRedo: Signal<boolean>; undo: () => Command | undefined; redo: () => Command | undefined; clear: () => void; dispose: () => void; }
@@ -1932,7 +1932,7 @@ Undo dispatches `<action>$undo`, which runs the inverse registered via register(
 
 ### useCommandQuery
 
-**Function** - [src/chamber.ts:1183](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1183)
+**Function** - [src/chamber.ts:1212](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1212)
 
 ```ts
 useCommandQuery<B extends BaseBus = CommandBus<CommandMap>>(options?: BusOption<B>) => { query: (action: string, target: any, payload?: any) => ResultOn<B>; data: Signal<any>; loading: Signal<boolean>; }
@@ -1957,7 +1957,7 @@ const result = query('getUser', { id: 42 });
 
 ### useSharedCommandState
 
-**Function** - [src/chamber.ts:1085](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1085)
+**Function** - [src/chamber.ts:1114](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1114)
 
 ```ts
 useSharedCommandState<B extends BaseBus = CommandBus<CommandMap>>(options?: UseSharedCommandStateOptions<B>) => CommandState
@@ -2047,7 +2047,7 @@ const result = await dispatch('orderCreate', { items: cart });
 
 ### validator
 
-**Function** - [src/plugins-core.ts:76](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L76)
+**Function** - [src/plugins-core.ts:77](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L77)
 
 ```ts
 validator(rules: { [action: string]: (cmd: Command) => string | null; }) => PluginParts
@@ -2059,7 +2059,7 @@ message refuses the command, `null` lets it through. A `validate` part
 
 ### waitForVueDetection
 
-**Function** - [src/chamber.ts:568](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L568)
+**Function** - [src/chamber.ts:589](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L589)
 
 ```ts
 waitForVueDetection() => Promise<void>
@@ -2376,7 +2376,7 @@ pool.reset(); // Reset cursor and clear all slots
 
 ### GlobalCommands
 
-**Interface** - [src/chamber.ts:655](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L655)
+**Interface** - [src/chamber.ts:676](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L676)
 
 ```ts
 export interface GlobalCommands {}
@@ -2402,7 +2402,7 @@ Unaugmented, everything stays exactly as loose as before (string actions,
 
 ### HistoryState
 
-**Interface** - [src/plugins-core.ts:102](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L102)
+**Interface** - [src/plugins-core.ts:103](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-core.ts#L103)
 
 ```ts
 export interface HistoryState {
@@ -4625,7 +4625,7 @@ A dispatch, as the bus and the composables hand it out: `options.signal` cancels
 
 ### SharedCommandMap
 
-**Type alias** - [src/chamber.ts:663](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L663)
+**Type alias** - [src/chamber.ts:684](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L684)
 
 ```ts
 export type SharedCommandMap = [keyof GlobalCommands] extends [never]
@@ -4683,7 +4683,7 @@ export type StorePersist<S> = (init: () => S) => {
   /** The store's first state: the saved one, or `init()`. */
   first: S;
   /** Wires the store's cell, its lifetime and its write. */
-  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>): PersistHooks<S>;
+  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>, land?: () => void, rebase?: (saved: S) => S | undefined): PersistHooks<S>;
 };
 ```
 
@@ -4873,7 +4873,7 @@ the server's pushes delivers them (`wsTransport`, docs/contract.md 4).
 
 ### UseSharedCommandStateOptions
 
-**Type alias** - [src/chamber.ts:1070](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1070)
+**Type alias** - [src/chamber.ts:1099](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1099)
 
 ```ts
 export type UseSharedCommandStateOptions<B extends BaseBus = BaseBus> = BusOption<B> & CommandStateOptions;

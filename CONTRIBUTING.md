@@ -87,7 +87,7 @@ docs/
   performance.md       Performance & tuning reference
   V8-RULES.md          The settled V8 rules, short, each with its evidence
   TESTING_PROCEDURE.md How to measure a speed or size change, step by step
-  typescript.md        The two TypeScript versions: 7 for tsc, 6 for the API
+  typescript.md        TypeScript 7 only: why tsc runs by path, what replaced the 6 API tools
   rc-alignment.md      What to do when a new Vue RC lands
   rc-alignment-log.md  The record of each RC cycle (dev-only)
   decisions.md         Append-only decision log
@@ -104,20 +104,20 @@ ROADMAP.md             RC tracking, version policy, feature matrix
 npm run gate           # all of the below, in order, on a committed tree
 ```
 
-That is the whole check, and it is the one to run. It runs eleven steps in the house order, one
+That is the whole check, and it is the one to run. It runs twelve steps in the house order, one
 line of output each, and stops at the first failure with the step named. So under
 `git rebase --exec 'npm run gate'` a red line names both the commit and the step.
 
 It does two things the manual list below cannot:
 
 - It REGENERATES `docs/api/`, `docs/errors.md`, `contract/`, the PHP contract fixture
-  (`php/src/Contract/Fixture`) and `docs/BUNDLE-SIZES.md`, then fails on a diff, rather than
+  (`php/src/Contract/Fixture`), `docs/BUNDLE-SIZES.md` and `docs/COVERAGE.md`, then fails on a diff, rather than
   trusting you to have run them.
 - It ends by asserting a clean tree. A chain that merely regenerated would repair the drift and
   report green, which launders the defect instead of catching it.
 
 It expects a COMMITTED tree, so a run with work in progress ends red at `clean tree` by design,
-and the ten steps before it still report. `npm run gate | tail` masks the exit code, so a red
+and the eleven steps before it still report. `npm run gate | tail` masks the exit code, so a red
 gate reads as green. Pipe to a file instead.
 
 The steps one by one, when you want to iterate on one of them:
@@ -161,12 +161,23 @@ Three rules when you run the steps by hand:
   that only `tsc` emits (`dist/router/index.d.ts`).
 - **After any change under `src/`, comments included, run `npm run docs`**, and commit `docs/api/`
   with the change. The API reference carries source line anchors, so a comment that moves a line
-  moves them. Run `npm run size:doc` too when a change can move a size row. Both must regenerate
-  with no diff. CI fails a pull request on stale generated files; on a push to main it commits
-  them itself.
-- **After adding or removing tests, run `npm run docs:stamp` after `test:coverage`.** The
-  test-count markers publish only from a built run with coverage on. The `stamp-docs --check`
-  inside `lint:check` follows a plain `test:run`, so it cannot see a stale count.
+  moves them. Run `npm run size:doc` too when a change can move a size row, and `npm run coverage:doc`
+  when one can move a coverage row. They must regenerate
+  with no diff. CI runs the same gate (`npm run gate`), so stale generated files fail there as
+  they fail locally; no bot commits them.
+- **On macOS, raise the open-file limit for a run outside the gate: `ulimit -n 65536`.** macOS
+  starts GUI processes with a soft limit of 256, under which the suite's parallel workers fail at
+  random (`document is not defined`) or hang. The gate raises it for its own steps.
+- **Push with the gate's receipt: `npm run push:gated`.** A green `npm run gate` leaves a git note
+  on the commit (`refs/notes/gate`) naming its tree and what ran; pushed with the branch, it lets
+  CI skip the jobs that run already covered for that exact tree (`scripts/gate-receipt.mjs`). The
+  gate on `.node-version`'s Node covers CI's `check`; on Node 24, its `node24` job;
+  `npm run gate:full` adds the example builds and the browser suite. The gate's last line says
+  what this tree's receipt lets CI skip.
+- **The docs state test counts rounded down** (tests to the hundred, files to the ten: "5000+
+  tests in 490+ files"), so an added test seldom moves them. When the gate's stamp check says a
+  count crossed a boundary, run `npm run docs:stamp` after `test:coverage`: the markers publish
+  only from a built run with coverage on.
 
 [^build-first]: They used to skip, and a skipped test cannot go red: CI's `test` job ran without a build and read green. CI builds first now, as `prepublishOnly` and the gate do.
 
@@ -185,17 +196,17 @@ does, which a test cannot:
 - `stamp-docs --check`: fails on a stale generated number, or on a pinned range no version
   satisfies or that starts above the current version.
 
-**CI.** Every job runs on the Node in `.node-version`,
-<!-- vc:nodeVersion -->26.13.0<!-- /vc:nodeVersion --> (`.github/workflows/ci.yml`). CI runs no other
-Node in the `engines` range.
+**CI** (`.github/workflows/ci.yml`). Every job runs on the Node in `.node-version`,
+<!-- vc:nodeVersion -->26.13.0<!-- /vc:nodeVersion -->, except `node24`, which pins the other major the
+`engines` range admits.
 
-- One Linux job, `check`, runs once: typecheck, the guards (`lint:check`), the generated docs
-  diff, the suite under coverage (so the floors gate a pull request), the Vapor project, the size
-  budgets and the LOC report. The build comes from `prepare` at install.
-- That is not the local gate. The gate runs its steps in another order, and adds the
-  `docs/BUNDLE-SIZES.md` diff and the clean-tree assertion, which CI does not run.
-- The example builds, the browser suite and the perf A/B are their own jobs, because each needs a
-  different install or budget.
+- `check` runs the local gate itself (`npm run gate`), then the LOC report: the same twelve steps,
+  so green locally and green in CI are one definition. The build comes from `prepare` at install.
+- `node24` repeats the build, both test projects and the size budgets on Node 24, after `check`.
+- The example builds and the browser suite are their own jobs, because each needs a different
+  install. The perf A/B runs only by hand (Actions, Run workflow, `perf-base`).
+- A pushed gate receipt (`npm run push:gated`) skips each of these jobs it already covered for the
+  same tree; see "Push with the gate's receipt" above.
 - The suite is the same under coverage: the timing loops run only with `VC_TIMING=1`
   (`tests/under-coverage.ts`).
 - Node 24 runs the build, both test projects and the size budgets once `check` is green on
@@ -225,8 +236,8 @@ the shapes apps use to the log section.
 
 1. Build the base and your change (`npm run ab:dists`), then run `npm run ab` on a workload in
    `scripts/ab/workloads/` that runs the changed path (V8-RULES rule 16). CI's `perf-ab` job runs
-   the same comparison on every pull request that changes the build and reports a counted "slower". It is advisory: it
-   does not turn the run red.
+   the same comparison when it is run by hand (Actions, Run workflow, with `perf-base`) and reports a
+   counted "slower". It is advisory: it does not turn the run red.
 2. Report each row's verdict and its ns in the pull request description.
 3. **Keep a "performance" change only if a path that runs it reads faster and none reads
    slower.**

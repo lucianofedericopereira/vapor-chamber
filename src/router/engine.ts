@@ -160,6 +160,8 @@ export function createEngine(ctx: EngineContext) {
   // through `supersede()` (commitQueryLocation).
   let navController: AbortController | null = null;
   let refetchController: AbortController | null = null;
+  /** The records the refetch in flight runs; a later refetch runs them too. */
+  let refetching: readonly TableRecord[] = [];
 
   // `isLoading` is DERIVED, never assigned from a lane directly: with two lanes
   // writing one flag, a finishing navigation would clear it while a query
@@ -183,6 +185,11 @@ export function createEngine(ctx: EngineContext) {
   /** Set by cancel() (router.dispose): a refresh still pending, or reported
    *  later, lands nowhere (tests/router/dispose-ends-late-work.test.ts). */
   let refreshesEnded = false;
+  /** The location whose loaders run now, and the refreshes of it that settled
+   *  before it commits: they land with the commit (router.md, "patches into
+   *  `snapshot.data` when it lands"). tests/router/revalidate-before-commit.test.ts. */
+  let loadingTo: RouteLocation | null = null;
+  let early: Map<string, unknown> | null = null;
 
   /**
    * A loader preset serving stale data reports its background refresh here
@@ -206,6 +213,10 @@ export function createEngine(ctx: EngineContext) {
       void revalidation
         .then((fresh) => {
           if (refreshesEnded) return; // disposed while it ran - drop it
+          if (loadingTo === to) {
+            (early ??= new Map()).set(recordName, fresh); // lands with the commit
+            return;
+          }
           const current = snapshot.value;
           if (current.location.fullPath !== to.fullPath) return; // navigated away - drop it
           // The same object: a 304 kept the copy. No new
@@ -357,11 +368,11 @@ export function createEngine(ctx: EngineContext) {
     inFlight = id;
     const cancelled = () => pendingId !== id;
     // Abort the PREVIOUS navigation's in-flight loads the moment this one
-    // starts (vue-router data-loaders timing - verified against source), and
-    // any query refetch too: its results are keyed to a snapshot this
-    // navigation is about to replace.
+    // starts (vue-router data-loaders timing - verified against source). A
+    // query refetch is aborted only when this one commits: a refused or failed
+    // navigation changes nothing, the refetch's page stays, and so does its
+    // result (owner, 2026-11-27). tests/router/refetch-outlives-other-changes.test.ts.
     navController?.abort();
-    refetchController?.abort();
     const own = (navController = new AbortController());
     let committed = false;
 
@@ -427,12 +438,18 @@ export function createEngine(ctx: EngineContext) {
 
       const leaf = leafOf(to) as TableRecord;
       navLoading = leaf.loadChain.length > 0;
+      loadingTo = to;
+      early = null;
       syncLoading();
       const [render, data] = await Promise.all([
         ctx.resolveRender(leaf.renderChain, to),
         leaf.loadChain.length ? ctx.runLoaders(leaf.loadChain, to, own.signal) : Promise.resolve(EMPTY_DATA as Map<string, unknown>),
       ]);
       if (cancelled()) return superseded(to);
+      // Set by trackRevalidation during the await; TS narrows it to the null set above.
+      const landed = early as Map<string, unknown> | null;
+      if (landed) for (const [name, fresh] of landed) data.set(name, fresh);
+      refetchController?.abort();
 
       const next: RouteSnapshot = Object.freeze({ location: to, render: Object.freeze(render), data });
       if (!opts.popstate) {
@@ -480,6 +497,7 @@ export function createEngine(ctx: EngineContext) {
     } finally {
       if (pendingId === id) {
         inFlight = 0;
+        loadingTo = early = null;
         navLoading = false;
         syncLoading();
       }
@@ -492,6 +510,7 @@ export function createEngine(ctx: EngineContext) {
   function supersede(): void {
     pendingId++;
     inFlight = 0;
+    loadingTo = early = null;
     navController?.abort();
     navLoading = false;
     syncLoading();
@@ -576,14 +595,20 @@ export function createEngine(ctx: EngineContext) {
 
   /** Background refetch of loaders affected by a query-only change. The URL
    *  and location are already committed (optimistic); data patches in when
-   *  ready. Stale refetches lose: abort + fullPath check before patching. */
+   *  ready. Only what replaces a refetch ends it: a newer refetch, which runs
+   *  its records too on the latest query, or a navigation that commits. A
+   *  hash or a key none of its loaders reads leaves it to land
+   *  (tests/router/refetch-outlives-other-changes.test.ts). */
   function refetchAffected(to: RouteLocation, keys: readonly string[]): void {
     const leaf = leafOf(to);
     if (!leaf?.loadChain.length || !keys.length) return;
-    const affected = ctx.loadAffectedBy(leaf.loadChain, keys);
-    if (!affected.length) return;
+    const changed = ctx.loadAffectedBy(leaf.loadChain, keys);
+    if (!changed.length) return;
+    const held = refetching;
+    const affected = held.length ? leaf.loadChain.filter((r) => held.includes(r) || changed.includes(r)) : changed;
 
     refetchController?.abort();
+    refetching = affected;
     const own = (refetchController = new AbortController());
     refetchLoading = true;
     // The loaders start in the `finally`, as in trackRevalidation: a sync
@@ -596,7 +621,6 @@ export function createEngine(ctx: EngineContext) {
         .then((fresh) => {
           if (own.signal.aborted) return;
           const current = snapshot.value;
-          if (current.location.fullPath !== to.fullPath) return; // superseded meanwhile
           const data = new Map(current.data);
           for (const [key, value] of fresh) data.set(key, value);
           snapshot.value = Object.freeze({ location: current.location, render: current.render, data });
@@ -607,6 +631,7 @@ export function createEngine(ctx: EngineContext) {
         })
         .finally(() => {
           if (refetchController === own) {
+            refetching = [];
             refetchLoading = false;
             syncLoading();
           }

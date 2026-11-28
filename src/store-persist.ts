@@ -57,7 +57,7 @@ export type StorePersist<S> = (init: () => S) => {
   /** The store's first state: the saved one, or `init()`. */
   first: S;
   /** Wires the store's cell, its lifetime and its write. */
-  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>): PersistHooks<S>;
+  attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>, land?: () => void, rebase?: (saved: S) => S | undefined): PersistHooks<S>;
 };
 
 /**
@@ -134,7 +134,7 @@ export function saveTo<S>(options: SaveToOptions<S>): StorePersist<S> {
     const first = got === null || loading !== null ? init() : (got as S);
     return {
       first,
-      attach(cell, live, write) {
+      attach(cell, live, write, land, rebase) {
         // Saved once per microtask, after any write: a microtask runs before
         // the next task, so an unload never falls between a write and its save
         // (HTML Standard, perform a microtask checkpoint). A state the store
@@ -166,7 +166,11 @@ export function saveTo<S>(options: SaveToOptions<S>): StorePersist<S> {
             }
             let s: S = saved;
             try {
-              for (let i = 0; i < writes.length; i += 2) {
+              // An owner with an undo ring replays its steps itself, so their
+              // "before" starts at the saved state and a rollback returns to it.
+              const rebased = rebase?.(saved);
+              if (rebased !== undefined) s = rebased;
+              else for (let i = 0; i < writes.length; i += 2) {
                 const c = writes[i] as { target: any; payload?: any };
                 s = (writes[i + 1] as StoreReducer<S>)(s, c.target, c.payload);
               }
@@ -176,6 +180,10 @@ export function saveTo<S>(options: SaveToOptions<S>): StorePersist<S> {
               return;
             }
             if (writes.length === 0) last = s;
+            // A coalesced write still pending lands first: its flush, computed
+            // from the first state, would otherwise land over the replay.
+            // tests/store-coalesce-async-read.test.ts.
+            land?.();
             cell.value = s;
           });
         }

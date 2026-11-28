@@ -20,6 +20,15 @@ import { _report } from './report';
 export const _appliedRemotely = /* @__PURE__ */ new WeakMap<object, Record<string, unknown> | undefined>();
 
 /**
+ * The command a seeded state is written under: a `$` name no reducer has. One
+ * object for `seedStores` and the store, which tells it apart by identity: a
+ * seed is each page's own and does not cross to the other tabs. Two copies of
+ * it let a seed given to a store that already existed cross as a tab's state.
+ * tests/store-seed-not-shared.test.ts (log 36.F60.15).
+ */
+export const _SEEDED = { action: '$seeded', target: undefined };
+
+/**
  * @internal A state from outside a store, for the store with the lane's key:
  * another tab's, a server's (`stores` in a reply or a push), a seed, a form's
  * write. A fact: the store writes it as it arrives, a step of `cmd`, never

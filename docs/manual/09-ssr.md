@@ -10,7 +10,7 @@ Create both per request. A component reads the bus and passes it to each composa
 ```ts
 import { createSSRApp, inject } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createCommandBus, createHttpClient, useCommand } from 'vapor-chamber/vue'
+import { createCommandBus, createHttpClient, useCommand, type CommandBus } from 'vapor-chamber/vue'
 
 export async function handleRequest(req, res) {
   const bus = createCommandBus()
@@ -22,7 +22,7 @@ export async function handleRequest(req, res) {
 }
 
 // in a component's setup
-const { dispatch } = useCommand({ bus: inject('bus') })
+const { dispatch } = useCommand({ bus: inject<CommandBus>('bus')! })
 ```
 
 - Never share one bus across concurrent renders. Interleaved renders lose or swap each other's

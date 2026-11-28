@@ -9,17 +9,15 @@
     "predev": "npm run ensure-lib",
     "prebuild": "npm run ensure-lib",
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "node ../../shared/check-sfc-types.mjs && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
     "vapor-chamber": "file:../../..",
-    "vue": "^3.6.0-rc.16"
+    "vue": "^3.6.0-rc.17"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
-    "typescript": "^6.0.3",
-    "vite": "^8.3.8",
-    "vue-tsc": "^3.3.14"
+    "vite": "^8.4.0"
   }
 }
