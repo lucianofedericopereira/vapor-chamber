@@ -17,7 +17,7 @@ import { Console } from 'node:console';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, matchesGlob as pathMatchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createServer, createServerModuleRunner } from 'vite';
+import { createServer, createServerModuleRunner, parseAst } from 'vite';
 import {
   createDefaultImportMeta,
   ESModulesEvaluator,
@@ -205,6 +205,181 @@ const KEYS = [ssrModuleExportsKey, ssrImportMetaKey, ssrImportKey, ssrDynamicImp
 
 const isBare = (id) => typeof id === 'string' && !/^[./]|^\0|^[a-z]+:/i.test(id);
 
+/* -------------------------------------------------------------------------- */
+/* Hoisting                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * `vi.mock` must run before the imports that read the mocked module, but ESM
+ * evaluates every import before the module body. Vite's SSR transform turns the
+ * imports into `await __vite_ssr_import__(...)` at the top of the module, so the
+ * body-level `vi.mock` calls run too late. Move those calls (and the
+ * `vi.hoisted` declarations they read) above the other import calls, keeping
+ * the `vitest` import they read first. The statements aren't evaluated twice:
+ * each moved statement is removed from where it was.
+ */
+
+/** A top-level import that Vite's SSR transform emitted. */
+function ssrImport(node) {
+  if (node.type !== 'VariableDeclaration' || node.declarations.length !== 1) return undefined;
+  const init = node.declarations[0].init;
+  if (init?.type !== 'AwaitExpression') return undefined;
+  const call = init.argument;
+  if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier' || call.callee.name !== '__vite_ssr_import__') return undefined;
+  const spec = call.arguments[0]?.value;
+  if (typeof spec !== 'string') return undefined;
+  return { name: node.declarations[0].id.name, spec };
+}
+
+const RUNTIME_SPEC = /(^|\/)scripts\/vc-test\/runtime\.mjs$|(^|\/)runtime\.mjs$/;
+
+/**
+ * The method of a hoistable `vi.mock` / `vi.unmock` / `vi.hoisted` call, or
+ * undefined. `imports` maps a local binding to its module specifier, so a call
+ * through `vi` imported from `vitest` is told apart from one through a global.
+ */
+function hoistableCall(node, imports) {
+  const call = node.type === 'ExpressionStatement' ? node.expression : node.type === 'VariableDeclaration' && node.declarations.length === 1 ? node.declarations[0].init : undefined;
+  if (call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression' || call.callee.computed) return undefined;
+  const method = call.callee.property.name;
+  if (method !== 'mock' && method !== 'unmock' && method !== 'hoisted') return undefined;
+  const object = call.callee.object;
+  let binding;
+  if (object.type === 'Identifier') binding = object.name;
+  else if (object.type === 'MemberExpression' && !object.computed && object.object.type === 'Identifier' && object.property.type === 'Identifier' && (object.property.name === 'vi' || object.property.name === 'vitest')) binding = object.object.name;
+  else return undefined;
+  const imported = imports.get(binding);
+  if (imported !== undefined) return RUNTIME_SPEC.test(imported) ? method : undefined;
+  return binding === 'vi' || binding === 'vitest' ? method : undefined;
+}
+
+function hoistStaticMocks(code, file) {
+  if (!/(^|[^\w$])(vi|vitest)\.(mock|unmock|hoisted)\s*\(/.test(code)) return code;
+  let ast;
+  try {
+    ast = parseAst(code);
+  } catch {
+    return code;
+  }
+  const imports = new Map();
+  const importNodes = [];
+  for (const node of ast.body) {
+    const found = ssrImport(node);
+    if (!found) continue;
+    imports.set(found.name, found.spec);
+    importNodes.push({ node, ...found });
+  }
+  const hoisted = [];
+  for (const node of ast.body) {
+    if (hoistableCall(node, imports)) hoisted.push(node);
+  }
+  if (hoisted.length === 0) return code;
+  const bindings = new Set();
+  const text = (node) => code.slice(node.start, node.end);
+  for (const node of hoisted) {
+    const source = text(node);
+    for (const name of imports.keys()) if (new RegExp(`\\b${name}\\b`).test(source)) bindings.add(name);
+  }
+  const first = importNodes.filter((i) => bindings.has(i.name) || RUNTIME_SPEC.test(i.spec));
+  const firstNodes = new Set(first.map((i) => i.node));
+  const runtimeImports = first.map((i) => text(i.node));
+  const otherImports = importNodes.filter((i) => !firstNodes.has(i.node)).map((i) => text(i.node));
+  // The file's own name goes into the runtime before the factories register, so
+  // a relative `vi.mock('./x')` resolves from the file that wrote it.
+  const prelude = [`globalThis[Symbol.for("vc-test.host")].currentImporter = ${JSON.stringify(file)};`, ...runtimeImports, ...hoisted.map(text)];
+  let rest = '';
+  let at = 0;
+  // Every import and every hoisted statement is written again above.
+  const removed = [...importNodes.map((i) => i.node), ...hoisted].sort((a, b) => a.start - b.start);
+  for (const node of removed) {
+    rest += code.slice(at, node.start);
+    // Keep the line count, so a stack trace still names the right line.
+    rest += code.slice(node.start, node.end).replace(/[^\n]/g, '');
+    at = node.end;
+  }
+  rest += code.slice(at);
+  return `${prelude.join('\n')}\n${otherImports.join('\n')}\n${rest}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Module mocks                                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The per-file registry `vi.mock` fills and the import hook reads. A mock is
+ * matched by resolved module id, the way Vitest matches it, so `vi.mock('./x')`
+ * in a test also covers `./x` reached from another directory and the bare
+ * `vue` the library imports. Factories run once per registration and their
+ * promise is shared by every import of that module.
+ */
+class MockRegistry {
+  constructor(server, runner) {
+    this.server = server;
+    this.runner = runner;
+    this.entries = new Map();
+  }
+
+  async resolve(spec, importer) {
+    try {
+      const resolved = await this.server.environments.ssr.pluginContainer.resolveId(spec, importer);
+      return resolved?.id;
+    } catch {
+      return undefined;
+    }
+  }
+
+  register(spec, factory, importer) {
+    if (typeof factory !== 'function') throw new Error(`vc-test: vi.mock("${spec}") needs a factory; automocking is not built (docs/vc-test.md, Scope)`);
+    if (!importer) throw new Error('vc-test: vi.mock outside a module');
+    const entry = { spec, factory, importer, resolved: undefined, exports: undefined };
+    this.entries.set(`${importer}\0${spec}`, entry);
+    return entry;
+  }
+
+  unmock(spec, importer) {
+    for (const [key, entry] of this.entries) if (entry.spec === spec && (entry.importer === importer || isBare(spec))) this.entries.delete(key);
+  }
+
+  async entryId(entry) {
+    if (entry.resolved === undefined) entry.resolved = (await this.resolve(entry.spec, entry.importer)) ?? null;
+    return entry.resolved;
+  }
+
+  async lookup(dep, importer) {
+    if (this.entries.size === 0) return undefined;
+    for (const entry of this.entries.values()) {
+      if (entry.spec === dep && (entry.importer === importer || isBare(dep))) return entry;
+    }
+    const depId = await this.resolve(dep, importer);
+    if (depId === undefined) return undefined;
+    for (const entry of this.entries.values()) {
+      if ((await this.entryId(entry)) === depId) return entry;
+    }
+    return undefined;
+  }
+
+  exports(entry) {
+    if (entry.exports === undefined) {
+      const actual = () => this.importActual(entry.spec, entry.importer);
+      const value = entry.factory(actual);
+      entry.exports = Promise.resolve(value);
+    }
+    return entry.exports;
+  }
+
+  /** The real module, past every mock on it but not on its dependencies. */
+  async importActual(spec, importer) {
+    const resolved = await this.resolve(spec, importer);
+    // A package is imported by the name that externalized it (Node's own
+    // import, so the library sees the instance Node does), and a project file
+    // by its path through the runner. A server-only alias still has a path.
+    if (resolved !== undefined && !resolved.startsWith('node:') && !resolved.includes('/node_modules/')) return this.runner.import(resolved);
+    if (isBare(spec)) return import(spec);
+    if (resolved !== undefined) return this.runner.import(resolved);
+    return this.runner.import(spec);
+  }
+}
+
 /**
  * Vite's evaluator, with the differences a test module sees under Vitest:
  *
@@ -233,18 +408,33 @@ class Evaluator extends ESModulesEvaluator {
     };
     const dynamicImport = context[ssrDynamicImportKey];
     const staticImport = context[ssrImportKey];
+    const host = globalThis[Symbol.for('vc-test.host')];
+    // A module the file mocked is answered from the registry before it is
+    // fetched, whether the import is static or dynamic.
+    const mocked = async (id) => {
+      const entry = await host?.mocks?.lookup(id, file);
+      // Wrapped, because a factory may resolve to undefined and that is still a mock.
+      return entry === undefined ? undefined : { value: await host.mocks.exports(entry) };
+    };
     const values = KEYS.map((k) => context[k]);
     values[KEYS.indexOf(ssrDynamicImportKey)] = async (id, options) => {
       if (typeof id === 'string' && id.startsWith('file://')) return dynamicImport(fileURLToPath(id), options);
+      const mock = typeof id === 'string' ? await mocked(id) : undefined;
+      if (mock !== undefined) return mock.value;
       if (outside && isBare(id)) return (await fromRoot(id)) ?? dynamicImport(id, options);
       return dynamicImport(id, options);
     };
-    if (outside) values[KEYS.indexOf(ssrImportKey)] = async (id, metadata) => (isBare(id) ? ((await fromRoot(id)) ?? staticImport(id, metadata)) : staticImport(id, metadata));
+    values[KEYS.indexOf(ssrImportKey)] = async (id, metadata) => {
+      const mock = await mocked(id);
+      if (mock !== undefined) return mock.value;
+      if (outside && isBare(id)) return (await fromRoot(id)) ?? staticImport(id, metadata);
+      return staticImport(id, metadata);
+    };
     // Vite injects a static `import.meta.env = {...}` at the top of every
     // module (SSR form: `__vite_ssr_import_meta__.env`), which would freeze
     // what `vi.stubEnv` changes. The CLI puts the live proxy on this symbol;
     // keep the static object only as a fallback.
-    const live = code.replace(/(__vite_ssr_import_meta__|import\.meta)\.env = \{/g, '$1.env = globalThis[Symbol.for("vc-test.env")] || {');
+    const live = hoistStaticMocks(code, file).replace(/(__vite_ssr_import_meta__|import\.meta)\.env = \{/g, '$1.env = globalThis[Symbol.for("vc-test.env")] || {');
     await new AsyncFunction(...KEYS, '__filename', '__dirname', `"use strict";\n${live}`)(...values, file, file === '' ? '' : dirname(file));
   }
 }
@@ -319,6 +509,12 @@ async function runFile(server, file, ctx) {
       if (!OWN.has(node.file ?? node.id)) runner.evaluatedModules.invalidateModule(node);
     }
   };
+  // This file's mocks. The runtime asks for the registrations and the actual
+  // module, and the evaluator answers an import from here before fetching it.
+  const mocks = new MockRegistry(server, runner);
+  host.mocks = mocks;
+  host.currentImporter = file;
+  host.importActual = (spec) => mocks.importActual(spec, host.currentImporter);
   // The file's own console. Node writes its process warnings to the console it
   // started with, so a test's spy on console.error sees the test's calls only.
   globalThis.console = new Console({ stdout: process.stdout, stderr: process.stderr });
@@ -333,6 +529,9 @@ async function runFile(server, file, ctx) {
     }
     for (const setup of ctx.setupFiles) await runner.import(setup);
     await runner.import(file);
+    // The file's tests come after every module load; a `vi.doMock` in a test
+    // resolves its relative path from this file, not from the last prelude.
+    host.currentImporter = file;
     const { results, fileErrors } = await host.runFile(file);
     fileResult.results = results;
     fileResult.fileErrors.push(...fileErrors);
@@ -348,6 +547,9 @@ async function runFile(server, file, ctx) {
     await new Promise((r) => host.real.setTimeout(r, 0));
     host.runFile = undefined;
     host.teardownFile = undefined;
+    host.mocks = undefined;
+    host.currentImporter = undefined;
+    host.importActual = undefined;
     await runner.close();
     try {
       await dom?.close();

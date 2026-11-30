@@ -1,8 +1,8 @@
 /**
- * `vi`: spies, global and env stubs, the fake clock, `waitFor`, `resetModules`.
- *
- * Module mocks (`vi.mock`, `vi.doMock`) are not built yet; calling one fails
- * the test by name rather than running unmocked.
+ * `vi`: spies, global and env stubs, the fake clock, `waitFor`, `resetModules`,
+ * and module mocks. A mock registration names the file that wrote it, so a
+ * relative path resolves from there; the import hook in cli.mjs answers from
+ * the registry before the module is fetched.
  */
 
 const HOST = Symbol.for('vc-test.host');
@@ -492,6 +492,18 @@ const notYet = (name) => () => {
   throw new Error(`vc-test: vi.${name} is not built yet (docs/vc-test.md, Scope)`);
 };
 
+/** This file's mock registry, or a failure that names the missing runner. */
+function mocks() {
+  const registry = host()?.mocks;
+  if (registry === undefined) throw new Error('vc-test: vi.mock is only available inside a test file');
+  return registry;
+}
+
+function registerMock(spec, factory) {
+  mocks().register(spec, factory, host().currentImporter);
+  return vi;
+}
+
 // Only what the two suites call (docs/vc-test.md, Scope). A name not here is
 // undefined, so a test that needs it fails by that name.
 export const vi = {
@@ -519,10 +531,17 @@ export const vi = {
     return vi;
   },
   hoisted: (factory) => factory(),
-  mock: notYet('mock'),
-  doMock: notYet('doMock'),
-  doUnmock: notYet('doUnmock'),
-  importActual: notYet('importActual'),
+  mock: registerMock,
+  unmock(spec) {
+    mocks().unmock(spec, host().currentImporter);
+    return vi;
+  },
+  doMock: registerMock,
+  doUnmock(spec) {
+    mocks().unmock(spec, host().currentImporter);
+    return vi;
+  },
+  importActual: (spec) => host().importActual(spec),
 };
 
 /** Called by the runtime between tests and at the end of a file. */

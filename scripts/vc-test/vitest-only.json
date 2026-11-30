@@ -1,5 +1,5 @@
 {
-  "why": "Files the default project gives to Vitest for a reason split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Declared jsdom environments and module mocks are detected by split.mjs and must not be listed here. A file leaves this list when vc-test covers the cause.",
+  "why": "Files the default project gives to Vitest for a reason split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Declared jsdom environments are detected by split.mjs, and module mocks are built, so neither may be listed here as such. A file leaves this list when vc-test covers the cause.",
   "groups": {
     "HMR fixture: import.meta.hot is not provided (vc-test runs with hmr false)": [
       "tests/hmr-directive-root-fixture.test.ts",
@@ -11,6 +11,11 @@
     ],
     "other: the async Vue probe lands before the assertion (docs/vc-test.md, Found in the suite)": [
       "tests/chamber-vapor-available.test.ts"
+    ],
+    "module mocks, measured: the file loads now, but one assertion still differs from Vitest - the probe's timing, and KeepAlive hooks after resetModules": [
+      "tests/chamber-gaps.test.ts",
+      "tests/vapor-async-seed.test.ts",
+      "tests/vapor-sfc-prod-detection.test.ts"
     ]
   }
 }
