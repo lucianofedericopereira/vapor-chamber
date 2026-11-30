@@ -63,7 +63,8 @@ Built:
   automocking is not built.
 - The library's own testing entry (`src/vitest.ts`) runs under vc-test: its matchers, tapped
   shared bus and fixtures are the same ones the suite uses. `tests/vc-test-integration.test.ts`
-  pins that contract on this runner; the Vitest forms of it stay in `on-vitest.json`.
+  pins that contract on this runner and is opt-in (`VC_TEST_INTEGRATION=1`); the Vitest forms of
+  the entry stay in `on-vitest.json`.
 - Hooks, `.each`, `.for`, `.only`, `.skip`, `.skipIf`, `.todo`, `.fails` and `.extend`.
 - `expect`, with the matchers and asymmetric matchers in Scope below.
 - `vi`: spies, stubs, fake timers, `waitFor` and `resetModules`.
@@ -101,8 +102,8 @@ Not built yet, in the order the suites need them:
 ## The measured gap
 
 Measured on 2026-11-30 over the 501 files the default project gives vc-test (the seven of
-`on-vitest.json` are skipped): 4905 tests. vc-test passes 493 files and fails 8, with 4890 tests
-passed, 11 failed and 4 skipped. Every failed file is one the measured gap already names, so the
+`on-vitest.json` are skipped): 4905 tests. vc-test passes 493 files and fails 8, with 4885 tests
+passed, 11 failed and 9 skipped (5 of them the opt-in integration file). Every failed file is one the measured gap already names, so the
 split sends it to Vitest. The eight are the whole gap:
 
 | Cause | Files | Runs on |
