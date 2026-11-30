@@ -89,52 +89,52 @@ Built:
   - Exports are spyable.
   - A named import an external package lacks reads as `undefined`.
   - A file outside the root resolves bare imports from the root.
+  - An external module's entry is evaluated again for each file: its URL carries a per-file query,
+    so a module-scope write such as Vue's `__VUE_HMR_RUNTIME__` happens again for that file, as it
+    does under Vitest's per-file process. A dynamic import and an external module load also cross a
+    task, so a module's background import (the Vue probe) cannot land before the code that started
+    it resumes.
 - A console of the file's own: Node's process warnings stay out of a test's `console.error` spy.
 
 Not built yet, in the order the suites need them:
 1. The `jsdom` environment: 7 files, all in the panel.
 2. `onConsoleLog` and `silent`. A run now prints every library warning the suite provokes.
 3. v8 coverage.
-4. Running files in parallel. Each file now runs in turn, in one process, and modules Node loads
-   itself (`node_modules`) are shared between files. Under Vitest, each file has a process of its
-   own.
+4. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
+   evaluated again per file (above), but the process itself is shared. Under Vitest, each file has
+   a process of its own.
 
 ## The measured gap
 
 Measured on 2026-11-30 over the 501 files the default project gives vc-test (the seven of
-`on-vitest.json` are skipped): 4905 tests. vc-test passes 493 files and fails 8, with 4885 tests
-passed, 11 failed and 9 skipped (5 of them the opt-in integration file). Every failed file is one the measured gap already names, so the
-split sends it to Vitest. The eight are the whole gap:
+`on-vitest.json` are skipped): 4905 tests. vc-test passes all 501, with 4896 passed and 9 skipped
+(5 of them the opt-in integration file). No file is left on Vitest for a cause of the runner:
+`vitest-only.json` is empty. The one environment not built is the panel's, and only its seven files
+declare it:
 
 | Cause | Files | Runs on |
 |---|---|---|
-| `happy-dom`, measured: passes alone, fails in the full file ("Found in the suite") | 2 | Vitest |
-| an HMR fixture: `import.meta.hot` is not provided (vc-test runs with `hmr: false`) | 2 | Vitest |
-| module mocks, measured: the file loads, one assertion still differs ("Found in the suite") | 3 | Vitest |
-| the async Vue probe lands first ("Found in the suite") | 1 | Vitest |
 | `jsdom` | 0 here, 7 in the panel | Vitest |
 
-So `npm test` runs 493 of the 508 default files on vc-test and 15 on Vitest, through
+So `npm test` runs 501 of the 508 default files on vc-test and 7 on Vitest, through
 `scripts/vc-test/split.mjs`. The 17 files of `tests/vapor/` keep their own Vitest run after it,
 and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads the declared
 environment from each file, then two manifests: `vitest-only.json` for a measured cause it cannot
-read from the file, and `on-vitest.json` for the tests of Vitest itself.
+read from the file (empty today), and `on-vitest.json` for the tests of Vitest itself.
 `split.mjs --list` prints the partition, and the script fails if a listed file is no longer in the
 project. A file leaves a manifest when vc-test covers the cause.
 
 ## Found in the suite
 
-- **`tests/chamber-vapor-available.test.ts`, "the three wrappers are silent in production, and
-  still return null".** The test says Vapor is absent and expects `defineVaporAsyncComponent()` to
-  return `null`. Node's `import('vue')` (3.6.0-rc.17) does export `defineVaporAsyncComponent`,
-  though not `defineVaporComponent` or `createVaporApp`. The test passes under Vitest only because
-  the library's async Vue probe has not landed when the assertion runs. Under vc-test it has landed,
-  and the call returns Vue's async component wrapper. Measured on 2026-11-30.
-- **The three module-mock files left on Vitest** (`tests/chamber-gaps.test.ts`,
-  `tests/vapor-async-seed.test.ts`, `tests/vapor-sfc-prod-detection.test.ts`). The mocks now load
-  and the files run; one assertion each still disagrees with Vitest. Two see the async Vue probe
-  land before the assertion, where Vitest's has not; `chamber-gaps` sees it in the KeepAlive hooks
-  after `resetModules()`. Measured on 2026-11-30.
+- **The async Vue probe and tests written before it lands.** `tests/chamber-vapor-available.test.ts`
+  asserts that `defineVaporAsyncComponent()` returns `null` with Vapor absent, and three more files
+  (`chamber-gaps`, `vapor-sfc-prod-detection`, `vapor-async-seed`) assert a state the probe could
+  already have changed. Under vc-test the probe settled inside the importing module's own await, so
+  the assertions saw the post-probe state. A dynamic or external import now crosses a task, as
+  Vitest's worker does, which restores the order. `vapor-async-seed` also defines
+  `__VC_WIRED_BUILD__`, the second constant a wired build sets and the one that turns the probe off,
+  and reloads before importing: without it the assertion measured when the probe landed rather than
+  what `src/vapor` seeds. Measured on 2026-11-30.
 
 ## Scope: what the two suites use, and nothing else
 
