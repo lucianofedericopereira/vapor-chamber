@@ -1,0 +1,12 @@
+{
+  "why": "These files test the library's Vitest integration (src/vitest.ts, src/vitest-mcp.ts, the vaporChamberTest() plugin). Under vc-test they would test vc-test's imitation of Vitest, so they run on Vitest only. vc-test skips them and says so; compare.mjs leaves them out.",
+  "files": [
+    "tests/vitest-consumer.test.ts",
+    "tests/vitest-entry.test.ts",
+    "tests/vitest-fixtures.test.ts",
+    "tests/vitest-mcp-server.test.ts",
+    "tests/vitest-mcp.test.ts",
+    "tests/vitest-plugin.test.ts",
+    "tests/vitest-setup.test.ts"
+  ]
+}

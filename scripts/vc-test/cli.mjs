@@ -1,0 +1,576 @@
+#!/usr/bin/env node
+/**
+ * vc-test: runs a suite written for Vitest, from the same config file, and
+ * writes Vitest's JSON report shape (docs/vc-test.md).
+ *
+ *     node scripts/vc-test/cli.mjs run [filters...] [-c config] [-t pattern]
+ *                                     [--reporter=json --outputFile=report.json]
+ *                                     [--shard=M/N] [--last-failed]
+ *     node scripts/vc-test/cli.mjs related <changed files...> --run [same options]
+ *
+ * One Vite server transforms every module. Each test file gets a fresh module
+ * runner, so its modules, the runtime and the setup files are evaluated anew
+ * for that file, and the globals it changed are put back when it ends.
+ */
+import { glob, mkdir, writeFile } from 'node:fs/promises';
+import { Console } from 'node:console';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, matchesGlob as pathMatchesGlob, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createServer, createServerModuleRunner } from 'vite';
+import {
+  createDefaultImportMeta,
+  ESModulesEvaluator,
+  ssrDynamicImportKey,
+  ssrExportAllKey,
+  ssrExportNameKey,
+  ssrImportKey,
+  ssrImportMetaKey,
+  ssrModuleExportsKey,
+  ssrRolldownRuntimeKey,
+} from 'vite/module-runner';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const RUNTIME = resolve(HERE, 'runtime.mjs');
+const OWN = new Set(['runtime.mjs', 'expect.mjs', 'equals.mjs', 'format.mjs', 'vi.mjs'].map((f) => resolve(HERE, f)));
+
+/* -------------------------------------------------------------------------- */
+/* Arguments                                                                  */
+/* -------------------------------------------------------------------------- */
+
+function parseArgs(argv) {
+  const opts = { command: 'run', filters: [], reporter: 'default', outputFile: undefined, config: undefined, root: process.cwd(), namePattern: undefined, shard: undefined, lastFailed: false, related: [] };
+  const args = [...argv];
+  if (args[0] === 'run' || args[0] === 'related') opts.command = args.shift();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const [flag, inline] = a.startsWith('--') && a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, undefined];
+    const value = () => inline ?? args[++i];
+    switch (flag) {
+      case '--run':
+        break;
+      case '--reporter':
+        opts.reporter = value();
+        break;
+      case '--outputFile':
+        opts.outputFile = value();
+        break;
+      case '-c':
+      case '--config':
+        opts.config = value();
+        break;
+      case '--root':
+        opts.root = resolve(value());
+        break;
+      case '-t':
+      case '--testNamePattern':
+        opts.namePattern = value();
+        break;
+      case '--shard':
+        opts.shard = value();
+        break;
+      case '--last-failed':
+        opts.lastFailed = true;
+        break;
+      default:
+        if (a.startsWith('-')) throw new Error(`vc-test: unknown option ${a}`);
+        if (opts.command === 'related') opts.related.push(a);
+        else opts.filters.push(a);
+    }
+  }
+  return opts;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Files                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const DEFAULT_INCLUDE = ['**/*.{test,spec}.?(c|m)[jt]s?(x)'];
+const DEFAULT_EXCLUDE = ['**/node_modules/**', '**/.git/**'];
+
+async function findFiles(root, test, filters) {
+  const include = test.include ?? DEFAULT_INCLUDE;
+  const exclude = test.exclude ?? DEFAULT_EXCLUDE;
+  const files = new Set();
+  for (const pattern of include) {
+    for await (const f of glob(pattern, { cwd: root, exclude: (p) => exclude.some((x) => matchesGlob(p, x)) })) files.add(resolve(root, f));
+  }
+  let list = [...files].filter((f) => !exclude.some((x) => matchesGlob(relative(root, f), x)));
+  if (filters.length > 0) list = list.filter((f) => filters.some((filter) => f.includes(filter) || relative(root, f).includes(filter)));
+  return list.sort();
+}
+
+function matchesGlob(path, pattern) {
+  // `**/dist/**` names a directory's contents; the directory itself must match too.
+  return pathMatchesGlob(path, pattern) || pathMatchesGlob(`${path}/x`, pattern);
+}
+
+/** The config file Vitest itself picks: `vitest.config.*` before `vite.config.*`. */
+function defaultConfig(root) {
+  for (const base of ['vitest.config', 'vite.config']) {
+    for (const ext of ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs']) {
+      const file = resolve(root, `${base}.${ext}`);
+      if (existsSync(file)) return file;
+    }
+  }
+  return undefined;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Selection: related, last-failed, shard                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The test files whose import graph reaches one of `changed` (absolute paths),
+ * walked through the imports Vite's transform reports, static and dynamic.
+ * Packages under node_modules are not walked: a changed file is the project's.
+ * A changed setup file reaches every test, since every test imports it.
+ */
+async function relatedFiles(server, files, setupFiles, changed) {
+  const env = server.environments.ssr;
+  const targets = new Set(changed.map((f) => resolve(f)));
+  const imports = new Map();
+  const importsOf = async (id) => {
+    if (imports.has(id)) return imports.get(id);
+    const found = new Set();
+    imports.set(id, found);
+    let result;
+    try {
+      result = await env.transformRequest(id);
+    } catch {
+      return found;
+    }
+    for (const spec of [...(result?.deps ?? []), ...(result?.dynamicDeps ?? [])]) {
+      const r = await env.pluginContainer.resolveId(spec, id);
+      if (!r || r.external) continue;
+      const dep = r.id.split('?')[0];
+      if (dep.startsWith('\0') || dep.includes('/node_modules/')) continue;
+      found.add(dep);
+    }
+    return found;
+  };
+  const reaches = async (start) => {
+    const seen = new Set();
+    const stack = [start];
+    while (stack.length > 0) {
+      const id = stack.pop();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (targets.has(id)) return true;
+      for (const dep of await importsOf(id)) stack.push(dep);
+    }
+    return false;
+  };
+  for (const setup of setupFiles) if (await reaches(setup)) return files;
+  const selected = [];
+  for (const file of files) if (await reaches(file)) selected.push(file);
+  return selected;
+}
+
+/** Where vc-test keeps the last run's failed files, for `--last-failed`. */
+const lastRunFile = (root) => resolve(root, 'node_modules/.vc-test/last-run.json');
+
+/** The files that failed in the last run, or undefined when there is no record of one. */
+function lastFailedFiles(root) {
+  const file = lastRunFile(root);
+  if (!existsSync(file)) return undefined;
+  return new Set(JSON.parse(readFileSync(file, 'utf8')).failedFiles.map((f) => resolve(root, f)));
+}
+
+/**
+ * Shard M of N over the sorted file list: contiguous runs of whole files, the
+ * first shards one file larger when N does not divide the count. It depends on
+ * nothing but the list, so every machine computes the same split.
+ */
+function shardOf(files, spec) {
+  const m = /^(\d+)\/(\d+)$/.exec(spec);
+  const index = m ? Number(m[1]) : Number.NaN;
+  const total = m ? Number(m[2]) : Number.NaN;
+  if (!(total >= 1 && index >= 1 && index <= total)) throw new Error(`vc-test: --shard=${spec}: expected M/N with 1 <= M <= N`);
+  const base = Math.floor(files.length / total);
+  const extra = files.length % total;
+  const from = (index - 1) * base + Math.min(index - 1, extra);
+  return files.slice(from, from + base + (index <= extra ? 1 : 0));
+}
+
+function environmentOf(file, fallback) {
+  const head = readFileSync(file, 'utf8').slice(0, 4000);
+  const m = /@vitest-environment\s+([\w-]+)/.exec(head);
+  return m ? m[1] : fallback;
+}
+
+const AsyncFunction = (async () => {}).constructor;
+const KEYS = [ssrModuleExportsKey, ssrImportMetaKey, ssrImportKey, ssrDynamicImportKey, ssrExportAllKey, ssrExportNameKey, ssrRolldownRuntimeKey];
+
+const isBare = (id) => typeof id === 'string' && !/^[./]|^\0|^[a-z]+:/i.test(id);
+
+/**
+ * Vite's evaluator, with the differences a test module sees under Vitest:
+ *
+ * - `__filename` and `__dirname` are defined. They are parameters on the same
+ *   header line, so the inherited line offset for stack traces still holds.
+ * - The exports object is not sealed, so `vi.spyOn(module, 'name')` works.
+ * - A dynamic `import('file:///...')` goes through the runner as a path.
+ * - A module outside the root (a build a test wrote to a temporary directory)
+ *   resolves a bare import from the project root, as if the root imported it.
+ */
+class Evaluator extends ESModulesEvaluator {
+  constructor(root, resolveFromRoot) {
+    super();
+    this.root = root;
+    this.resolveFromRoot = resolveFromRoot;
+  }
+
+  async runInlinedModule(context, code, mod) {
+    const file = mod.file ?? '';
+    const outside = file !== '' && !file.startsWith(`${this.root}/`);
+    // A package resolved from the root is loaded by Node itself, as an
+    // external is; the runner would inline its CommonJS files.
+    const fromRoot = async (id) => {
+      const r = await this.resolveFromRoot(id);
+      return r === undefined ? undefined : import(pathToFileURL(r).href);
+    };
+    const dynamicImport = context[ssrDynamicImportKey];
+    const staticImport = context[ssrImportKey];
+    const values = KEYS.map((k) => context[k]);
+    values[KEYS.indexOf(ssrDynamicImportKey)] = async (id, options) => {
+      if (typeof id === 'string' && id.startsWith('file://')) return dynamicImport(fileURLToPath(id), options);
+      if (outside && isBare(id)) return (await fromRoot(id)) ?? dynamicImport(id, options);
+      return dynamicImport(id, options);
+    };
+    if (outside) values[KEYS.indexOf(ssrImportKey)] = async (id, metadata) => (isBare(id) ? ((await fromRoot(id)) ?? staticImport(id, metadata)) : staticImport(id, metadata));
+    await new AsyncFunction(...KEYS, '__filename', '__dirname', `"use strict";\n${code}`)(...values, file, file === '' ? '' : dirname(file));
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* One file                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function snapshotGlobals() {
+  const saved = new Map();
+  for (const key of Reflect.ownKeys(globalThis)) saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  return saved;
+}
+
+function restoreGlobals(saved) {
+  for (const key of Reflect.ownKeys(globalThis)) {
+    if (!saved.has(key)) {
+      try {
+        Reflect.deleteProperty(globalThis, key);
+      } catch {}
+    }
+  }
+  for (const [key, descriptor] of saved) {
+    const now = Object.getOwnPropertyDescriptor(globalThis, key);
+    if (now && now.configurable === false) continue;
+    if (now?.value === descriptor.value && now?.get === descriptor.get) continue;
+    try {
+      Object.defineProperty(globalThis, key, descriptor);
+    } catch {}
+  }
+}
+
+function envProxy() {
+  const base = { BASE_URL: '/', MODE: 'test', DEV: true, PROD: false, SSR: false };
+  const flags = new Set(['DEV', 'PROD', 'SSR']);
+  return new Proxy(base, {
+    get(target, key) {
+      if (typeof key !== 'string') return target[key];
+      if (Object.hasOwn(process.env, key)) return flags.has(key) ? process.env[key] === '1' || process.env[key] === 'true' : process.env[key];
+      return target[key];
+    },
+    set(_target, key, value) {
+      process.env[key] = flags.has(key) ? (value ? '1' : '') : String(value);
+      return true;
+    },
+    has: (target, key) => key in target || Object.hasOwn(process.env, key),
+    ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), ...Object.keys(process.env)])],
+    getOwnPropertyDescriptor: (target, key) => ({ value: target[key] ?? process.env[key], enumerable: true, configurable: true }),
+  });
+}
+
+async function runFile(server, file, ctx) {
+  const host = ctx.host;
+  const saved = snapshotGlobals();
+  const environment = environmentOf(file, ctx.test.environment ?? 'node');
+  const fileResult = { file, results: [], fileErrors: [], unhandled: [] };
+  host.unhandled = fileResult.unhandled;
+  if (environment !== 'node') {
+    fileResult.fileErrors.push(new Error(`vc-test: environment "${environment}" is not built yet (docs/vc-test.md, Scope)`));
+    return fileResult;
+  }
+  const runner = createServerModuleRunner(server.environments.ssr, {
+    hmr: false,
+    evaluator: new Evaluator(server.config.root, async (id) => (await server.environments.ssr.pluginContainer.resolveId(id, resolve(server.config.root, 'index.html')))?.id),
+    createImportMeta: async (path) => ({ ...(await createDefaultImportMeta(path)), env: envProxy() }),
+  });
+  // A named import that an external package does not export reads as
+  // undefined, as under Vitest, instead of failing the whole file at link time.
+  runner.processImport = (exports) => exports;
+  host.resetModules = () => {
+    for (const node of [...runner.evaluatedModules.idToModuleMap.values()]) {
+      if (!OWN.has(node.file ?? node.id)) runner.evaluatedModules.invalidateModule(node);
+    }
+  };
+  // The file's own console. Node writes its process warnings to the console it
+  // started with, so a test's spy on console.error sees the test's calls only.
+  globalThis.console = new Console({ stdout: process.stdout, stderr: process.stderr });
+  try {
+    const runtime = await runner.import(RUNTIME);
+    if (ctx.test.globals) {
+      for (const name of ['describe', 'it', 'test', 'suite', 'expect', 'vi', 'beforeAll', 'afterAll', 'beforeEach', 'afterEach', 'expectTypeOf', 'assertType', 'chai']) {
+        Object.defineProperty(globalThis, name, { value: runtime[name], writable: true, configurable: true, enumerable: false });
+      }
+    }
+    for (const setup of ctx.setupFiles) await runner.import(setup);
+    await runner.import(file);
+    const { results, fileErrors } = await host.runFile(file);
+    fileResult.results = results;
+    fileResult.fileErrors.push(...fileErrors);
+  } catch (e) {
+    fileResult.fileErrors.push(e);
+  } finally {
+    try {
+      host.teardownFile?.();
+    } catch (e) {
+      fileResult.fileErrors.push(e);
+    }
+    // Let a rejection the file left behind surface while it is still this file's.
+    await new Promise((r) => host.real.setTimeout(r, 0));
+    host.runFile = undefined;
+    host.teardownFile = undefined;
+    await runner.close();
+    restoreGlobals(saved);
+  }
+  return fileResult;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Report                                                                     */
+/* -------------------------------------------------------------------------- */
+
+function toJson(fileResults, startTime, selected) {
+  const testResults = [];
+  let passed = 0;
+  let failed = 0;
+  let pending = 0;
+  let todo = 0;
+  let failedFiles = 0;
+  for (const r of fileResults) {
+    const assertionResults = r.results.map((t) => ({ ...t, meta: {}, tags: [] }));
+    // An unhandled error is a failed entry of the file it happened in, so a
+    // reader of this file alone sees it (Vitest drops it here: docs/vc-test.md).
+    for (const u of r.unhandled) {
+      assertionResults.push({
+        ancestorTitles: [],
+        fullName: `vc-test: unhandled ${u.kind}${u.test ? ` during "${u.test}"` : ''}`,
+        title: `vc-test: unhandled ${u.kind}`,
+        status: 'failed',
+        duration: 0,
+        failureMessages: [u.error?.stack ?? String(u.error)],
+        meta: {},
+        tags: [],
+      });
+    }
+    for (const t of assertionResults) {
+      if (t.status === 'passed') passed++;
+      else if (t.status === 'failed') failed++;
+      else if (t.status === 'todo') todo++;
+      else pending++;
+    }
+    const fileFailed = r.fileErrors.length > 0 || assertionResults.some((t) => t.status === 'failed');
+    if (fileFailed) failedFiles++;
+    testResults.push({
+      assertionResults,
+      startTime,
+      endTime: Date.now(),
+      status: fileFailed ? 'failed' : 'passed',
+      message: r.fileErrors[0] ? (r.fileErrors[0].stack ?? r.fileErrors[0].message ?? String(r.fileErrors[0])) : '',
+      name: r.file,
+    });
+  }
+  return {
+    numTotalTestSuites: fileResults.length,
+    numPassedTestSuites: fileResults.length - failedFiles,
+    numFailedTestSuites: failedFiles,
+    numPendingTestSuites: 0,
+    numTotalTests: passed + failed + pending + todo,
+    numPassedTests: passed,
+    numFailedTests: failed,
+    numPendingTests: pending,
+    numTodoTests: todo,
+    startTime,
+    // No files is a failure, unless a selection (related, last-failed) chose none.
+    success: failed === 0 && failedFiles === 0 && (fileResults.length > 0 || selected),
+    testResults,
+  };
+}
+
+function printDefault(report, root) {
+  const lines = [];
+  for (const f of report.testResults) {
+    const mark = f.status === 'passed' ? 'ok  ' : 'FAIL';
+    lines.push(`${mark} ${relative(root, f.name)} (${f.assertionResults.length} tests)`);
+    if (f.message) lines.push(`     ${f.message.split('\n').join('\n     ')}`);
+    for (const t of f.assertionResults) {
+      if (t.status !== 'failed') continue;
+      lines.push(`     x ${t.fullName}`);
+      for (const m of t.failureMessages) lines.push(`       ${m.split('\n').slice(0, 12).join('\n       ')}`);
+    }
+  }
+  lines.push('');
+  lines.push(`Tests: ${report.numPassedTests} passed, ${report.numFailedTests} failed, ${report.numPendingTests} skipped, ${report.numTodoTests} todo, ${report.numTotalTests} total`);
+  lines.push(`Files: ${report.numPassedTestSuites} passed, ${report.numFailedTestSuites} failed, ${report.numTotalTestSuites} total`);
+  process.stdout.write(`${lines.join('\n')}\n`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Main                                                                       */
+/* -------------------------------------------------------------------------- */
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.command === 'related' && opts.related.length === 0) throw new Error('vc-test: related needs at least one changed file');
+  process.env.NODE_ENV ??= 'test';
+
+  const real = {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    setInterval: globalThis.setInterval,
+    clearInterval: globalThis.clearInterval,
+    Date: globalThis.Date,
+    now: performance.now.bind(performance),
+  };
+  const host = { real, provided: {}, relative: (f) => relative(opts.root, f) };
+  globalThis[Symbol.for('vc-test.host')] = host;
+
+  const server = await createServer({
+    root: opts.root,
+    configFile: opts.config ? resolve(opts.root, opts.config) : defaultConfig(opts.root),
+    mode: 'test',
+    logLevel: 'error',
+    appType: 'custom',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    plugins: [
+      {
+        name: 'vc-test',
+        enforce: 'pre',
+        config: () => ({ resolve: { alias: [{ find: /^vitest$/, replacement: RUNTIME }] } }),
+      },
+    ],
+  });
+
+  const test = server.config.test ?? {};
+  host.testTimeout = test.testTimeout ?? 5000;
+  host.hookTimeout = test.hookTimeout ?? 10000;
+  host.namePattern = opts.namePattern ? new RegExp(opts.namePattern) : undefined;
+  // Both suites set clearMocks: false and no mockReset. A config that turns either on fails here, by name.
+  for (const key of ['clearMocks', 'mockReset']) {
+    if (test[key]) throw new Error(`vc-test: test.${key}: true is not built (docs/vc-test.md, Scope)`);
+  }
+  host.beforeEachTry = () => {
+    const vi = host.vi;
+    if (test.restoreMocks) vi.restoreAllMocks();
+    if (test.unstubEnvs) vi.unstubAllEnvs();
+    if (test.unstubGlobals) vi.unstubAllGlobals();
+  };
+
+  // A config's Vite plugins may provide values to the tests through Vitest's
+  // `configureVitest` hook (src/vite-hmr.ts does: `sharedBus.exclude`). vc-test
+  // hands that hook the part of the context such a plugin reads.
+  // An injected project (the plugin's island project) is not built: its files
+  // fail by name rather than run in the wrong environment.
+  const project = { name: test.name ?? '', provide: (k, v) => (host.provided[k] = v), config: { root: server.config.root, exclude: [...(test.exclude ?? DEFAULT_EXCLUDE)] } };
+  const injected = [];
+  for (const plugin of server.config.plugins) {
+    if (typeof plugin.configureVitest !== 'function') continue;
+    await plugin.configureVitest({
+      vitest: { version: '5.1.2', config: { reporters: [], coverage: { enabled: false } }, logger: { error: (m) => process.stderr.write(`${m}\n`), warn: (m) => process.stderr.write(`${m}\n`), log: (m) => process.stdout.write(`${m}\n`) } },
+      project,
+      injectTestProjects: async (...configs) => {
+        injected.push(...configs.flat());
+        return [];
+      },
+    });
+  }
+  test.exclude = project.config.exclude;
+
+  const setupFiles = [].concat(test.setupFiles ?? []).map((f) => resolve(server.config.root, f));
+  const onVitest = new Set(JSON.parse(readFileSync(resolve(HERE, 'on-vitest.json'), 'utf8')).files.map((f) => resolve(server.config.root, f)));
+  const found = await findFiles(server.config.root, test, opts.filters);
+  let files = found.filter((f) => !onVitest.has(f));
+  const leftToVitest = found.length - files.length;
+  if (leftToVitest > 0) process.stderr.write(`vc-test: ${leftToVitest} file(s) left to Vitest (scripts/vc-test/on-vitest.json)\n`);
+
+  // Selection narrows in this order: related, then last-failed, then shard.
+  // A selection that comes out empty is a successful run of nothing, as
+  // Vitest's `related` is when no test reaches the change.
+  let selected = false;
+  if (opts.command === 'related') {
+    files = await relatedFiles(server, files, setupFiles, opts.related);
+    selected = true;
+    process.stderr.write(`vc-test: related: ${files.length} file(s) reach the ${opts.related.length} changed file(s)\n`);
+  }
+  if (opts.lastFailed) {
+    const failed = lastFailedFiles(server.config.root);
+    if (failed === undefined) process.stderr.write('vc-test: --last-failed: no record of a last run, running every file\n');
+    else {
+      files = files.filter((f) => failed.has(f));
+      selected = true;
+      process.stderr.write(`vc-test: --last-failed: ${files.length} file(s) failed last run\n`);
+    }
+  }
+  if (opts.shard !== undefined) files = shardOf(files, opts.shard);
+  const notBuilt = [];
+  for (const p of injected) {
+    for (const f of await findFiles(server.config.root, { include: p.test?.include ?? [], exclude: DEFAULT_EXCLUDE }, opts.filters)) notBuilt.push({ file: f, name: p.test?.name ?? 'injected' });
+  }
+
+  // Global setup: each file's default export gets a project to `provide` on.
+  const teardowns = [];
+  if (test.globalSetup) {
+    const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
+    const project = { provide: (k, v) => (host.provided[k] = v), config: { root: server.config.root }, vitest: { config: { coverage: { enabled: false } } } };
+    for (const f of [].concat(test.globalSetup)) {
+      const mod = await runner.import(resolve(server.config.root, f));
+      const r = await (mod.default ?? mod.setup)?.(project);
+      if (typeof r === 'function') teardowns.push(r);
+      if (typeof mod.teardown === 'function') teardowns.push(mod.teardown);
+    }
+    await runner.close();
+  }
+
+  const onRejection = (error) => host.unhandled?.push({ kind: 'rejection', test: host.currentTest, error });
+  const onException = (error) => host.unhandled?.push({ kind: 'error', test: host.currentTest, error });
+  process.on('unhandledRejection', onRejection);
+  process.on('uncaughtException', onException);
+
+  const startTime = Date.now();
+  const fileResults = [];
+  for (const file of files) fileResults.push(await runFile(server, file, { host, test, setupFiles }));
+  for (const { file, name } of notBuilt) fileResults.push({ file, results: [], unhandled: [], fileErrors: [new Error(`vc-test: the injected project "${name}" is not built yet (docs/vc-test.md, Scope)`)] });
+
+  for (const t of teardowns.reverse()) await t();
+  await server.close();
+
+  const report = toJson(fileResults, startTime, selected);
+  await mkdir(dirname(lastRunFile(server.config.root)), { recursive: true });
+  await writeFile(
+    lastRunFile(server.config.root),
+    JSON.stringify({ failedFiles: report.testResults.filter((f) => f.status === 'failed').map((f) => relative(server.config.root, f.name)) }),
+  );
+  if (opts.reporter === 'json') {
+    const text = JSON.stringify(report);
+    if (opts.outputFile) {
+      await writeFile(resolve(opts.root, opts.outputFile), text);
+      printDefault(report, opts.root);
+    } else process.stdout.write(text);
+  } else printDefault(report, opts.root);
+  process.exitCode = report.success ? 0 : 1;
+}
+
+main().catch((e) => {
+  process.stderr.write(`${e?.stack ?? e}\n`);
+  process.exitCode = 1;
+});

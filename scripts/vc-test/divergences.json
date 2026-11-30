@@ -1,0 +1,22 @@
+{
+  "tests/vc-test-oracle/timers.oracle.ts :: fake timers passes: refresh() keeps the timer order (Vitest #12103)": {
+    "vitest": "failed",
+    "vc-test": "passed",
+    "why": "Vitest's fake clock reorders the other timers when one is refreshed (docs/vc-test.md)."
+  },
+  "tests/vc-test-oracle/timers.oracle.ts :: fake timers passes: an interval of 0 runs once per millisecond (Vitest #3874)": {
+    "vitest": "failed",
+    "vc-test": "passed",
+    "why": "Vitest runs every repetition of a 0 ms interval in one advance (docs/vc-test.md)."
+  },
+  "tests/vc-test-oracle/timers.oracle.ts :: spies and stubs passes: restoreAllMocks does not re-run a restore mockRestore already ran (Vitest #11811)": {
+    "vitest": "failed",
+    "vc-test": "passed",
+    "why": "Vitest's restoreAllMocks runs a spy's restore a second time after mockRestore (docs/vc-test.md)."
+  },
+  "tests/vc-test-oracle/unhandled.oracle.ts :: vc-test: unhandled rejection during \"passes: the test itself, with a rejection left behind\"": {
+    "vitest": "absent",
+    "vc-test": "failed",
+    "why": "Vitest's JSON report leaves out unhandled errors; vc-test reports one as a failed entry of its file (docs/vc-test.md)."
+  }
+}
