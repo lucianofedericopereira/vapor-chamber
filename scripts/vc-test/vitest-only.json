@@ -1,6 +1,14 @@
 {
-  "why": "Files the default project gives to Vitest for a reason split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Declared environments and module mocks are detected by split.mjs and must not be listed here. A file leaves this list when vc-test covers the cause.",
+  "why": "Files the default project gives to Vitest for a reason split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Declared jsdom environments and module mocks are detected by split.mjs and must not be listed here. A file leaves this list when vc-test covers the cause.",
   "groups": {
+    "HMR fixture: import.meta.hot is not provided (vc-test runs with hmr false)": [
+      "tests/hmr-directive-root-fixture.test.ts",
+      "tests/hmr-render-scope-fixture.test.ts"
+    ],
+    "happy-dom, measured: passes alone, fails in the full file (vc-test isolates files, not tests)": [
+      "tests/directives-vapor-fixture.test.ts",
+      "tests/vapor-keepalive-fixture.test.ts"
+    ],
     "other: the async Vue probe lands before the assertion (docs/vc-test.md, Found in the suite)": [
       "tests/chamber-vapor-available.test.ts"
     ]

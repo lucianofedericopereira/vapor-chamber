@@ -49,7 +49,12 @@ Built:
   - `--last-failed` reruns the files that failed in the last run. Every run records its failed files
     in `node_modules/.vc-test/last-run.json`. With no record, every file runs, and vc-test says so.
   - A selection that comes out empty is a successful run of nothing, as Vitest's `related` is.
-- The `node` environment.
+- The `node` and `happy-dom` environments. `happy-dom` is one `GlobalWindow` per
+  file, installed over `globalThis` before the setup files and the test module, closed after;
+  `environmentOptions.happyDOM` is passed through. The environment is vc-test's, the DOM is
+  happy-dom's, and `jsdom` is the one still refused.
+- `import.meta.env` is live: Vite's static assignment is replaced with vc-test's proxy, so
+  `vi.stubEnv` reaches it.
 - Hooks, `.each`, `.for`, `.only`, `.skip`, `.skipIf`, `.todo`, `.fails` and `.extend`.
 - `expect`, with the matchers and asymmetric matchers in Scope below.
 - `vi`: spies, stubs, fake timers, `waitFor` and `resetModules`.
@@ -77,7 +82,7 @@ Built:
 - A console of the file's own: Node's process warnings stay out of a test's `console.error` spy.
 
 Not built yet, in the order the suites need them:
-1. The `happy-dom` and `jsdom` environments: 179 files.
+1. The `jsdom` environment: 7 files, all in the panel.
 2. Module mocks (`vi.mock` hoisting, `vi.doMock`, `vi.importActual`): 41 files.
 3. `onConsoleLog` and `silent`. A run now prints every library warning the suite provokes.
 4. v8 coverage.
@@ -102,10 +107,11 @@ are not scattered:
 
 So `npm test` runs 386 of the 505 default files on vc-test and 119 on Vitest, through
 `scripts/vc-test/split.mjs`. The 17 files of `tests/vapor/` keep their own Vitest run after it,
-and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads two manifests:
-`vitest-only.json` for the measured gap by cause, and `on-vitest.json` for the tests of Vitest
-itself. `split.mjs --list` prints the partition, and the script fails if a listed file is no longer
-in the project. A file leaves a manifest when vc-test covers the cause.
+and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads the environment and
+`vi.mock` declarations from each file, then two manifests: `vitest-only.json` for a measured cause
+it cannot read from the file (one case today), and `on-vitest.json` for the tests of Vitest itself.
+`split.mjs --list` prints the partition, and the script fails if a listed file is no longer in the
+project. A file leaves a manifest when vc-test covers the cause.
 
 ## Found in the suite
 

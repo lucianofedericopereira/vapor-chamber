@@ -8,13 +8,15 @@
  * This is `npm test`'s default-project half. `vitest.vapor.config.ts` keeps its
  * own run, after this one, exactly as before.
  *
- * A file goes to Vitest when it declares a `happy-dom` or `jsdom` environment,
- * calls `vi.mock` / `vi.doMock`, tests the Vitest integration itself
+ * A file goes to Vitest when it declares a `jsdom` environment, calls
+ * `vi.mock` / `vi.doMock`, tests the Vitest integration itself
  * (`on-vitest.json`), or is named by the measured gap (`vitest-only.json`).
- * The first two are read from the file, so a new test that needs them needs no
- * manifest edit. A file leaves the split when vc-test covers the cause: delete
- * the pattern here, or the entry from the manifest. `--list` prints the
- * partition and why each file is on Vitest.
+ * `happy-dom` is supported by vc-test, so a file that declares it stays on
+ * vc-test unless the measured gap names it. The first two are read from the
+ * file, so a new test that needs them needs no manifest edit. A file leaves the
+ * split when vc-test covers the cause: delete the pattern here, or the entry
+ * from the manifest. `--list` prints the partition and why each file is on
+ * Vitest.
  */
 import { spawn } from 'node:child_process';
 import { glob, readFile } from 'node:fs/promises';
@@ -35,7 +37,7 @@ const INCLUDE = 'tests/**/*.test.ts';
 // former after this script and leaves the latter to CI.
 const EXCLUDE = ['**/node_modules/**', '**/dist/**', 'tests/vapor/**', 'tests/browser/**'];
 // What vc-test does not implement yet (docs/vc-test.md, "Built, and not yet").
-const ENVIRONMENT = /@vitest-environment\s+(happy-dom|jsdom)/;
+const ENVIRONMENT = /@vitest-environment\s+jsdom/;
 const MODULE_MOCK = /vi\.(mock|doMock)\s*\(/;
 
 function run(command, args) {
@@ -65,7 +67,7 @@ async function partition() {
   for (const file of files) {
     if (why.has(file)) continue;
     const source = readFileSync(resolve(ROOT, file), 'utf8');
-    if (ENVIRONMENT.test(source)) why.set(file, 'environment');
+    if (ENVIRONMENT.test(source)) why.set(file, 'jsdom');
     else if (MODULE_MOCK.test(source)) why.set(file, 'mocks');
   }
   return { vitest: files.filter((file) => why.has(file)), vc: files.filter((file) => !why.has(file)), why };
