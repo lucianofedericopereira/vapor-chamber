@@ -29,6 +29,7 @@ import {
   ssrModuleExportsKey,
   ssrRolldownRuntimeKey,
 } from 'vite/module-runner';
+import { createDom } from './dom.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const RUNTIME = resolve(HERE, 'runtime.mjs');
@@ -239,7 +240,12 @@ class Evaluator extends ESModulesEvaluator {
       return dynamicImport(id, options);
     };
     if (outside) values[KEYS.indexOf(ssrImportKey)] = async (id, metadata) => (isBare(id) ? ((await fromRoot(id)) ?? staticImport(id, metadata)) : staticImport(id, metadata));
-    await new AsyncFunction(...KEYS, '__filename', '__dirname', `"use strict";\n${code}`)(...values, file, file === '' ? '' : dirname(file));
+    // Vite injects a static `import.meta.env = {...}` at the top of every
+    // module (SSR form: `__vite_ssr_import_meta__.env`), which would freeze
+    // what `vi.stubEnv` changes. The CLI puts the live proxy on this symbol;
+    // keep the static object only as a fallback.
+    const live = code.replace(/(__vite_ssr_import_meta__|import\.meta)\.env = \{/g, '$1.env = globalThis[Symbol.for("vc-test.env")] || {');
+    await new AsyncFunction(...KEYS, '__filename', '__dirname', `"use strict";\n${live}`)(...values, file, file === '' ? '' : dirname(file));
   }
 }
 
@@ -296,7 +302,7 @@ async function runFile(server, file, ctx) {
   const environment = environmentOf(file, ctx.test.environment ?? 'node');
   const fileResult = { file, results: [], fileErrors: [], unhandled: [] };
   host.unhandled = fileResult.unhandled;
-  if (environment !== 'node') {
+  if (environment !== 'node' && environment !== 'happy-dom') {
     fileResult.fileErrors.push(new Error(`vc-test: environment "${environment}" is not built yet (docs/vc-test.md, Scope)`));
     return fileResult;
   }
@@ -316,7 +322,9 @@ async function runFile(server, file, ctx) {
   // The file's own console. Node writes its process warnings to the console it
   // started with, so a test's spy on console.error sees the test's calls only.
   globalThis.console = new Console({ stdout: process.stdout, stderr: process.stderr });
+  let dom;
   try {
+    if (environment === 'happy-dom') dom = await createDom(ctx.test.environmentOptions?.happyDOM);
     const runtime = await runner.import(RUNTIME);
     if (ctx.test.globals) {
       for (const name of ['describe', 'it', 'test', 'suite', 'expect', 'vi', 'beforeAll', 'afterAll', 'beforeEach', 'afterEach', 'expectTypeOf', 'assertType', 'chai']) {
@@ -341,6 +349,11 @@ async function runFile(server, file, ctx) {
     host.runFile = undefined;
     host.teardownFile = undefined;
     await runner.close();
+    try {
+      await dom?.close();
+    } catch (e) {
+      fileResult.fileErrors.push(e);
+    }
     restoreGlobals(saved);
   }
   return fileResult;
@@ -433,6 +446,8 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.command === 'related' && opts.related.length === 0) throw new Error('vc-test: related needs at least one changed file');
   process.env.NODE_ENV ??= 'test';
+  const ENV = envProxy();
+  globalThis[Symbol.for('vc-test.env')] = ENV;
 
   const real = {
     setTimeout: globalThis.setTimeout,
