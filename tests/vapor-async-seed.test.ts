@@ -17,6 +17,7 @@ vi.mock('vue', async (original) => ({
 
 afterEach(() => {
   delete (globalThis as { __VC_WIRED_VAPOR__?: boolean }).__VC_WIRED_VAPOR__;
+  delete (globalThis as { __VC_WIRED_BUILD__?: boolean }).__VC_WIRED_BUILD__;
   vi.resetModules();
 });
 
@@ -34,7 +35,15 @@ describe("/vapor's defineVaporAsyncComponent", () => {
   });
 
   it('seeds nothing under __VC_WIRED_VAPOR__, where the root name is the wrapper above', async () => {
+    // Both constants a wired build defines: vaporChamberWire() sets VAPOR, and
+    // the redirect sets BUILD, which is what turns the async probe off. Without
+    // BUILD the probe seeds Vue's function, and the assertion measures when the
+    // probe lands, not what this module seeds.
     (globalThis as { __VC_WIRED_VAPOR__?: boolean }).__VC_WIRED_VAPOR__ = true;
+    (globalThis as { __VC_WIRED_BUILD__?: boolean }).__VC_WIRED_BUILD__ = true;
+    // The setup file's beforeEach imported the library, so chamber evaluated
+    // and started its probe before the constants above existed. Load it again.
+    vi.resetModules();
     await import('../src/vapor');
     const { getDefineVaporAsyncComponentFn } = await import('../src/chamber');
     expect(getDefineVaporAsyncComponentFn()).not.toBe(vueAsync);

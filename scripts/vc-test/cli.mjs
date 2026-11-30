@@ -204,6 +204,8 @@ const AsyncFunction = (async () => {}).constructor;
 const KEYS = [ssrModuleExportsKey, ssrImportMetaKey, ssrImportKey, ssrDynamicImportKey, ssrExportAllKey, ssrExportNameKey, ssrRolldownRuntimeKey];
 
 const isBare = (id) => typeof id === 'string' && !/^[./]|^\0|^[a-z]+:/i.test(id);
+/** One real task, never a timer a test has faked: module loading is the runner's. */
+const tick = () => new Promise((resolve) => globalThis[Symbol.for('vc-test.host')].real.setImmediate(resolve));
 
 /* -------------------------------------------------------------------------- */
 /* Hoisting                                                                   */
@@ -313,9 +315,10 @@ function hoistStaticMocks(code, file) {
  * promise is shared by every import of that module.
  */
 class MockRegistry {
-  constructor(server, runner) {
+  constructor(server, runner, freshKey) {
     this.server = server;
     this.runner = runner;
+    this.freshKey = freshKey;
     this.entries = new Map();
   }
 
@@ -374,7 +377,14 @@ class MockRegistry {
     // import, so the library sees the instance Node does), and a project file
     // by its path through the runner. A server-only alias still has a path.
     if (resolved !== undefined && !resolved.startsWith('node:') && !resolved.includes('/node_modules/')) return this.runner.import(resolved);
-    if (isBare(spec)) return import(spec);
+    if (isBare(spec)) {
+      if (resolved === undefined || resolved.startsWith('node:')) return import(spec);
+      // The same per-file URL the evaluator loads, so `importOriginal` and the
+      // app's own import are one instance.
+      const url = pathToFileURL(resolved);
+      url.searchParams.set('vc-test', this.freshKey);
+      return import(url.href).catch(() => import(spec));
+    }
     if (resolved !== undefined) return this.runner.import(resolved);
     return this.runner.import(spec);
   }
@@ -391,10 +401,25 @@ class MockRegistry {
  *   resolves a bare import from the project root, as if the root imported it.
  */
 class Evaluator extends ESModulesEvaluator {
-  constructor(root, resolveFromRoot) {
+  constructor(root, resolveFromRoot, freshKey) {
     super();
     this.root = root;
     this.resolveFromRoot = resolveFromRoot;
+    this.freshKey = freshKey;
+  }
+
+  /**
+   * A package Node loads itself is cached for the whole process, but Vitest
+   * gives each file a process of its own: a module-scope write (Vue's
+   * `__VUE_HMR_RUNTIME__`, a one-shot global) happens again for that file. The
+   * query makes the same fresh instance for a file without a new process.
+   */
+  async runExternalModule(filepath) {
+    await tick();
+    if (!filepath.startsWith('file:') || this.freshKey === undefined) return super.runExternalModule(filepath);
+    const url = new URL(filepath);
+    url.searchParams.set('vc-test', this.freshKey);
+    return import(url.href).catch(() => super.runExternalModule(filepath));
   }
 
   async runInlinedModule(context, code, mod) {
@@ -418,6 +443,11 @@ class Evaluator extends ESModulesEvaluator {
     };
     const values = KEYS.map((k) => context[k]);
     values[KEYS.indexOf(ssrDynamicImportKey)] = async (id, options) => {
+      // A dynamic import crosses a task in Vitest's worker; in this process it
+      // can settle inside the importing module's own await. The tick keeps a
+      // module's background import (the Vue probe) from landing before the
+      // code that started it resumes, which is the order tests are written to.
+      await tick();
       if (typeof id === 'string' && id.startsWith('file://')) return dynamicImport(fileURLToPath(id), options);
       const mock = typeof id === 'string' ? await mocked(id) : undefined;
       if (mock !== undefined) return mock.value;
@@ -496,9 +526,10 @@ async function runFile(server, file, ctx) {
     fileResult.fileErrors.push(new Error(`vc-test: environment "${environment}" is not built yet (docs/vc-test.md, Scope)`));
     return fileResult;
   }
+  const freshKey = Buffer.from(file).toString('base64url');
   const runner = createServerModuleRunner(server.environments.ssr, {
     hmr: false,
-    evaluator: new Evaluator(server.config.root, async (id) => (await server.environments.ssr.pluginContainer.resolveId(id, resolve(server.config.root, 'index.html')))?.id),
+    evaluator: new Evaluator(server.config.root, async (id) => (await server.environments.ssr.pluginContainer.resolveId(id, resolve(server.config.root, 'index.html')))?.id, freshKey),
     createImportMeta: async (path) => ({ ...(await createDefaultImportMeta(path)), env: envProxy() }),
   });
   // A named import that an external package does not export reads as
@@ -511,7 +542,7 @@ async function runFile(server, file, ctx) {
   };
   // This file's mocks. The runtime asks for the registrations and the actual
   // module, and the evaluator answers an import from here before fetching it.
-  const mocks = new MockRegistry(server, runner);
+  const mocks = new MockRegistry(server, runner, freshKey);
   host.mocks = mocks;
   host.currentImporter = file;
   host.importActual = (spec) => mocks.importActual(spec, host.currentImporter);
@@ -653,6 +684,7 @@ async function main() {
 
   const real = {
     setTimeout: globalThis.setTimeout,
+    setImmediate: globalThis.setImmediate,
     clearTimeout: globalThis.clearTimeout,
     setInterval: globalThis.setInterval,
     clearInterval: globalThis.clearInterval,
