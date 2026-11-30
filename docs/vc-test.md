@@ -61,6 +61,9 @@ Built:
   after `vi.resetModules()`, and `vi.importActual` reads the real module. A mock is matched by
   resolved module id, so one `vi.mock('vue', ...)` covers every importer. A factory is required;
   automocking is not built.
+- The library's own testing entry (`src/vitest.ts`) runs under vc-test: its matchers, tapped
+  shared bus and fixtures are the same ones the suite uses. `tests/vc-test-integration.test.ts`
+  pins that contract on this runner; the Vitest forms of it stay in `on-vitest.json`.
 - Hooks, `.each`, `.for`, `.only`, `.skip`, `.skipIf`, `.todo`, `.fails` and `.extend`.
 - `expect`, with the matchers and asymmetric matchers in Scope below.
 - `vi`: spies, stubs, fake timers, `waitFor` and `resetModules`.
@@ -97,8 +100,8 @@ Not built yet, in the order the suites need them:
 
 ## The measured gap
 
-Measured on 2026-11-30 over the 500 files the default project gives vc-test (the seven of
-`on-vitest.json` are skipped): 4900 tests. vc-test passes 492 files and fails 8, with 4885 tests
+Measured on 2026-11-30 over the 501 files the default project gives vc-test (the seven of
+`on-vitest.json` are skipped): 4905 tests. vc-test passes 493 files and fails 8, with 4890 tests
 passed, 11 failed and 4 skipped. Every failed file is one the measured gap already names, so the
 split sends it to Vitest. The eight are the whole gap:
 
@@ -110,7 +113,7 @@ split sends it to Vitest. The eight are the whole gap:
 | the async Vue probe lands first ("Found in the suite") | 1 | Vitest |
 | `jsdom` | 0 here, 7 in the panel | Vitest |
 
-So `npm test` runs 492 of the 507 default files on vc-test and 15 on Vitest, through
+So `npm test` runs 493 of the 508 default files on vc-test and 15 on Vitest, through
 `scripts/vc-test/split.mjs`. The 17 files of `tests/vapor/` keep their own Vitest run after it,
 and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads the declared
 environment from each file, then two manifests: `vitest-only.json` for a measured cause it cannot
