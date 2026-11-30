@@ -1,6 +1,6 @@
 # vapor-chamber manual
 
-How to do things with vapor-chamber <!-- vc:version -->1.38.0<!-- /vc:version -->, aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->. Each
+How to do things with vapor-chamber <!-- vc:version -->1.39.0-beta.0<!-- /vc:version -->, aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->. Each
 chapter covers one area, with the steps in the order you need them. Read chapters 1 and 2 first.
 The rest stand alone.
 
@@ -15,7 +15,7 @@ The rest stand alone.
 | [7. State](./07-state.md) | Stores: undo, saving, tabs, a store behind a transport |
 | [8. Pages without a build](./08-pages-without-a-build.md) | IIFE variants on Blade and other server pages, islands |
 | [9. Server rendering](./09-ssr.md) | A bus per request, the stores' states to the client |
-| [10. Testing](./10-testing.md) | The test bus, assertions, replays |
+| [10. Testing](./10-testing.md) | The test bus, assertions, replays, and the library's own vc-test runner (pre-release) |
 | [11. Laravel](./11-laravel.md) | Route, controller, action classes, the contract check |
 | [12. Sizes and tuning](./12-sizes-and-tuning.md) | What each entry costs, speed or memory, tuning knobs |
 | [13. Examples](./13-examples.md) | Runnable apps and snippets |
@@ -36,6 +36,7 @@ The manual says how. These pages say why, or list everything:
 | [accessibility.md](../accessibility.md) | reference | see what the library guarantees to keyboard and screen reader users |
 | [timestamps.md](../timestamps.md) | reference | see every timestamp the library produces, and its form |
 | [typescript.md](../typescript.md) | reference | see why `tsc` runs by path, and what replaced the TypeScript 6 API tools |
+| [vc-test.md](../vc-test.md) | reference | see how the library runs its own suite, and what its runner does not cover yet |
 | [integrations/vitest.md](../integrations/vitest.md) | guide | test with Vitest 5: matchers, fixtures, an MCP server |
 | [integrations/laravel.md](../integrations/laravel.md) | guide | build the backend in Laravel |
 | [migrating/from-mitt.md](../migrating/from-mitt.md), [from-event-emitter.md](../migrating/from-event-emitter.md) | how-to | move from an event emitter |

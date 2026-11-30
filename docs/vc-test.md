@@ -21,11 +21,24 @@ node scripts/vc-test/compare.mjs related <changed files...>
 node scripts/vc-test/compare.mjs -c scripts/vc-test/oracle.config.ts
 ```
 
+The same commands as npm scripts:
+
+```bash
+npm run test:vc          # cli.mjs run, over the whole default project
+npm run test:vc:split    # vc-test for the files it supports, Vitest for the rest
+npm run test:vc:compare  # both runners over the whole default project
+npm run test:vc:oracle   # both runners over tests/vc-test-oracle only
+```
+
+`npm test` runs `test:vc:split` and then the vapor project on Vitest. `test:run`, the gate
+and the coverage run stay on Vitest until the pieces under "Built, and not yet" land.
+
 ## Built, and not yet
 
 Built:
 - `run`, with file filters and `-t`.
 - The JSON report.
+- `split.mjs`: the `npm test` partition, by the causes in "The measured gap".
 - Crucible's whole command line (`VitestRunner.php`):
   - `related <files...> --run` selects the test files whose imports reach a changed file. It walks the
     imports Vite's transform reports, static and dynamic, and leaves `node_modules` unwalked. A changed
@@ -71,6 +84,28 @@ Not built yet, in the order the suites need them:
 5. Running files in parallel. Each file now runs in turn, in one process, and modules Node loads
    itself (`node_modules`) are shared between files. Under Vitest, each file has a process of its
    own.
+
+## The measured gap
+
+Measured on 2026-11-30 over the whole default project: 505 files and 5047 tests. Vitest is green:
+502 files passed, 3 skipped, 5042 tests passed, 1 expected fail, 4 skipped. vc-test runs the 498
+files the default project gives it (the seven of `on-vitest.json` are skipped): 386 passed and 112
+failed, with 4126 tests passed, 31 failed and 3 skipped. The 112 failed files are the gap, and they
+are not scattered:
+
+| Cause | Files | Runs on |
+|---|---|---|
+| `@vitest-environment happy-dom` | 104 | Vitest |
+| `vi.mock` / `vi.doMock` | 11 (4 also declare happy-dom; a 12th is one of the on-vitest files) | Vitest |
+| the async Vue probe lands first ("Found in the suite") | 1 | Vitest |
+| `jsdom` | 0 here, 7 in the panel | Vitest |
+
+So `npm test` runs 386 of the 505 default files on vc-test and 119 on Vitest, through
+`scripts/vc-test/split.mjs`. The 17 files of `tests/vapor/` keep their own Vitest run after it,
+and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads two manifests:
+`vitest-only.json` for the measured gap by cause, and `on-vitest.json` for the tests of Vitest
+itself. `split.mjs --list` prints the partition, and the script fails if a listed file is no longer
+in the project. A file leaves a manifest when vc-test covers the cause.
 
 ## Found in the suite
 

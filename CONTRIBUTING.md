@@ -133,7 +133,10 @@ npm run test:coverage  # 100% statements / branches / functions / lines
 ```
 
 All seven must pass, and the order is part of the gate. `npm run gate` runs them in exactly this
-order, plus the drift and clean-tree steps. Deliberately NOT in that chain:
+order, plus the drift and clean-tree steps. The gate's test steps are Vitest. `npm test` is the
+dogfood path: it runs the default project through `scripts/vc-test/split.mjs` (vc-test for the
+files it supports, Vitest for the measured gap) and then the vapor project on Vitest. Both must be
+green. Deliberately NOT in that chain:
 
 - `npm run bench`: one run, which only records its ratios.
 - `npm run bench:bands`: N runs, the one writer of the `vc:bench*` values. It writes the median
@@ -143,6 +146,10 @@ order, plus the drift and clean-tree steps. Deliberately NOT in that chain:
   not to every commit.
 - `ab:vue`: it needs a second Vue installed.
 - `npm run test:browser`: it needs a Chromium install. CI runs it.
+- `npm run test:vc`, `npm run test:vc:split`, `npm run test:vc:compare` and `npm run test:vc:oracle`:
+  vc-test is the pre-release runner kept beside Vitest ([docs/vc-test.md](./docs/vc-test.md)).
+  `npm test` uses its split, while the gate keeps `test:run` on Vitest until vc-test covers the
+  DOM environments, module mocks and coverage.
 
 The suite runs the same on Node 24 and 26 (CI runs both, on Linux), from a clone or from an unpacked
 archive. `git` itself must be installed.

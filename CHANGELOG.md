@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.39.0-beta.0 - 2026-11-30
+
+The first pre-release of the 1.39 line: a development-tooling preview. The version carries a
+`beta` suffix, nothing is published by this commit, and no shipped code changes. It adds vc-test,
+the library's own test runner, and moves `npm test` onto it for every file it can run, with Vitest
+kept as the oracle, the fallback for the files vc-test cannot run, and the gate's runner.
+
+- Added, in development tooling: `scripts/vc-test`, a runner that executes the suite's existing Vitest files from the same `vitest.config.ts` and writes Vitest's JSON report shape, so Crucible drives it with `run`, `related`, `--testNamePattern`, `--shard` and `--last-failed`. Run the whole default project with `npm run test:vc`.
+- Changed, in development tooling: `npm test` now runs each default-project file once, on the runner that can run it: 386 of 505 files on vc-test, 119 on Vitest, then the vapor project on Vitest as before. `scripts/vc-test/split.mjs` reads a file's `@vitest-environment` and `vi.mock` declarations, so a new test that needs them needs no list edit; `scripts/vc-test/vitest-only.json` records the one measured exception, and `scripts/vc-test/on-vitest.json` the seven files that test Vitest itself. The gate, `test:run` and coverage stay on Vitest.
+- Added, in development tooling: `scripts/vc-test/compare.mjs` (`npm run test:vc:compare`) runs Vitest and vc-test over the same files and compares every test's status by file and full name. `tests/vc-test-oracle/` holds cases written to fail, so a green suite cannot agree by passing everything; deliberate differences are listed in `scripts/vc-test/divergences.json`, and `npm run test:vc:oracle` compares the oracle project alone.
+- Added `docs/vc-test.md`: the scope (what the suites use), what is built and what is not, the measured gap with its counts, the Playwright mechanisms it harvests, and the Vitest defects it handles differently.
+- Measured on this tree, 2026-11-30: the whole default project is green under Vitest (502 files passed, 3 skipped; 5042 tests passed, 1 expected fail, 4 skipped). Under vc-test, 498 files run: 386 pass, 112 fail, with 4126 tests passed, 31 failed, 3 skipped. The 112 failures are every one of the 104 files that declare `happy-dom`, the 7 files that use `vi.mock`/`vi.doMock` without declaring it (4 more declare both and are counted with `happy-dom`), and one Vue-probe timing case. The oracle comparison reports 73 tests agree with the 4 listed divergences holding.
+- Not built yet, so the gate keeps Vitest: the `happy-dom` and `jsdom` environments (104 files here, 179 with the panel), module mocks (11 here, 41 with the panel), `onConsoleLog` and `silent`, v8 coverage, and running files in parallel. The seven files that test the library's Vitest integration stay on Vitest (`scripts/vc-test/on-vitest.json`).
+
 ## v1.38.0 - 2026-11-28
 
 Aligned with Vue 3.6.0-rc.17: 28 commits, every diff read. One fix in development builds only; production builds are byte-identical. Two tests moved with Vue: the Vapor server render's range marker, and the manual's `inline` rule, whose failure without it is now silent. `ab:vue` against rc.16 reads the same on both reactivity workloads (log 36.F60).

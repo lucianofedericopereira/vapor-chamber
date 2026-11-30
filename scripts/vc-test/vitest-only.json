@@ -1,0 +1,8 @@
+{
+  "why": "Files the default project gives to Vitest for a reason split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Declared environments and module mocks are detected by split.mjs and must not be listed here. A file leaves this list when vc-test covers the cause.",
+  "groups": {
+    "other: the async Vue probe lands before the assertion (docs/vc-test.md, Found in the suite)": [
+      "tests/chamber-vapor-available.test.ts"
+    ]
+  }
+}
