@@ -1,0 +1,329 @@
+# vc-test
+
+vc-test is this library's own test runner. It runs the same test files as Vitest: a test file
+imports `vitest`, and vc-test resolves that name to its own runtime (`scripts/vc-test/runtime.mjs`).
+Vitest stays installed as the oracle. `scripts/vc-test/compare.mjs` runs both runners on the same
+files and compares the status of every test by file and full name. A test that one runner passes and
+the other fails is a disagreement, and the run is red until the disagreement is fixed or listed
+below as deliberate.
+
+Agreement on a green suite proves little, because a runner that passed everything would agree too.
+So the comparison also runs `tests/vc-test-oracle/`, a set of tests written to fail, and both
+runners must fail the same ones.
+
+## Running it
+
+```bash
+node scripts/vc-test/cli.mjs run [filters...] [-c config] [-t pattern] [--shard=M/N] [--last-failed] [--reporter=json --outputFile=report.json]
+node scripts/vc-test/cli.mjs related <changed files...> --run [same options]
+node scripts/vc-test/compare.mjs [-c config] [files...]
+node scripts/vc-test/compare.mjs related <changed files...>
+node scripts/vc-test/compare.mjs -c scripts/vc-test/oracle.config.ts
+```
+
+## Built, and not yet
+
+Built:
+- `run`, with file filters and `-t`.
+- The JSON report.
+- Crucible's whole command line (`VitestRunner.php`):
+  - `related <files...> --run` selects the test files whose imports reach a changed file. It walks the
+    imports Vite's transform reports, static and dynamic, and leaves `node_modules` unwalked. A changed
+    setup file reaches every test. On `src/http-errors.ts` it selects every file, as Vitest's
+    `related` does, because the setup file reaches the whole library.
+  - `--shard=M/N` splits the sorted file list into contiguous runs of whole files, the first shards
+    one file larger. It depends on nothing but the list, so every machine computes the same split.
+  - `--last-failed` reruns the files that failed in the last run. Every run records its failed files
+    in `node_modules/.vc-test/last-run.json`. With no record, every file runs, and vc-test says so.
+  - A selection that comes out empty is a successful run of nothing, as Vitest's `related` is.
+- The `node` environment.
+- Hooks, `.each`, `.for`, `.only`, `.skip`, `.skipIf`, `.todo`, `.fails` and `.extend`.
+- `expect`, with the matchers and asymmetric matchers in Scope below.
+- `vi`: spies, stubs, fake timers, `waitFor` and `resetModules`.
+- The fake clock's rules:
+  - Timers due at one time run in this order: immediates first, then the order they were created.
+  - A 0 ms timer set while a timer runs is due 1 ms later.
+  - A timer that throws does not stop the others; the advance raises the first error at the end.
+  - Each timer records where it was created, and the loop-limit error names it.
+- `globalSetup` with `inject`.
+- A config plugin's `configureVitest` hook.
+- Fixtures:
+  - A fixture may destructure other fixtures, and the context may be any parameter (`it.for`).
+  - Fixture names are parsed once and cached on the function; a wrapper carries the names of the
+    function it wraps.
+  - A dependency cycle fails the test and names the chain. So does `use()` called twice or never.
+- Matcher messages printed in Vitest's shapes: `utils.stringify` and `utils.diff` as Vitest prints
+  them, and `chai.util.inspect` as chai prints it.
+- `scripts/vc-test/on-vitest.json`: the test files of the library's Vitest integration. vc-test skips
+  them and says so, and the comparison leaves them out.
+- Module loading as Vitest does it:
+  - `__dirname` and `__filename` are defined.
+  - Exports are spyable.
+  - A named import an external package lacks reads as `undefined`.
+  - A file outside the root resolves bare imports from the root.
+- A console of the file's own: Node's process warnings stay out of a test's `console.error` spy.
+
+Not built yet, in the order the suites need them:
+1. The `happy-dom` and `jsdom` environments: 179 files.
+2. Module mocks (`vi.mock` hoisting, `vi.doMock`, `vi.importActual`): 41 files.
+3. `onConsoleLog` and `silent`. A run now prints every library warning the suite provokes.
+4. v8 coverage.
+5. Running files in parallel. Each file now runs in turn, in one process, and modules Node loads
+   itself (`node_modules`) are shared between files. Under Vitest, each file has a process of its
+   own.
+
+## Found in the suite
+
+- **`tests/chamber-vapor-available.test.ts`, "the three wrappers are silent in production, and
+  still return null".** The test says Vapor is absent and expects `defineVaporAsyncComponent()` to
+  return `null`. Node's `import('vue')` (3.6.0-rc.17) does export `defineVaporAsyncComponent`,
+  though not `defineVaporComponent` or `createVaporApp`. The test passes under Vitest only because
+  the library's async Vue probe has not landed when the assertion runs. Under vc-test it has landed,
+  and the call returns Vue's async component wrapper. Measured on 2026-11-30.
+
+## Scope: what the two suites use, and nothing else
+
+vc-test implements only the parts of Vitest that this library's suite and the panel's suite call.
+Counted on 2026-11-30 over this repository's `tests/` (538 files) and the panel's `tests/` (102
+files), both together. A feature with no use is out until a test needs it.
+
+**Tests and hooks.**
+- `describe`, `it` and `test`.
+- `.each`: 65 on `it`, 20 on `describe`.
+- `it.for` (1), `.skipIf` (17), `it.fails` (3), `.extend` (4).
+- `beforeAll` (125), `afterAll` (121), `beforeEach` and `afterEach`.
+- The test context is read only as `{ task }`: `src/vitest.ts` and one test do. No test passes
+  per-test options (`retry`, `timeout`, `repeats`).
+
+**`expect`.**
+- The matchers the suites call, led by `toBe` (4,257), `toEqual` (2,630), `toContain`,
+  `toHaveLength`, `toMatchObject`, `toThrow` and the mock matchers.
+- The asymmetric matchers: `any`, `anything`, `objectContaining`, `arrayContaining`,
+  `stringContaining`, `stringMatching`.
+- Also `.rejects` (1), `expect.extend` (4) and `expect.unreachable` (2).
+- The library's matchers (`toSucceedWith`, `toFailWith`, the dispatch and tool matchers) come from
+  `src/vitest-pure.ts`, through `expect.extend` and the matcher context it reads.
+
+**`vi`.**
+- Spies: `spyOn` (502), `fn` (465), `restoreAllMocks` (93).
+- Stubs: `stubGlobal` (265) with `unstubAllGlobals` (120), and `stubEnv` (37) with `unstubAllEnvs` (29).
+- Modules: `resetModules` (216).
+- Fake timers: `useFakeTimers` (142), `useRealTimers` (77), `advanceTimersByTimeAsync` (208),
+  `advanceTimersByTime` (29), `runAllTimersAsync` (36), `setSystemTime` (13), `getTimerCount` (12).
+- Waiting: `waitFor` (63).
+- Module mocks: `vi.mock` (23) and `vi.doMock` (18), **each with a factory**, plus `doUnmock` (14),
+  `hoisted` (15) and `importActual` (3). No test uses automocking, so vc-test has none.
+
+**`inject`** (11): values a global setup file or a plugin provides.
+
+**Environments.**
+- `node`.
+- `happy-dom`: 179 files declare it by docblock.
+- `jsdom`: 7 files, all in the panel.
+
+**Configuration the suites set.**
+- `globals`, `environment`, `environmentOptions.happyDOM.settings`, `include`, `exclude`.
+- `setupFiles` and `globalSetup`.
+- `restoreMocks`, `unstubGlobals`, `unstubEnvs`, `clearMocks: false`.
+- `testTimeout` and `hookTimeout`.
+- `resolve.alias` and the Vite plugins, read from the same config file as Vitest reads.
+- `server.deps.inline` and `css.include`, both in the panel.
+- `onConsoleLog` and `silent: 'passed-only'`.
+- v8 coverage with `include`, `exclude` and `thresholds`.
+
+**The command line Crucible drives** (`VitestRunner.php`):
+- `run` and `related <files> --run`;
+- `--testNamePattern`, `--shard` and `--last-failed`;
+- `--reporter=json --outputFile=<file>`, writing Vitest's JSON shape.
+
+### Out of scope
+
+| Feature | Uses | Where it stays |
+|---|---|---|
+| Browser mode | 15 files under `tests/browser/` | on Vitest (`vitest.browser.config.ts`) |
+| `bench` | 75 | on `vitest bench` |
+| `expectTypeOf`, `assertType` | 45, 9 | type-level only: vc-test runs them as no-ops, and `tsc -p tsconfig.tests.json` checks them |
+| Snapshots, `.concurrent`, `expect.poll`, `expect.soft`, `expect.assertions`, `.resolves`, automocking | 0 | not built |
+| Watch mode and the UI | none | Crucible's watch loop calls `related` |
+| Tests of the library's Vitest integration (the 7 files in `scripts/vc-test/on-vitest.json`) and `vc-vitest-mcp` | test `src/vitest.ts`, `src/vitest-mcp.ts` and the `vaporChamberTest()` plugin | on Vitest |
+
+## Harvested from Playwright Test
+
+Playwright 1.65.1, the version this repository installs. Each entry is a mechanism and the source line
+that implements it, under `https://github.com/microsoft/playwright/blob/v1.65.1/`. The last part of
+each entry names the vc-test item it bears on.
+
+### Fake clock (`packages/injected/src/clock.ts`)
+
+- **No heap.** The next timer is a linear scan that compares due time, then immediates before other
+  timers, then creation time, then id (`_firstTimer`, L337-346; `compareTimers`, L625-651). vc-test
+  orders timers the same way (`before` in `vi.mjs`).
+- **A 0 ms timer set while a timer fires is due 1 ms later** (`addTimer`, L322:
+  `delay || (this._duringTick ? 1 : 0)`), so a timer that re-arms itself at 0 cannot loop forever
+  inside one advance. vc-test does the same.
+- **Delay normalization:** a non-finite delay is 0, a delay above 2^31-1 is 1, and a negative one is 0
+  (L311-315, `maxTimeout` L653). vc-test matches this for `setTimeout`.
+- **A timer that throws does not stop the advance.** The first error is kept, every due timer still
+  runs, and the error is thrown once the clock reaches the target (`_runTo`, L179-197). vc-test does
+  the same.
+- **One real task between timers** (`_callFirstTimer`, L396: `await postTask`). This is vc-test's
+  `yieldReal`.
+- **Fast-forward and run-for are two operations.** `runFor` fires every timer due on the way
+  (L170-177). `fastForward` moves every due timer to the target and fires each once, "like closing
+  the laptop lid" (L291-299). Vitest's API has only the first.
+- **Time that follows the real clock**, in 100 ms steps, between `resume()` and `pauseAt()`
+  (`_updateRealTimeTimer`, L224-268).
+- **Fake timer ids start at 1e12**, so they never collide with native ids (L654).
+- **Each timer records `new Error()` when it is created** (L325), so the code that armed a timer
+  can be found. vc-test does the same.
+
+### Fixtures (`packages/playwright/src/common/fixtures.ts`, `src/worker/fixtureRunner.ts`)
+
+- **Parameter names come from the function's source, with comments removed first.** The first
+  parameter must destructure an object, and a rest property is a load error
+  (`innerFixtureParameterNames`, fixtures.ts L292-315; `filterOutComments`, L317-339;
+  `splitByComma`, L341-361).
+- **The parsed names are cached on the function** (`signatureSymbol`, L280-286). A wrapper inherits
+  them from the function it wraps (`inheritFixtureNames`, L288-290). vc-test does the same
+  (`fixtureNames` and `wrap` in `runtime.mjs`).
+- **A dependency cycle is a load error that names the chain.** A worker-scope fixture may not depend
+  on a test-scope one (fixtures.ts L191-216).
+- **Setup runs depth-first over dependencies** (`_collectFixturesInSetupOrder`, fixtureRunner.ts
+  L203-211). Calling `use()` twice throws (L111-112). A factory that returns without calling
+  `use()` throws (L125-126). A throw before `use()` fails setup; a throw after it surfaces at
+  teardown (L127-133).
+- **Teardown runs in reverse.** A fixture's users are torn down before it. The first error is kept
+  and the remaining teardowns still run (L174-180, L213-230). A teardown whose time slot is spent
+  is skipped, so one timeout does not cascade (L141-143).
+
+### Timeouts (`packages/playwright/src/worker/timeoutManager.ts`)
+
+- **Every runnable runs in a time slot**: the test, each hook, each fixture. A fixture may have a
+  slot of its own (L25-44, `withRunnable` L90-122).
+- **1 ms is added to each deadline**, because Node can fire a timer early (L133-136).
+- **A timeout error names what timed out**: setting up fixture X, the `beforeEach` hook, worker
+  teardown. It carries that runnable's location (L172-219).
+- **`test.slow()` triples the slot** (L147-155).
+
+### Workers and errors (`src/worker/workerMain.ts`, `src/runner/processHost.ts`, `src/runner/sigIntWatcher.ts`)
+
+- **An unhandled error fails the test that was running.** With no test running, it is a fatal
+  error, and the worker stops (`unhandledError`, workerMain.ts L165-197). This is the behavior
+  Vitest closed as not planned (#3412).
+- **Stopping a worker:** the runner sends `__stop__`, then waits while the worker sends heartbeats.
+  It kills the process tree only once the heartbeats stop (`stop`, processHost.ts L164-193;
+  `_forceKill`, L195-198). This answers Vitest #11371 and #11571.
+- **Ctrl-C:** the first signal starts a graceful shutdown. Repeats within 1 s are ignored, because
+  npm sends duplicates. After that the handler is removed, so a second Ctrl-C kills at once
+  (sigIntWatcher.ts L45-105). This answers Vitest #11548.
+
+### Reporting and selection
+
+- **The JSON report has a top-level `errors` array** for errors outside any test
+  (`src/reporters/json.ts` L34, L59-60, L88). vc-test writes such an error as a failed entry
+  instead, because Crucible reads only `testResults`.
+- **`--last-failed`:** at the end of a run, the ids of failed tests and tests that did not run go to
+  `.last-run.json` (`src/runner/lastRun.ts` L29, L77-85). A later run reads them back (L54-59).
+- **`--only-changed`:** the changed files are `git ls-files --others` plus
+  `git diff <base> --name-only` (`src/runner/vcs.ts` L52-57). The tests they reach come from the
+  dependency map the TypeScript transform records as it compiles each file
+  (`src/transform/compilationCache.ts`: `fileDependencies` L67 and L247, `affectedTestFiles`
+  L261-277). This is what `related` needs, built without a second module graph.
+- **Sharding by weight:** the test groups (whole files unless the file runs its tests in parallel)
+  are split into shards whose sizes follow given weights. Each group goes to the shard holding its
+  first test (`filterForShard`, `src/runner/testGroups.ts` L151-190).
+- **`expect.poll`** retries the matcher at intervals of 100, 250, 500 and 1000 ms until a deadline
+  (`src/matchers/expect.ts` L275-277, L439-453). **`expect.soft`** and **`expect.configure`** are
+  flags on the same matcher builder (L258-273).
+
+### Component tests in a browser (`docs/src/test-components-js.md`, `src/index.ts`)
+
+- **The experimental `ct-react` and `ct-vue` packages are removed.** Their own bundler and config
+  dialect kept them experimental (doc L23, L28-37).
+- **The replacement is a "story gallery":** one page served by the project's own dev server, with
+  its aliases, plugins and CSS. It exposes `window.mount({ story, props })` and
+  `window.unmount()` (doc L41-47, L69-72).
+- **A built-in `mount` fixture** navigates to `baseURL`, calls `window.mount`, and returns a locator
+  for the root (`src/index.ts` L507-529). Tests run in Node; components run in a real browser
+  (doc L20).
+
+**On the DOM environments:** Playwright has no DOM inside Node. Its only DOM is a real browser
+page, reached as above. So it offers no stand-in for `happy-dom` or `jsdom`. Either vc-test loads
+`happy-dom` as Vitest does, or those files run in a browser page. Which DOM APIs the 179 happy-dom
+files touch is not measured.
+
+## What Vitest gets wrong, and what vc-test does instead
+
+Read from Vitest's open issues on 2026-11-30. Each entry names the defect, then what vc-test does.
+"Now" entries are in the pilot. "Later" entries wait for the piece of the runner they belong to.
+Where vc-test deliberately differs from Vitest, the comparison lists that test as a known divergence,
+and a case in `tests/vc-test-oracle/` shows the difference.
+
+### Now
+
+- **`mockRestore()` restores twice.** It leaves its restore registered, so the next
+  `restoreAllMocks()` (which `restoreMocks: true` runs before every test) writes the old original back
+  over whatever was assigned since. With a spy on `setTimeout` under fake timers, the dead fake
+  `setTimeout` is reinstalled, and no real timer fires again in that process
+  ([#11811](https://github.com/vitest-dev/vitest/issues/11811)). In vc-test, a spy's restore runs at
+  most once: `mockRestore()` removes it from the registry.
+- **`refresh()` on a fake timer breaks the timer order.** The fake-timer library updates the
+  timer's due time before removing it from its heap, so the heap goes out of order, and a later timer
+  fires first while `Date.now()` goes back
+  ([#12103](https://github.com/vitest-dev/vitest/issues/12103)). vc-test's fake clock has no heap.
+  It picks the next due timer by `(callAt, id)` on every step, and `refresh()` reschedules the timer
+  in place.
+- **`setInterval` with 0 or a negative delay.** A 0 interval runs every repetition in one advance,
+  and a negative one takes some other delay
+  ([#3874](https://github.com/vitest-dev/vitest/issues/3874)). In vc-test, an interval below 1 ms is
+  1 ms, so each advance runs one repetition per millisecond. `setTimeout(fn, 0)` stays due at the
+  current instant, as the suites' tests expect from Vitest.
+- **The JSON report drops unhandled errors.** The process exits non-zero, but `success` reads `true`
+  and the error itself is not in the file
+  ([#8669](https://github.com/vitest-dev/vitest/issues/8669)). Crucible reads only that file. vc-test
+  writes `success: false` and adds a failed entry, named after the file and the test that was running,
+  with the error's message, so the error reaches Crucible's report.
+
+### Later
+
+- **A rejection left unhandled until the test ends passes the test.** Vitest closed this as not
+  planned ([#3412](https://github.com/vitest-dev/vitest/issues/3412)). vc-test can fail the test it
+  happened in.
+- **Fake timers leak between tests.** `useFakeTimers()` is a global switch, and a test that forgets
+  `useRealTimers()` hands fake time to the next one
+  ([#5750](https://github.com/vitest-dev/vitest/issues/5750),
+  [#12142](https://github.com/vitest-dev/vitest/issues/12142)). vc-test can report fake timers left
+  installed when a test ends.
+- **Warnings and logs cannot fail a test**
+  ([#8037](https://github.com/vitest-dev/vitest/issues/8037)). The panel does this by hand for the
+  library's reports (`tests/setup.js` in the panel).
+- **Mocks leak between files without isolation, and setup files can defeat `vi.mock`.** Under
+  `isolate: false`, a file receives another file's mock
+  ([#11152](https://github.com/vitest-dev/vitest/issues/11152)). A module that a setup file already
+  loaded ignores a later `vi.mock`
+  ([#10104](https://github.com/vitest-dev/vitest/issues/10104)), and `doMock` called from an imported
+  module does nothing ([#3284](https://github.com/vitest-dev/vitest/issues/3284)). These belong to the
+  mocking work: vc-test resolves a mock when a module is fetched, per file, rather than by patching
+  a shared cache.
+- **v8 coverage with inlined dependencies crashes with "Session is not connected"**
+  ([#7950](https://github.com/vitest-dev/vitest/issues/7950)). The panel inlines vapor-chamber
+  (`server.deps.inline`) and measures v8 coverage, which is that configuration.
+- **Ctrl-C in `vitest run` skips cleanup.** `signal`, `onTestFinished` and `afterAll` never run
+  ([#11548](https://github.com/vitest-dev/vitest/issues/11548)).
+- **Stuck workers are never killed**, so a run can hang after it has finished
+  ([#11371](https://github.com/vitest-dev/vitest/issues/11371),
+  [#11571](https://github.com/vitest-dev/vitest/issues/11571)).
+- **`vitest run` re-reads the tsconfig chain on every resolution** since 5.0.0-beta.7
+  ([#11764](https://github.com/vitest-dev/vitest/issues/11764)). This applies once vc-test resolves
+  through its own server settings.
+- **A fixture's startup time is counted in the first test that uses it**
+  ([#9303](https://github.com/vitest-dev/vitest/issues/9303)).
+- **`expect(x)` with no matcher passes silently**
+  ([#10110](https://github.com/vitest-dev/vitest/issues/10110)). vc-test can fail a test that leaves an
+  `expect` without a matcher.
+
+### Kept as Vitest has it
+
+- **`toEqual` treats `+0` and `-0` as different**
+  ([#7667](https://github.com/vitest-dev/vitest/issues/7667)). This is the documented Jest semantics,
+  and 2,630 `toEqual` calls in this suite were written against it.
