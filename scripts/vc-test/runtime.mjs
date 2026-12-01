@@ -170,6 +170,13 @@ const hook = (kind) => (fn) => {
   (running?.suite ?? current).hooks[kind].push(fn);
 };
 
+/** Vitest's TestRunner, as far as the suite reads it: one file's collected hooks. */
+export class TestRunner {
+  static getSuiteHooks(suite) {
+    return suite.hooks;
+  }
+}
+
 export const test = makeTestApi();
 export const it = test;
 export const describe = makeSuiteApi();

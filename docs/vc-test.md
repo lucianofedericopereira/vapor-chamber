@@ -82,8 +82,10 @@ Built:
   - A dependency cycle fails the test and names the chain. So does `use()` called twice or never.
 - Matcher messages printed in Vitest's shapes: `utils.stringify` and `utils.diff` as Vitest prints
   them, and `chai.util.inspect` as chai prints it.
-- `scripts/vc-test/on-vitest.json`: the test files of the library's Vitest integration. vc-test skips
-  them and says so, and the comparison leaves them out.
+- `scripts/vc-test/on-vitest.json`: empty today. The library's Vitest integration files run on
+  vc-test; `tests/vitest-consumer.test.ts` still packs the library and runs a real Vitest in a
+  subprocess, so the integration is measured against the real thing. A file only Vitest can run
+  belongs in the manifest.
 - Module loading as Vitest does it:
   - `__dirname` and `__filename` are defined.
   - Exports are spyable.
@@ -108,23 +110,22 @@ Not built yet, in the order the suites need them:
 
 ## The measured gap
 
-Measured on 2026-11-30 over the 501 files the default project gives vc-test (the seven of
-`on-vitest.json` are skipped): 4905 tests. vc-test passes all 501, with 4896 passed and 9 skipped
-(5 of them the opt-in integration file). No file is left on Vitest for a cause of the runner:
-`vitest-only.json` is empty. The one environment not built is the panel's, and only its seven files
-declare it:
+Measured on 2026-12-01 over the whole default project: 508 files and 5057 tests. vc-test passes all
+508, with 5048 passed and 9 skipped (5 of them the opt-in integration file). Nothing in this
+repository is left on Vitest: `vitest-only.json` and `on-vitest.json` are both empty. The one
+environment not built is the panel's, and only its seven files declare it:
 
 | Cause | Files | Runs on |
 |---|---|---|
 | `jsdom` | 0 here, 7 in the panel | Vitest |
 
-So `npm test` runs 501 of the 508 default files on vc-test and 7 on Vitest, through
-`scripts/vc-test/split.mjs`. The 17 files of `tests/vapor/` keep their own Vitest run after it,
-and `tests/browser/` stays on `vitest.browser.config.ts` in CI. The split reads the declared
-environment from each file, then two manifests: `vitest-only.json` for a measured cause it cannot
-read from the file (empty today), and `on-vitest.json` for the tests of Vitest itself.
-`split.mjs --list` prints the partition, and the script fails if a listed file is no longer in the
-project. A file leaves a manifest when vc-test covers the cause.
+So `npm test` runs all 508 default files on vc-test through `scripts/vc-test/split.mjs`. The 17
+files of `tests/vapor/` keep their own Vitest run after it, and `tests/browser/` stays on
+`vitest.browser.config.ts` in CI. The split reads the declared environment from each file, then two
+manifests: `vitest-only.json` for a measured cause it cannot read from the file, and
+`on-vitest.json` for a file only Vitest can run (both empty today). `split.mjs --list` prints the
+partition, and the script fails if a listed file is no longer in the project. A file leaves a
+manifest when vc-test covers the cause.
 
 ## Found in the suite
 
@@ -202,7 +203,6 @@ files), both together. A feature with no use is out until a test needs it.
 | `expectTypeOf`, `assertType` | 45, 9 | type-level only: vc-test runs them as no-ops, and `tsc -p tsconfig.tests.json` checks them |
 | Snapshots, `.concurrent`, `expect.poll`, `expect.soft`, `expect.assertions`, `.resolves`, automocking | 0 | not built |
 | Watch mode and the UI | none | Crucible's watch loop calls `related` |
-| Tests of the library's Vitest integration (the 7 files in `scripts/vc-test/on-vitest.json`) and `vc-vitest-mcp` | test `src/vitest.ts`, `src/vitest-mcp.ts` and the `vaporChamberTest()` plugin | on Vitest |
 
 ## Harvested from Playwright Test
 
