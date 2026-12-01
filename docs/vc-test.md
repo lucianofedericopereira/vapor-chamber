@@ -100,20 +100,24 @@ Built:
 - The config's console policy: `onConsoleLog` sees each log's text and type and drops it on `false`;
   `silent: true` drops every log; `silent: 'passed-only'` holds a running test's logs, hooks
   included, and prints them only when the test fails. A log outside a test prints at once.
+- v8 coverage: `--coverage` (or `test.coverage.enabled`) starts V8 precise coverage, gives every
+  evaluated module a source URL, and maps its ranges through Vite's sourcemap with
+  `ast-v8-to-istanbul`, the converter Vitest's own v8 provider uses. The configured istanbul
+  reporters write `coverage/coverage-final.json` and `coverage-summary.json`, and the thresholds
+  are checked per axis. Measured on 2026-12-01: lines, statements and functions 100%, branches
+  99.87%.
+- Files run in parallel: a pool of child processes, default `min(4, cpus)`, with `--maxWorkers` and
+  `VC_MAX_WORKERS` to change it. A child runs one environment, so a DOM module is not first loaded
+  under `node`; reports and coverage merge by file, in file order. `--shard` stays for CI.
 
-Not built yet, in the order this repository needs them:
-1. v8 coverage.
-2. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
-   evaluated again per file (above), but the process itself is shared. Under Vitest, each file has
-   a process of its own.
-
-`jsdom` is not on this list: `split.mjs` sends a file that declares it to Vitest, and this
-repository has none.
+Not built yet: nothing this repository's suite calls. `jsdom` is not built and `split.mjs` sends a
+file that declares it to Vitest; this repository has none.
 
 ## The measured gap
 
 Measured on 2026-12-01 over the whole default project: 508 files and 5057 tests. vc-test passes all
-508, with 5048 passed and 9 skipped (5 of them the opt-in integration file). Nothing in this
+508, with 5048 passed and 9 skipped (5 of them the opt-in integration file). Its coverage is 100% on
+lines, statements and functions, and 99.87% on branches, above the 98% floors. Nothing in this
 repository is left on Vitest and there is no measured gap: `vitest-only.json` and
 `on-vitest.json` are both empty.
 
