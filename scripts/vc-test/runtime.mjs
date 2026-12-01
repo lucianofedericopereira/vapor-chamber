@@ -7,6 +7,7 @@
  * own. The CLI reaches the collected tree through the host object it puts on
  * `globalThis` before the file is imported.
  */
+import { format } from 'node:util';
 import { expect, expectState } from './expect.mjs';
 import { formatTitle, inspect, stringify } from './format.mjs';
 import { _teardownFile, vi } from './vi.mjs';
@@ -25,6 +26,58 @@ const root = makeSuite('', undefined);
 let current = root;
 let collecting = true;
 let running;
+
+/* -------------------------------------------------------------------------- */
+/* Console                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * The config's `onConsoleLog` and `silent` (docs/vc-test.md, Scope). A log is
+ * offered to `onConsoleLog` first; false drops it. `silent: true` drops every
+ * log. `silent: 'passed-only'` holds a running test's logs and prints them only
+ * if the test fails - hooks included, since they run before the status is
+ * decided. A log outside a test (module load, beforeAll) prints at once.
+ */
+let consoleSink;
+const consoleBuffer = [];
+
+function writeRaw(type, args) {
+  const method = typeof consoleSink[type] === 'function' ? type : 'log';
+  consoleSink[method](...args);
+}
+
+function writeConsole(type, args) {
+  const text = format(...args);
+  if (typeof host.onConsoleLog === 'function' && host.onConsoleLog(text, type) === false) return;
+  if (host.silent === true) return;
+  if (host.silent === 'passed-only' && running?.test) {
+    consoleBuffer.push([type, args]);
+    return;
+  }
+  writeRaw(type, args);
+}
+
+function flushConsole(passed) {
+  const held = consoleBuffer.splice(0);
+  if (passed) return;
+  for (const [type, args] of held) writeRaw(type, args);
+}
+
+/** Installed by the CLI after this module loads, before the setup and test files. */
+export function _installConsole(sink, options) {
+  consoleSink = sink;
+  host.onConsoleLog = options.onConsoleLog;
+  host.silent = options.silent;
+  // Every method the Node console has, or a library that logs through one
+  // this object lacks (Vite's logger, a dev server) fails where it used to run.
+  const filtered = new Set(['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'dirxml', 'table', 'group', 'groupCollapsed']);
+  const console = { Console: consoleSink.constructor };
+  for (const method of Object.getOwnPropertyNames(Object.getPrototypeOf(consoleSink))) {
+    if (method === 'constructor' || typeof consoleSink[method] !== 'function') continue;
+    console[method] = (...args) => (filtered.has(method) ? writeConsole(method, args) : writeRaw(method, args));
+  }
+  globalThis.console = console;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Registration                                                               */
@@ -386,6 +439,7 @@ async function runTest(t, results, filepath) {
   record.duration = host.real.now() - started;
   record.status = task.result.state === 'skip' ? 'skipped' : passed ? 'passed' : 'failed';
   record.failureMessages = passed ? [] : errors.map((e) => e.stack || e.message);
+  flushConsole(record.status !== 'failed');
   running = undefined;
   host.currentTest = undefined;
 }

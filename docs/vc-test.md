@@ -95,12 +95,14 @@ Built:
     task, so a module's background import (the Vue probe) cannot land before the code that started
     it resumes.
 - A console of the file's own: Node's process warnings stay out of a test's `console.error` spy.
+- The config's console policy: `onConsoleLog` sees each log's text and type and drops it on `false`;
+  `silent: true` drops every log; `silent: 'passed-only'` holds a running test's logs, hooks
+  included, and prints them only when the test fails. A log outside a test prints at once.
 
 Not built yet, in the order the suites need them:
 1. The `jsdom` environment: 7 files, all in the panel.
-2. `onConsoleLog` and `silent`. A run now prints every library warning the suite provokes.
-3. v8 coverage.
-4. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
+2. v8 coverage.
+3. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
    evaluated again per file (above), but the process itself is shared. Under Vitest, each file has
    a process of its own.
 

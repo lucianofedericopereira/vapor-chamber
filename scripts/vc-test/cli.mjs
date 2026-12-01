@@ -548,11 +548,15 @@ async function runFile(server, file, ctx) {
   host.importActual = (spec) => mocks.importActual(spec, host.currentImporter);
   // The file's own console. Node writes its process warnings to the console it
   // started with, so a test's spy on console.error sees the test's calls only.
-  globalThis.console = new Console({ stdout: process.stdout, stderr: process.stderr });
+  const sink = new Console({ stdout: process.stdout, stderr: process.stderr });
+  globalThis.console = sink;
   let dom;
   try {
     if (environment === 'happy-dom') dom = await createDom(ctx.test.environmentOptions?.happyDOM);
     const runtime = await runner.import(RUNTIME);
+    // The config's console policy, applied from here on: this module's own
+    // import is the last one the plain console sees.
+    runtime._installConsole(sink, { onConsoleLog: ctx.test.onConsoleLog, silent: ctx.test.silent });
     if (ctx.test.globals) {
       for (const name of ['describe', 'it', 'test', 'suite', 'expect', 'vi', 'beforeAll', 'afterAll', 'beforeEach', 'afterEach', 'expectTypeOf', 'assertType', 'chai']) {
         Object.defineProperty(globalThis, name, { value: runtime[name], writable: true, configurable: true, enumerable: false });
