@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.39.0-beta.1 - 2026-12-01
+
+The second pre-release of the 1.39 line. Development tooling only; no shipped code changes. vc-test
+now runs every file of the default project, and `npm test` runs that project on vc-test alone.
+
+- Changed, in development tooling: `npm test` runs all 508 default-project files on vc-test directly, then the vapor project on Vitest. `scripts/vc-test/split.mjs` remains for a project that declares `@vitest-environment jsdom` and for the two manifests; both are empty in this repository.
+- Added, in development tooling: the `happy-dom` environment; module mocks (`vi.mock` hoisting, `vi.doMock`, `vi.doUnmock`, `vi.importActual`, `vi.hoisted`); `onConsoleLog` and `silent`; and `TestRunner.getSuiteHooks`, which the integration files read. A file's external modules are evaluated again per file, and a dynamic or external import crosses a task, so tests see the order Vitest's per-file process gives them.
+- Changed, in development tooling: the seven files that test the library's Vitest integration run on vc-test too; `tests/vitest-consumer.test.ts` still packs the library and runs a real Vitest in a subprocess. `on-vitest.json` and `vitest-only.json` are empty.
+- Measured on this tree, 2026-12-01: the whole default project is green under vc-test, 508 files and 5057 tests, with 5048 passed, 9 skipped (5 the opt-in integration check) and 0 failed. `npm run test:vc:compare` reports 5057 tests agree and 0 problems.
+- Not built yet, so the gate, `test:run` and coverage keep Vitest: v8 coverage, and running files in parallel. `jsdom` is not built either; `split.mjs` sends a file that declares it to Vitest, and this repository has none.
+
 ## v1.39.0-beta.0 - 2026-11-30
 
 The first pre-release of the 1.39 line: a development-tooling preview. The version carries a
