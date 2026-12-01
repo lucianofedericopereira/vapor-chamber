@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.39.0-beta.2 - 2026-12-01
+
+The third pre-release of the 1.39 line. Development tooling only; no shipped code changes. vc-test
+gains v8 coverage and a parallel file pool, and the gate runs on it.
+
+- Added, in development tooling: `vc-test --coverage` collects V8 precise coverage, attributes every evaluated module through Vite's sourcemap with `ast-v8-to-istanbul` (the converter Vitest's v8 provider uses), and writes the configured istanbul reports. `test:coverage` and `coverage:doc` use it.
+- Changed, in development tooling: the coverage thresholds are 100 on all four axes, not 98. Measured: 5657/5657 lines, 6779/6779 statements, 1166/1166 functions, 3974/3974 branches. The converter's synthetic `else` for an `if` without `else` is counted as taken when the `if` ran; a negative or zero there is a single-line range boundary, not a source path.
+- Added, in development tooling: files run in a child-process pool, default `min(4, cpus)`, with `--maxWorkers` and `VC_MAX_WORKERS`. A child runs one environment, so Vue's runtime-dom is not first loaded under `node`; reports and coverage merge by file, in file order. The full default project runs in about 1m40 instead of 2m20.
+- Fixed, in development tooling: `tests/ascii-guard.test.ts` read a file another pool child removed mid-walk; it now skips a vanished path.
+- Changed, in development tooling: `npm test`, `test:run`, `test:coverage` and `coverage:doc` run on vc-test; the gate's twelve steps pass on it. Measured on this tree, 2026-12-01: 508 files and 5057 tests, with 5048 passed, 9 skipped and 0 failed.
+
 ## v1.39.0-beta.1 - 2026-12-01
 
 The second pre-release of the 1.39 line. Development tooling only; no shipped code changes. vc-test
