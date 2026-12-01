@@ -211,10 +211,10 @@ export default defineConfig({
         // refactor that adds an honest defensive branch into a red build, which
         // pressures people to delete guards that should stay or write tests
         // that assert nothing.
-        lines: 98,
-        functions: 98,
-        branches: 98,
-        statements: 98,
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
       },
     },
   },

@@ -12,12 +12,18 @@
  * runner, so its modules, the runtime and the setup files are evaluated anew
  * for that file, and the globals it changed are put back when it ends.
  */
-import { glob, mkdir, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { glob, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { Console } from 'node:console';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, matchesGlob as pathMatchesGlob, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { Session } from 'node:inspector';
+import { availableParallelism, tmpdir } from 'node:os';
+import { dirname, join, matchesGlob as pathMatchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createServer, createServerModuleRunner, parseAst } from 'vite';
+import { convert as v8ToIstanbul } from 'ast-v8-to-istanbul';
+import { createCoverageMap } from '@vitest/istanbul-lib-coverage';
+import * as libReport from '@vitest/istanbul-lib-report';
+import { createServer, createServerModuleRunner, parseAst, parseAstAsync } from 'vite';
 import {
   createDefaultImportMeta,
   ESModulesEvaluator,
@@ -35,12 +41,26 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const RUNTIME = resolve(HERE, 'runtime.mjs');
 const OWN = new Set(['runtime.mjs', 'expect.mjs', 'equals.mjs', 'format.mjs', 'vi.mjs'].map((f) => resolve(HERE, f)));
 
+/** V8 precise coverage: the session, and each evaluated module's code and map. */
+const COVERAGE = { enabled: false, session: undefined, modules: new Map() };
+
+/** One inline sourceMappingURL from Vite's SSR output, decoded. */
+function inlineMap(code) {
+  const m = /\/\/# sourceMappingURL=data:application\/json;[^,]*,([^\n]+)\s*$/.exec(code);
+  if (!m) return undefined;
+  try {
+    return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Arguments                                                                  */
 /* -------------------------------------------------------------------------- */
 
 function parseArgs(argv) {
-  const opts = { command: 'run', filters: [], reporter: 'default', outputFile: undefined, config: undefined, root: process.cwd(), namePattern: undefined, shard: undefined, lastFailed: false, related: [] };
+  const opts = { command: 'run', filters: [], reporter: 'default', outputFile: undefined, config: undefined, root: process.cwd(), namePattern: undefined, shard: undefined, lastFailed: false, related: [], coverage: false, coverageRaw: undefined, maxWorkers: undefined, fileList: undefined, poolChild: false };
   const args = [...argv];
   if (args[0] === 'run' || args[0] === 'related') opts.command = args.shift();
   for (let i = 0; i < args.length; i++) {
@@ -72,6 +92,22 @@ function parseArgs(argv) {
         break;
       case '--last-failed':
         opts.lastFailed = true;
+        break;
+      case '--coverage':
+        opts.coverage = true;
+        break;
+      case '--coverage-raw':
+        opts.coverage = true;
+        opts.coverageRaw = resolve(value());
+        break;
+      case '--maxWorkers':
+        opts.maxWorkers = Number(value());
+        break;
+      case '--file-list':
+        opts.fileList = resolve(value());
+        break;
+      case '--pool-child':
+        opts.poolChild = true;
         break;
       default:
         if (a.startsWith('-')) throw new Error(`vc-test: unknown option ${a}`);
@@ -202,6 +238,10 @@ function environmentOf(file, fallback) {
 
 const AsyncFunction = (async () => {}).constructor;
 const KEYS = [ssrModuleExportsKey, ssrImportMetaKey, ssrImportKey, ssrDynamicImportKey, ssrExportAllKey, ssrExportNameKey, ssrRolldownRuntimeKey];
+// V8 reports a new AsyncFunction's ranges from the start of the synthesized
+// `async function anonymous(...) {`; the AST is the body, so the converter is
+// given the header's length as the wrapper offset.
+const WRAPPER_LENGTH = `async function anonymous(${[...KEYS, '__filename', '__dirname'].join(',')}\n) {\n`.length;
 
 const isBare = (id) => typeof id === 'string' && !/^[./]|^\0|^[a-z]+:/i.test(id);
 /** One real task, never a timer a test has faked: module loading is the runner's. */
@@ -465,7 +505,16 @@ class Evaluator extends ESModulesEvaluator {
     // what `vi.stubEnv` changes. The CLI puts the live proxy on this symbol;
     // keep the static object only as a fallback.
     const live = hoistStaticMocks(code, file).replace(/(__vite_ssr_import_meta__|import\.meta)\.env = \{/g, '$1.env = globalThis[Symbol.for("vc-test.env")] || {');
-    await new AsyncFunction(...KEYS, '__filename', '__dirname', `"use strict";\n${live}`)(...values, file, file === '' ? '' : dirname(file));
+    const body = `"use strict";\n${live}`;
+    let sourceURL = '';
+    if (COVERAGE.enabled && file !== '') {
+      const url = pathToFileURL(file).href;
+      COVERAGE.modules.set(url, { code: body, map: inlineMap(code) });
+      // V8 keys precise coverage by script URL. Without this every inlined
+      // module is a function in cli.mjs, and the whole suite is one script.
+      sourceURL = `\n//# sourceURL=${url}`;
+    }
+    await new AsyncFunction(...KEYS, '__filename', '__dirname', body + sourceURL)(...values, file, file === '' ? '' : dirname(file));
   }
 }
 
@@ -514,6 +563,211 @@ function envProxy() {
     ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), ...Object.keys(process.env)])],
     getOwnPropertyDescriptor: (target, key) => ({ value: target[key] ?? process.env[key], enumerable: true, configurable: true }),
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Coverage                                                                   */
+/* -------------------------------------------------------------------------- */
+
+const post = (session, method, params = {}) =>
+  new Promise((resolve, reject) => session.post(method, params, (error, result) => (error ? reject(error) : resolve(result))));
+
+async function startCoverage() {
+  COVERAGE.enabled = true;
+  COVERAGE.session = new Session();
+  COVERAGE.session.connect();
+  await post(COVERAGE.session, 'Profiler.enable');
+  await post(COVERAGE.session, 'Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+}
+
+/**
+ * Turn the V8 precise ranges into istanbul coverage, through the source map of
+ * the code that ran (docs/vc-test.md). `ast-v8-to-istanbul` is the converter
+ * Vitest's own v8 provider uses, so the report and the gate read the same shape.
+ */
+async function collectCoverage(config, root) {
+  const { result } = await post(COVERAGE.session, 'Profiler.takePreciseCoverage');
+  await post(COVERAGE.session, 'Profiler.stopPreciseCoverage');
+  await post(COVERAGE.session, 'Profiler.disable');
+  COVERAGE.session.disconnect();
+  COVERAGE.session = undefined;
+
+  const include = config.include ?? [];
+  const exclude = config.exclude ?? [];
+  const wanted = (file) => {
+    const rel = relative(root, file);
+    if (include.length > 0 && !include.some((pattern) => matchesGlob(rel, pattern))) return false;
+    return !exclude.some((pattern) => matchesGlob(rel, pattern));
+  };
+  const coverage = createCoverageMap({});
+  for (const script of result) {
+    const module = COVERAGE.modules.get(script.url);
+    if (module === undefined) continue;
+    let file;
+    try {
+      file = fileURLToPath(script.url);
+    } catch {
+      continue;
+    }
+    if (!wanted(file)) continue;
+    let ast;
+    try {
+      ast = await parseAstAsync(module.code);
+    } catch {
+      continue;
+    }
+    const converted = await v8ToIstanbul({ code: module.code, sourceMap: module.map, ast, coverage: script, wrapperLength: WRAPPER_LENGTH });
+    // An `if` with no `else` has no source path for the converter's synthetic
+    // else. At a single-line nested `if` its count can come out negative or 0
+    // even though the condition was evaluated both ways, which is a range
+    // boundary, not a missed branch. Count the synthetic path as taken when the
+    // `if` itself ran; a never-evaluated `if` keeps its zero.
+    for (const data of Object.values(converted)) {
+      for (const [id, branch] of Object.entries(data.branchMap)) {
+        const synthetic = branch.locations.map((location, index) => (location?.start?.line == null ? index : -1)).filter((index) => index >= 0);
+        if (branch.type !== 'if' || synthetic.length === 0) continue;
+        const executed = data.b[id].some((count, index) => !synthetic.includes(index) && count > 0);
+        if (executed) for (const index of synthetic) data.b[id][index] = Math.max(1, data.b[id][index]);
+      }
+    }
+    coverage.merge(converted);
+  }
+  return coverage;
+}
+
+async function writeCoverage(coverage, config, root) {
+  const dir = resolve(root, config.reportsDirectory ?? 'coverage');
+  const context = libReport.createContext({ dir, coverageMap: coverage, watermarks: config.watermarks });
+  for (const entry of config.reporter ?? ['text']) {
+    const [name, options] = Array.isArray(entry) ? entry : [entry, {}];
+    const reporter = await libReport.createAsync(name, { skipFull: config.skipFull, projectRoot: root, ...options });
+    reporter.execute(context);
+  }
+
+  const summary = coverage.getCoverageSummary();
+  let failed = false;
+  for (const axis of ['lines', 'functions', 'branches', 'statements']) {
+    const floor = config.thresholds?.[axis];
+    if (typeof floor === 'number' && summary[axis].pct < floor) {
+      failed = true;
+      process.stderr.write(`vc-test: coverage ${axis} ${summary[axis].pct}% is below the ${floor}% threshold\n`);
+    }
+  }
+  return failed;
+}
+
+/** This process's coverage; a pool child stops at the raw map for its parent. */
+async function reportCoverage(config, root, rawDir) {
+  const coverage = await collectCoverage(config, root);
+  if (rawDir !== undefined) {
+    await mkdir(rawDir, { recursive: true });
+    await writeFile(join(rawDir, 'coverage-final.json'), JSON.stringify(coverage.toJSON()));
+    return false;
+  }
+  return writeCoverage(coverage, config, root);
+}
+
+/** Combine the JSON reports of pool children, in file order. */
+function mergeReports(reports, startTime, selected) {
+  const testResults = reports.flatMap((report) => report.testResults).sort((a, b) => a.name.localeCompare(b.name));
+  let passed = 0;
+  let failed = 0;
+  let pending = 0;
+  let todo = 0;
+  let failedFiles = 0;
+  for (const file of testResults) {
+    for (const test of file.assertionResults) {
+      if (test.status === 'passed') passed++;
+      else if (test.status === 'failed') failed++;
+      else if (test.status === 'todo') todo++;
+      else pending++;
+    }
+    if (file.status === 'failed') failedFiles++;
+  }
+  return {
+    numTotalTestSuites: testResults.length,
+    numPassedTestSuites: testResults.length - failedFiles,
+    numFailedTestSuites: failedFiles,
+    numPendingTestSuites: 0,
+    numTotalTests: passed + failed + pending + todo,
+    numPassedTests: passed,
+    numFailedTests: failed,
+    numPendingTests: pending,
+    numTodoTests: todo,
+    startTime,
+    success: failed === 0 && failedFiles === 0 && (testResults.length > 0 || selected),
+    testResults,
+  };
+}
+
+/** One child process per chunk of files; each writes the same JSON a run does. */
+async function runPool(files, opts, test, coverageEnabled, coverageConfig, selected) {
+  const count = Math.max(1, Math.min(opts.workers, files.length));
+  const dir = await mkdtemp(join(tmpdir(), 'vc-test-pool-'));
+  try {
+    // One environment per child: Vue's runtime-dom reads `document` when it
+    // loads, and a child that loaded it under `node` cannot then hand a DOM to
+    // a happy-dom file. Vitest gives each file a process; a child gives each
+    // environment one, which is the part of it a shared module cache needs.
+    const groups = new Map();
+    for (const file of files) {
+      const env = environmentOf(file, test.environment ?? 'node');
+      if (!groups.has(env)) groups.set(env, []);
+      groups.get(env).push(file);
+    }
+    const envs = [...groups.keys()];
+    const perEnv = new Map(envs.map((env) => [env, 1]));
+    for (let left = count - envs.length, index = 0; left > 0; left--, index++) perEnv.set(envs[index % envs.length], perEnv.get(envs[index % envs.length]) + 1);
+    const lists = [];
+    for (const env of envs) {
+      const group = groups.get(env);
+      const n = Math.min(perEnv.get(env), group.length);
+      const chunks = Array.from({ length: n }, () => []);
+      group.forEach((file, index) => {
+        chunks[index % n].push(file);
+      });
+      lists.push(...chunks);
+    }
+    const children = lists.map((list, index) => {
+      const listFile = join(dir, `files-${index}.json`);
+      writeFileSync(listFile, JSON.stringify(list));
+      const args = [fileURLToPath(import.meta.url), 'run', '--file-list', listFile, '--reporter=json', '--outputFile', join(dir, `report-${index}.json`), '--pool-child'];
+      if (opts.config !== undefined) args.push('-c', opts.config);
+      if (opts.namePattern !== undefined) args.push('-t', opts.namePattern);
+      if (coverageEnabled) args.push('--coverage-raw', join(dir, `coverage-${index}`));
+      return spawn(process.execPath, args, { cwd: opts.root, env: process.env, stdio: ['ignore', 'inherit', 'inherit'] });
+    });
+    await Promise.all(
+      children.map(
+        (child) =>
+          new Promise((resolve, reject) => {
+            child.on('error', reject);
+            child.on('close', resolve);
+          }),
+      ),
+    );
+    const reports = [];
+    for (let index = 0; index < lists.length; index++) {
+      try {
+        reports.push(JSON.parse(readFileSync(join(dir, `report-${index}.json`), 'utf8')));
+      } catch (error) {
+        throw new Error(`vc-test: pool child ${index + 1} wrote no report: ${error.message}`);
+      }
+    }
+    const report = mergeReports(reports, Date.now(), selected);
+    let coverageFailed = false;
+    if (coverageEnabled) {
+      const coverage = createCoverageMap({});
+      for (let index = 0; index < lists.length; index++) {
+        const file = join(dir, `coverage-${index}`, 'coverage-final.json');
+        if (existsSync(file)) coverage.merge(JSON.parse(readFileSync(file, 'utf8')));
+      }
+      coverageFailed = await writeCoverage(coverage, coverageConfig, opts.root);
+    }
+    return { report, coverageFailed };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 async function runFile(server, file, ctx) {
@@ -715,6 +969,8 @@ async function main() {
   });
 
   const test = server.config.test ?? {};
+  const coverageConfig = test.coverage ?? {};
+  const coverageEnabled = opts.coverage || coverageConfig.enabled === true;
   host.testTimeout = test.testTimeout ?? 5000;
   host.hookTimeout = test.hookTimeout ?? 10000;
   host.namePattern = opts.namePattern ? new RegExp(opts.namePattern) : undefined;
@@ -739,7 +995,7 @@ async function main() {
   for (const plugin of server.config.plugins) {
     if (typeof plugin.configureVitest !== 'function') continue;
     await plugin.configureVitest({
-      vitest: { version: '5.1.2', config: { reporters: [], coverage: { enabled: false } }, logger: { error: (m) => process.stderr.write(`${m}\n`), warn: (m) => process.stderr.write(`${m}\n`), log: (m) => process.stdout.write(`${m}\n`) } },
+      vitest: { version: '5.1.2', config: { reporters: [], coverage: { enabled: coverageEnabled } }, logger: { error: (m) => process.stderr.write(`${m}\n`), warn: (m) => process.stderr.write(`${m}\n`), log: (m) => process.stdout.write(`${m}\n`) } },
       project,
       injectTestProjects: async (...configs) => {
         injected.push(...configs.flat());
@@ -775,6 +1031,10 @@ async function main() {
     }
   }
   if (opts.shard !== undefined) files = shardOf(files, opts.shard);
+  if (opts.fileList !== undefined) {
+    files = JSON.parse(readFileSync(opts.fileList, 'utf8')).map((file) => resolve(file));
+    selected = true;
+  }
   const notBuilt = [];
   for (const p of injected) {
     for (const f of await findFiles(server.config.root, { include: p.test?.include ?? [], exclude: DEFAULT_EXCLUDE }, opts.filters)) notBuilt.push({ file: f, name: p.test?.name ?? 'injected' });
@@ -784,7 +1044,7 @@ async function main() {
   const teardowns = [];
   if (test.globalSetup) {
     const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
-    const project = { provide: (k, v) => (host.provided[k] = v), config: { root: server.config.root }, vitest: { config: { coverage: { enabled: false } } } };
+    const project = { provide: (k, v) => (host.provided[k] = v), config: { root: server.config.root }, vitest: { config: { coverage: { enabled: coverageEnabled } } } };
     for (const f of [].concat(test.globalSetup)) {
       const mod = await runner.import(resolve(server.config.root, f));
       const r = await (mod.default ?? mod.setup)?.(project);
@@ -799,28 +1059,42 @@ async function main() {
   process.on('unhandledRejection', onRejection);
   process.on('uncaughtException', onException);
 
-  const startTime = Date.now();
-  const fileResults = [];
-  for (const file of files) fileResults.push(await runFile(server, file, { host, test, setupFiles }));
-  for (const { file, name } of notBuilt) fileResults.push({ file, results: [], unhandled: [], fileErrors: [new Error(`vc-test: the injected project "${name}" is not built yet (docs/vc-test.md, Scope)`)] });
+  const configured = opts.maxWorkers ?? (Number.isFinite(test.maxWorkers) ? test.maxWorkers : undefined) ?? (process.env.VC_MAX_WORKERS ? Number(process.env.VC_MAX_WORKERS) : undefined);
+  opts.workers = test.fileParallelism === false || opts.poolChild ? 1 : Math.max(1, Math.min(configured ?? Math.min(4, availableParallelism()), files.length || 1));
+  const pooled = !opts.poolChild && opts.workers > 1 && files.length > 1 && notBuilt.length === 0;
 
-  for (const t of teardowns.reverse()) await t();
+  const startTime = Date.now();
+  let report;
+  let coverageFailed = false;
+  if (pooled) {
+    ({ report, coverageFailed } = await runPool(files, opts, test, coverageEnabled, coverageConfig, selected));
+    for (const t of teardowns.reverse()) await t();
+  } else {
+    if (coverageEnabled) await startCoverage();
+    const fileResults = [];
+    for (const file of files) fileResults.push(await runFile(server, file, { host, test, setupFiles }));
+    for (const { file, name } of notBuilt) fileResults.push({ file, results: [], unhandled: [], fileErrors: [new Error(`vc-test: the injected project "${name}" is not built yet (docs/vc-test.md, Scope)`)] });
+    for (const t of teardowns.reverse()) await t();
+    coverageFailed = coverageEnabled ? await reportCoverage(coverageConfig, server.config.root, opts.coverageRaw) : false;
+    report = toJson(fileResults, startTime, selected);
+  }
   await server.close();
 
-  const report = toJson(fileResults, startTime, selected);
-  await mkdir(dirname(lastRunFile(server.config.root)), { recursive: true });
-  await writeFile(
-    lastRunFile(server.config.root),
-    JSON.stringify({ failedFiles: report.testResults.filter((f) => f.status === 'failed').map((f) => relative(server.config.root, f.name)) }),
-  );
+  if (!opts.poolChild) {
+    await mkdir(dirname(lastRunFile(server.config.root)), { recursive: true });
+    await writeFile(
+      lastRunFile(server.config.root),
+      JSON.stringify({ failedFiles: report.testResults.filter((f) => f.status === 'failed').map((f) => relative(server.config.root, f.name)) }),
+    );
+  }
   if (opts.reporter === 'json') {
     const text = JSON.stringify(report);
     if (opts.outputFile) {
       await writeFile(resolve(opts.root, opts.outputFile), text);
-      printDefault(report, opts.root);
-    } else process.stdout.write(text);
-  } else printDefault(report, opts.root);
-  process.exitCode = report.success ? 0 : 1;
+      if (!opts.poolChild) printDefault(report, opts.root);
+    } else if (!opts.poolChild) process.stdout.write(text);
+  } else if (!opts.poolChild) printDefault(report, opts.root);
+  process.exitCode = report.success && !coverageFailed ? 0 : 1;
 }
 
 main().catch((e) => {

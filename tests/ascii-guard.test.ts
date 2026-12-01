@@ -55,7 +55,14 @@ function walkAll(dir: string, out: string[] = []): string[] {
 
 /** Text = decodes as UTF-8 with no NUL and no replacement character. */
 function isText(path: string): boolean {
-  const buf = readFileSync(path);
+  let buf: Buffer;
+  try {
+    buf = readFileSync(path);
+  } catch {
+    // Another file removed it after the walk (a build or check fixture): it is
+    // gone, so it can neither be a text extension nor a binary one.
+    return true;
+  }
   if (buf.includes(0)) return false;
   return !buf.toString('utf8').includes(CH.replacement);
 }
