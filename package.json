@@ -201,7 +201,7 @@
     "lint:check": "biome check src tests scripts bin examples && node scripts/check-env-guards.mjs && node scripts/check-console-shape.mjs && node scripts/check-line-citations.mjs && node scripts/check-doc-claims.mjs && node scripts/stamp-docs.mjs --check && node scripts/check-ascii.mjs",
     "docs:stamp": "node scripts/stamp-docs.mjs",
     "docs:check": "node scripts/stamp-docs.mjs --check",
-    "test": "node scripts/vc-test/split.mjs && vitest run -c vitest.vapor.config.ts",
+    "test": "node scripts/vc-test/cli.mjs run && vitest run -c vitest.vapor.config.ts",
     "test:vapor": "vitest run -c vitest.vapor.config.ts",
     "test:browser": "vitest run -c vitest.browser.config.ts",
     "test:run": "vitest run",

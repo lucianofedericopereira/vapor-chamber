@@ -101,31 +101,29 @@ Built:
   `silent: true` drops every log; `silent: 'passed-only'` holds a running test's logs, hooks
   included, and prints them only when the test fails. A log outside a test prints at once.
 
-Not built yet, in the order the suites need them:
-1. The `jsdom` environment: 7 files, all in the panel.
-2. v8 coverage.
-3. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
+Not built yet, in the order this repository needs them:
+1. v8 coverage.
+2. Running files in parallel. Each file runs in turn, in one process; an external module's entry is
    evaluated again per file (above), but the process itself is shared. Under Vitest, each file has
    a process of its own.
+
+`jsdom` is not on this list: `split.mjs` sends a file that declares it to Vitest, and this
+repository has none.
 
 ## The measured gap
 
 Measured on 2026-12-01 over the whole default project: 508 files and 5057 tests. vc-test passes all
 508, with 5048 passed and 9 skipped (5 of them the opt-in integration file). Nothing in this
-repository is left on Vitest: `vitest-only.json` and `on-vitest.json` are both empty. The one
-environment not built is the panel's, and only its seven files declare it:
+repository is left on Vitest and there is no measured gap: `vitest-only.json` and
+`on-vitest.json` are both empty.
 
-| Cause | Files | Runs on |
-|---|---|---|
-| `jsdom` | 0 here, 7 in the panel | Vitest |
-
-So `npm test` runs all 508 default files on vc-test through `scripts/vc-test/split.mjs`. The 17
-files of `tests/vapor/` keep their own Vitest run after it, and `tests/browser/` stays on
-`vitest.browser.config.ts` in CI. The split reads the declared environment from each file, then two
-manifests: `vitest-only.json` for a measured cause it cannot read from the file, and
-`on-vitest.json` for a file only Vitest can run (both empty today). `split.mjs --list` prints the
-partition, and the script fails if a listed file is no longer in the project. A file leaves a
-manifest when vc-test covers the cause.
+So `npm test` runs all 508 default files on vc-test directly. The 17 files of `tests/vapor/` keep
+their own Vitest run after it, and `tests/browser/` stays on `vitest.browser.config.ts` in CI.
+`scripts/vc-test/split.mjs` is kept for a project that declares `@vitest-environment jsdom` or
+needs a manifest; it reads the declared environment from each file, then `vitest-only.json` for a
+measured cause it cannot read from the file, and `on-vitest.json` for a file only Vitest can run.
+`split.mjs --list` prints the partition, and the script fails if a listed file is no longer in the
+project. A file leaves a manifest when vc-test covers the cause.
 
 ## Found in the suite
 
@@ -139,11 +137,10 @@ manifest when vc-test covers the cause.
   and reloads before importing: without it the assertion measured when the probe landed rather than
   what `src/vapor` seeds. Measured on 2026-11-30.
 
-## Scope: what the two suites use, and nothing else
+## Scope: what this suite uses, and nothing else
 
-vc-test implements only the parts of Vitest that this library's suite and the panel's suite call.
-Counted on 2026-11-30 over this repository's `tests/` (538 files) and the panel's `tests/` (102
-files), both together. A feature with no use is out until a test needs it.
+vc-test implements only the parts of Vitest that this repository's suite calls. Counted on
+2026-11-30 over `tests/` (538 files). A feature with no use here is out until a test needs it.
 
 **Tests and hooks.**
 - `describe`, `it` and `test`.
@@ -177,7 +174,7 @@ files), both together. A feature with no use is out until a test needs it.
 **Environments.**
 - `node`.
 - `happy-dom`: 179 files declare it by docblock.
-- `jsdom`: 7 files, all in the panel.
+- `jsdom`: not built; `split.mjs` gives a file that declares it to Vitest.
 
 **Configuration the suites set.**
 - `globals`, `environment`, `environmentOptions.happyDOM.settings`, `include`, `exclude`.
@@ -185,7 +182,7 @@ files), both together. A feature with no use is out until a test needs it.
 - `restoreMocks`, `unstubGlobals`, `unstubEnvs`, `clearMocks: false`.
 - `testTimeout` and `hookTimeout`.
 - `resolve.alias` and the Vite plugins, read from the same config file as Vitest reads.
-- `server.deps.inline` and `css.include`, both in the panel.
+- `server.deps.inline` and `css.include`.
 - `onConsoleLog` and `silent: 'passed-only'`.
 - v8 coverage with `include`, `exclude` and `thresholds`.
 
@@ -352,8 +349,8 @@ and a case in `tests/vc-test-oracle/` shows the difference.
   [#12142](https://github.com/vitest-dev/vitest/issues/12142)). vc-test can report fake timers left
   installed when a test ends.
 - **Warnings and logs cannot fail a test**
-  ([#8037](https://github.com/vitest-dev/vitest/issues/8037)). The panel does this by hand for the
-  library's reports (`tests/setup.js` in the panel).
+  ([#8037](https://github.com/vitest-dev/vitest/issues/8037)). A suite that needs this does it by
+  hand for the library's reports.
 - **Mocks leak between files without isolation, and setup files can defeat `vi.mock`.** Under
   `isolate: false`, a file receives another file's mock
   ([#11152](https://github.com/vitest-dev/vitest/issues/11152)). A module that a setup file already
@@ -363,8 +360,8 @@ and a case in `tests/vc-test-oracle/` shows the difference.
   mocking work: vc-test resolves a mock when a module is fetched, per file, rather than by patching
   a shared cache.
 - **v8 coverage with inlined dependencies crashes with "Session is not connected"**
-  ([#7950](https://github.com/vitest-dev/vitest/issues/7950)). The panel inlines vapor-chamber
-  (`server.deps.inline`) and measures v8 coverage, which is that configuration.
+  ([#7950](https://github.com/vitest-dev/vitest/issues/7950)). A project that inlines vapor-chamber
+  (`server.deps.inline`) and measures v8 coverage is that configuration.
 - **Ctrl-C in `vitest run` skips cleanup.** `signal`, `onTestFinished` and `afterAll` never run
   ([#11548](https://github.com/vitest-dev/vitest/issues/11548)).
 - **Stuck workers are never killed**, so a run can hang after it has finished
