@@ -26,6 +26,7 @@
  * form.reset();          // restores initial field values
  */
 
+import { _componentId } from './component-id';
 import { dict } from './dict';
 import { signal } from './signal';
 import type { Signal, CreateSignal } from './signal';
@@ -291,7 +292,11 @@ export function createFormBus<T extends Record<string, any>>(
   const ACTION_RESET = `${id}Reset`;
   const ACTION_VALIDATE = `${id}Validate`;
   const ACTION_ERRORS = `${id}Errors`;
-  const domPrefix = `vc-${id}-${++formSeq}`;
+  // In a component's setup, Vue's useId(): the same on the server and the
+  // client's first render, so a page from any request hydrates with its ids.
+  // Elsewhere a module counter, unique on one page (tests/form-ids-ssr.test.ts).
+  const vid = _componentId();
+  const domPrefix = vid === undefined ? `vc-${id}-${++formSeq}` : `vc-${id}-${vid}`;
   const fresh = (): FormState<T> => ({ values: { ...initial }, errors: {}, touched: {}, outside: {}, isDirty: false, isValid: true });
   /** Every field touched, so every error shows. */
   const allTouched = (): Partial<Record<keyof T, boolean>> => {

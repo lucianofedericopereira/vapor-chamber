@@ -28,23 +28,23 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 
 | export | min KB | brotli KB | first load KB | on demand KB |
 |---|--:|--:|--:|--:|
-| `.` | 170.8 | 49.0 | 49.0 | - |
-| `./vue` | 171.3 | 49.1 | 49.1 | - |
-| `./vapor` | 171.6 | 49.2 | 49.2 | - |
+| `.` | 171.0 | 49.0 | 49.0 | - |
+| `./vue` | 171.5 | 49.2 | 49.2 | - |
+| `./vapor` | 171.8 | 49.3 | 49.3 | - |
 | `./transports` | 35.1 | 12.1 | 12.1 | - |
 | `./directives` | 28.7 | 9.0 | 9.0 | - |
 | `./vite` | 6.1 | 2.5 | 2.5 | - |
-| `./vitest` | 182.3 | 52.5 | 4.0 | 49.0 |
+| `./vitest` | 182.5 | 52.5 | 4.0 | 49.0 |
 | `./vitest/pure` | 9.0 | 3.1 | 3.1 | - |
 | `./vitest/mcp` | 42.8 | 13.9 | 13.9 | - |
-| `./transitions` | 23.0 | 7.3 | 7.3 | - |
+| `./transitions` | 23.1 | 7.3 | 7.3 | - |
 | `./transitions/vapor` | 20.8 | 6.6 | 6.6 | - |
 | `./ssr` | 2.5 | 1.0 | 1.0 | - |
 | `./fast-lane` | 1.4 | 0.6 | 0.6 | - |
 | `./observable` | 0.5 | 0.3 | 0.3 | - |
 | `./standard-schema` | 2.6 | 1.1 | 1.1 | - |
 | `./alien-signals` | 0.2 | 0.1 | 0.1 | - |
-| `./reactive` | 1.5 | 0.5 | 0.5 | - |
+| `./reactive` | 1.5 | 0.6 | 0.6 | - |
 | `./outbox` | 16.5 | 6.1 | 6.1 | - |
 | `./mcp` | 4.5 | 1.9 | 1.9 | - |
 | `./devtools` | 0.1 | 0.1 | 0.1 | - |
@@ -58,7 +58,7 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | `./router-fetch` | 18.8 | 7.0 | 7.0 | - |
 | `./iife` | 97.5 | 30.2 | 30.2 | - |
 | `./iife-core` | 70.3 | 21.9 | 21.9 | - |
-| `./iife-elements` | 72.9 | 22.7 | 22.7 | - |
+| `./iife-elements` | 73.0 | 22.8 | 22.8 | - |
 | `core: createCommandBus alone` | 19.5 | 6.1 | 6.1 | - |
 | `consumer: createAsyncCommandBus + logger + httpTransport` | 41.6 | 13.4 | 13.4 | - |
 
@@ -74,10 +74,10 @@ The split was decided on the same measurement taken on the vapor-sfc example at 
 
 | step (rows after the first are deltas) | min KB | brotli KB |
 |---|--:|--:|
-| `Vapor wiring: hand-wired createVaporApp` | 49.8 | 17.1 |
+| `Vapor wiring: hand-wired createVaporApp` | 50.0 | 17.1 |
 | `vapor-chamber/vapor over that` | 4.4 | 1.4 |
 | `+ defineVaporCustomElement` | 6.9 | 1.9 |
-| `+ vaporInteropPlugin` | 81.6 | 25.9 |
+| `+ vaporInteropPlugin` | 81.6 | 25.8 |
 
 ## For comparison
 
@@ -98,12 +98,12 @@ sizes. Left out: `feature-vite-hmr.ts` (a Vite config that imports vite, not a b
 | `examples/snippets/custom-plugins.ts` | 22.3 | 7.0 | 7.0 | - |
 | `examples/snippets/feature-command-group.ts` | 23.8 | 7.5 | 7.5 | - |
 | `examples/snippets/feature-cross-tab-sync.ts` | 36.2 | 11.6 | 11.6 | - |
-| `examples/snippets/feature-error-boundary.ts` | 44.6 | 13.4 | 13.4 | - |
+| `examples/snippets/feature-error-boundary.ts` | 44.7 | 13.4 | 13.4 | - |
 | `examples/snippets/feature-outbox.ts` | 54.1 | 17.4 | 17.4 | - |
 | `examples/snippets/feature-persistence.ts` | 32.8 | 10.5 | 10.5 | - |
 | `examples/snippets/feature-retry.ts` | 46.0 | 14.8 | 14.8 | - |
 | `examples/snippets/feature-store.ts` | 62.0 | 19.9 | 19.9 | - |
-| `examples/snippets/feature-transitions.ts` | 38.9 | 11.7 | 11.7 | - |
+| `examples/snippets/feature-transitions.ts` | 39.0 | 11.7 | 11.7 | - |
 | `examples/snippets/feature-transports.ts` | 64.5 | 20.8 | 20.8 | - |
 | `examples/snippets/form-validation.ts` | 21.6 | 6.8 | 6.8 | - |
 | `examples/snippets/pattern-5-filament.ts` | 65.9 | 21.3 | 21.3 | - |
@@ -114,6 +114,6 @@ sizes. Left out: `feature-vite-hmr.ts` (a Vite config that imports vite, not a b
 
 | variant | min KB | brotli KB |
 |---|--:|--:|
-| `vapor-chamber (full)` | 97.0 | 30.1 |
+| `vapor-chamber (full)` | 97.1 | 30.1 |
 | `vapor-chamber-core` | 70.3 | 21.9 |
-| `vapor-chamber-elements` | 72.7 | 22.6 |
+| `vapor-chamber-elements` | 72.7 | 22.7 |

@@ -60,6 +60,7 @@ import {
   onScopeDispose,
   onActivated,
   onDeactivated,
+  useId,
 } from 'vue';
 import { pauseTracking, resetTracking } from '@vue/reactivity';
 import { configureVue, _wireUntrack } from './chamber';
@@ -80,6 +81,7 @@ configureVue({
   onScopeDispose,
   onActivated,
   onDeactivated,
+  useId,
 });
 
 // `@vue/reactivity` and not `vue`: the tracking primitives are not on the `vue`
