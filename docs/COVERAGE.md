@@ -39,7 +39,6 @@ So read this table as "which lines ran", never as "everything that is verified".
 | `src/command-binding.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
 | `src/command-bus.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
 | `src/command-state.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
-| `src/component-id.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
 | `src/dev.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
 | `src/devtools.ts` | 100.0 | 100.0 | 100.0 | 100.0 |
 | `src/dict.ts` | 100.0 | 100.0 | 100.0 | 100.0 |

@@ -89,4 +89,27 @@ describe.skipIf(!esbuild)('ESM tree-shake regression', () => {
       try { rmSync(dir, { recursive: true, force: true }); } catch { /* tmp cleanup best-effort */ }
     }
   });
+
+  // Log 36.F61: a slot `configureVue` fills and `form.ts` reads was chunked into chamber.js
+  // (every entry that reaches form.ts reaches chamber.ts), so createFormBus alone shipped
+  // chamber.ts's top level: +1,612 raw / +490 brotli. The slot lives in signal.ts, a chunk
+  // form.ts already imports.
+  it('a createFormBus consumer carries nothing of chamber.ts', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vc-treeshake-form-'));
+    const entry = join(dir, 'consumer.mjs');
+    const plain = join(dir, 'consumer.plain.js');
+    writeFileSync(entry, `
+      import { createFormBus } from '${dist('index.js').replace(/\\/g, '\\\\')}';
+      globalThis.__vc_test = createFormBus({ fields: { email: '' } });
+    `);
+    try {
+      await esbuild.build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', treeShaking: true,
+        external: ['vue', '@vue/devtools-api'], logLevel: 'silent', minify: false, outfile: plain });
+      const src = readFileSync(plain, 'utf8');
+      const leaked = ['probeVue', 'applyVueModule', 'waitForVueDetection', '_vueOnScopeDispose'].filter((s) => src.includes(s));
+      expect(leaked, 'createFormBus consumer bundle leaked chamber.ts').toEqual([]);
+    } finally {
+      try { rmSync(dir, { recursive: true, force: true }); } catch { /* tmp cleanup best-effort */ }
+    }
+  });
 });
