@@ -13,9 +13,9 @@ native. An older browser is not a target.[^iife-floor]
 
 | Variant | Audience | Min | Brotli |
 |---|---|--:|--:|
-| **core** | Sprinkled JS on server-rendered pages (Blade, Rails, Django, WordPress). You dispatch user actions to a backend over HTTP. | <!-- vc:sizeIifeCoreRaw -->70.3<!-- /vc:sizeIifeCoreRaw --> KB | <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> KB |
-| **elements** | Embeddable widgets (chat bubbles, checkout buttons, third-party drop-ins). You ship a `<vc-widget>` custom element. | <!-- vc:sizeIifeElementsRaw -->72.7<!-- /vc:sizeIifeElementsRaw --> KB | <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> KB |
-| **full** | SPAs that grew big enough to want everything (realtime, undo/redo, persistence, full Vapor surface). | <!-- vc:sizeIifeFullRaw -->97.1<!-- /vc:sizeIifeFullRaw --> KB | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
+| **core** | Sprinkled JS on server-rendered pages (Blade, Rails, Django, WordPress). You dispatch user actions to a backend over HTTP. | <!-- vc:sizeIifeCoreRaw -->70.4<!-- /vc:sizeIifeCoreRaw --> KB | <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> KB |
+| **elements** | Embeddable widgets (chat bubbles, checkout buttons, third-party drop-ins). You ship a `<vc-widget>` custom element. | <!-- vc:sizeIifeElementsRaw -->72.8<!-- /vc:sizeIifeElementsRaw --> KB | <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> KB |
+| **full** | SPAs that grew big enough to want everything (realtime, undo/redo, persistence, full Vapor surface). | <!-- vc:sizeIifeFullRaw -->97.2<!-- /vc:sizeIifeFullRaw --> KB | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
 
 ## Drop a variant into a page
 

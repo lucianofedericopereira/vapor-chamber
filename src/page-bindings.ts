@@ -36,6 +36,19 @@ function read(value: unknown, parts: string[], from: number): unknown {
 /** Shown: truthy, and not an empty array. */
 const shown = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : !!v);
 
+/**
+ * `data-vc-show`: `hidden`, and an inline `display: none`, because `hidden` hides
+ * only through the UA's `[hidden]` rule and any author `display` outranks it.
+ * Shown puts back `own`, the element's inline display before binding, as Vue's
+ * v-show keeps it: an own `none` is the markup hiding it until bound, so the
+ * stylesheet's display. Setting an absent property to '' writes no `style`
+ * (tests/browser/display-show.browser.test.ts).
+ */
+function show(el: Element, on: boolean, own: string): void {
+  (el as HTMLElement).hidden = !on;
+  (el as HTMLElement).style.display = on ? (own === 'none' ? '' : own) : 'none';
+}
+
 function text(el: Element, v: unknown): void {
   el.textContent = v === null || v === undefined ? '' : String(v);
 }
@@ -43,7 +56,7 @@ function text(el: Element, v: unknown): void {
 /** A row's own bindings, read from its item: `data-vc-text` and `data-vc-show`. */
 function renderRow(row: DocumentFragment, item: unknown): void {
   for (const el of row.querySelectorAll('[data-vc-text]')) text(el, read(item, el.getAttribute('data-vc-text')!.split('.'), 0));
-  for (const el of row.querySelectorAll('[data-vc-show]')) (el as HTMLElement).hidden = !shown(read(item, el.getAttribute('data-vc-show')!.split('.'), 0));
+  for (const el of row.querySelectorAll('[data-vc-show]')) show(el, shown(read(item, el.getAttribute('data-vc-show')!.split('.'), 0)), (el as HTMLElement).style.display);
 }
 
 /**
@@ -53,7 +66,10 @@ function renderRow(row: DocumentFragment, item: unknown): void {
  * A path is `<store id>.<field>[.<more>]`, rendered at bind time and on each
  * write of the field (the store's `$onField`, one subscription per element):
  * `data-vc-text` sets the text, `data-vc-show` hides the element unless the
- * value is truthy and not an empty array, `data-vc-each` clones its
+ * value is truthy and not an empty array (`hidden` and an inline
+ * `display: none`, so a stylesheet's `display` cannot keep it visible; shown,
+ * its own inline display is put back, and markup that starts
+ * `style="display:none"` shows), `data-vc-each` clones its
  * `<template>` once per entry, a row's paths reading its item and its
  * `[data-vc-command]` bound as `bindCommands` binds. `data-vc-pending="action"`
  * (with `data-vc-target`, `{}` when absent, as a command's) sets `vc-loading`
@@ -106,7 +122,10 @@ function bindAll(root: Element | Document, bus: BaseBus, offs: Array<() => void>
     return found;
   };
   for (const el of all('[data-vc-text]')) each(el, 'data-vc-text', (v) => text(el, v));
-  for (const el of all('[data-vc-show]')) each(el, 'data-vc-show', (v) => { (el as HTMLElement).hidden = !shown(v); });
+  for (const el of all('[data-vc-show]')) {
+    const own = (el as HTMLElement).style.display;
+    each(el, 'data-vc-show', (v) => show(el, shown(v), own));
+  }
   for (const el of all('[data-vc-each]')) {
     const template = el.querySelector(':scope > template') as HTMLTemplateElement | null;
     if (template === null) continue;

@@ -955,7 +955,8 @@ const BUDGETS = {
   // Then log 36.F60.16 (a refused write goes back after a later one was confirmed: the rollback reads the ring's `fact`, no `_appliedRemotely` import): -5/0. 99,358/30,786. Raw lowered to measured.
   // Then log 36.F61 (a plugin's attach() return runs at uninstall only when it is a function: a `typeof` at the remover, vuejs/core#16557's shape): +20/+23. 99,378/30,809. Raised to measured.
   // Then log 36.F61 (a form's DOM ids from Vue's useId() inside a setup, so a page from any request hydrates with its ids: the slot configureVue fills): +36/+1. 99,414/30,810. Raised to measured.
-  'vapor-chamber.iife.min.js':          { rawMax: 99_414, brotliMax: 30_810 },
+  // Then log 36.F61 (data-vc-show hides through an inline display too and puts back the element's own, as Vue's v-show; `hidden` alone lost to any author display rule): +103/+26. 99,517/30,836. Raised to measured. A first form, a write guard and a separate own-display reader, was +151: squeezed.
+  'vapor-chamber.iife.min.js':          { rawMax: 99_517, brotliMax: 30_836 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1106,7 +1107,8 @@ const BUDGETS = {
   // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+161. 71,937/22,449. Raised to measured.
   // Then log 36.F60.16 (see the full IIFE's note): -2/-8. 71,935/22,441. Lowered to measured.
   // Then log 36.F61 (see the full IIFE's note): +20/+29. 71,955/22,470. Raised to measured.
-  'vapor-chamber-core.iife.min.js':     { rawMax: 71_955, brotliMax: 22_470 },
+  // Then log 36.F61 (data-vc-show, see the full IIFE's note): +103/-30. 72,058/22,440. Raw raised, brotli lowered, to measured.
+  'vapor-chamber-core.iife.min.js':     { rawMax: 72_058, brotliMax: 22_440 },
   // Then the bundler alone (rolldown 1.2.12 -> 1.2.15 with vite 8.3.5, no source changed): elements brotli 22,542 -> 22,581 (+39), raw 72,256 -> 72,208. Raised to measured. Full and core moved down and stay under.
   // Then log 36.F41, `store.$ready` (see the full IIFE's note): 72,321/22,634. Raised to measured.
   // Then log 36.F42 (B4, see the full IIFE's note): 72,636/22,719. Raised to measured.
@@ -1127,7 +1129,8 @@ const BUDGETS = {
   // Then log 36.F60.16 (see the full IIFE's note): -2/-7. 74,384/23,146. Lowered to measured.
   // Then log 36.F61 (see the full IIFE's note): +20/+6. 74,404/23,152. Raised to measured.
   // Then log 36.F61 (form ids, see the full IIFE's note): +36/+80. 74,440/23,232. Raised to measured. The core IIFE carries no Vue wiring and is unchanged.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 74_440, brotliMax: 23_232 },
+  // Then log 36.F61 (data-vc-show, see the full IIFE's note): +103/-33. 74,543/23,199. Raw raised, brotli lowered, to measured.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 74_543, brotliMax: 23_199 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };

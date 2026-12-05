@@ -10,14 +10,14 @@ Minified, comment-free, brotli q=11. The always-current per-export table is
 fails on an IIFE variant past its budget; the ESM rows are reported, not budgeted.
 
 The two that matter: the dispatch core is **<!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB**, and the import-everything barrel
-is <!-- vc:sizeBarrel -->49.0<!-- /vc:sizeBarrel --> KB.
+is <!-- vc:sizeBarrel -->49.1<!-- /vc:sizeBarrel --> KB.
 
 ### The main entries
 
 | Entry | brotli |
 |---|--:|
 | dispatch core (`createCommandBus`, tree-shaken) | **<!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB** |
-| `vapor-chamber` (main barrel, import-*everything*) | <!-- vc:sizeBarrel -->49.0<!-- /vc:sizeBarrel --> KB |
+| `vapor-chamber` (main barrel, import-*everything*) | <!-- vc:sizeBarrel -->49.1<!-- /vc:sizeBarrel --> KB |
 | `vapor-chamber/router` | <!-- vc:sizeRouter -->11.7<!-- /vc:sizeRouter --> KB |
 | `vapor-chamber/router/vdom` | <!-- vc:sizeRouterVdom -->0.7<!-- /vc:sizeRouterVdom --> KB |
 | `vapor-chamber/router/vapor` | <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB |
