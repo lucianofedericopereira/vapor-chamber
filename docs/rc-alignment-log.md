@@ -21881,6 +21881,14 @@ Biome or rolldown at the root; installed by name.
   the stale markers, restamped.
 - Stopping the servers with `pkill -f` matched the shell running it; they
   were stopped by the PID owning each port.
+- **The gate, closing (0881dd1, clean tree).** `npm run gate` green, 12
+  steps, 287 s, Node 24.23.0: `test:run` 510 files passed and 4 skipped
+  (5,119 passed, 1 expected fail, 9 skipped); `test:vapor` 17 files, 56
+  tests; coverage 100% on all four axes (8,974 statements, 5,773 branches,
+  1,860 functions, 7,195 lines); every generated doc regenerated with no
+  diff. Its first run stopped at the stamp check: the tests had crossed
+  5,100, restamped (0881dd1). The receipt covers Node 24 only; CI's `check`
+  job runs Node 26.
 - **Open.** (1) The tickets lead (`lead-tickets`), a timing on V8 14.6
   when Node 26 is here. (2) #16400 under a `deep: true` store watch. (3) The
   Laravel old-page flow and the contract check. (4) `getCurrentApp()`, still
