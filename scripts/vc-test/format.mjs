@@ -9,8 +9,55 @@
  *   one line, keys in insertion order. `_explainFailure` uses it.
  */
 
+/*
+ * DOM nodes print as pretty-format's DOMElement and DOMCollection plugins
+ * print them, which Vitest's `stringify` carries: an element as its markup,
+ * attributes sorted, never as an object. A happy-dom node's enumerable
+ * symbols reach the whole window, so walked as an object one element printed
+ * megabytes.
+ */
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+const COMMENT_NODE = 8;
+const FRAGMENT_NODE = 11;
+const ELEMENT_NAME = /^(?:(?:HTML|SVG)\w*)?Element$/;
+const NODE_OBJECTS = new Set(['DOMStringMap', 'NamedNodeMap']);
+const NODE_LISTS = /^(?:HTML\w*Collection|NodeList)$/;
+
+/** An element, text, comment or fragment, as pretty-format tells one. */
+function isNode(v) {
+  const name = v?.constructor?.name;
+  if (!name) return false;
+  const { nodeType, tagName } = v;
+  let custom = typeof tagName === 'string' && tagName.includes('-');
+  if (!custom) {
+    try {
+      custom = typeof v.hasAttribute === 'function' && v.hasAttribute('is');
+    } catch {
+      custom = false;
+    }
+  }
+  return (
+    (nodeType === ELEMENT_NODE && (ELEMENT_NAME.test(name) || custom)) ||
+    (nodeType === TEXT_NODE && name === 'Text') ||
+    (nodeType === COMMENT_NODE && name === 'Comment') ||
+    (nodeType === FRAGMENT_NODE && name === 'DocumentFragment')
+  );
+}
+
+const escapeHtml = (s) => s.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+/** Past this length a value prints again at half the depth, as Vitest's `stringify` does. */
+const MAX_LENGTH = 1e4;
+
 /** A value as Vitest's `utils.stringify` prints it. */
 export function stringify(value, maxDepth = 10, options = {}) {
+  const result = print(value, maxDepth, options);
+  const limit = options.maxLength ?? MAX_LENGTH;
+  return result.length >= limit && maxDepth > 1 ? stringify(value, Math.floor(maxDepth / 2), options) : result;
+}
+
+function print(value, maxDepth, options) {
   const min = options.min === true;
   // A diff prints `{` and `[` without the `Object` and `Array` names.
   const basicPrototype = options.printBasicPrototype !== false;
@@ -50,10 +97,37 @@ export function stringify(value, maxDepth = 10, options = {}) {
     return out + outer + indentation;
   };
 
+  // A node's markup: `<tag` and its attributes, one a line, then its children, one a line; `<tag />` with none.
+  const node = (v, indentation, depth) => {
+    if (v.nodeType === TEXT_NODE) return escapeHtml(v.data);
+    if (v.nodeType === COMMENT_NODE) return `<!--${escapeHtml(v.data)}-->`;
+    const fragment = v.nodeType === FRAGMENT_NODE;
+    const type = fragment ? 'DocumentFragment' : v.tagName.toLowerCase();
+    if (depth >= maxDepth) return `<${type} … />`;
+    const next = indentation + indent;
+    const attributes = fragment ? [] : [...v.attributes].map((a) => [a.name, a.value]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const props = attributes.map(([name, text]) => `${inner}${next}${name}=${print(text, next, depth + 1)}`).join('');
+    const children = (items, at) => items.map((child) => `${outer}${at}${print(child, at, depth + 1)}`).join('');
+    const shadow = fragment || !v.shadowRoot ? [] : [...v.shadowRoot.children];
+    const printed = (shadow.length > 0 ? `${outer}${next}#shadow-root${children(shadow, next + indent)}` : '') + children([...v.childNodes], next);
+    const open = `<${type}${props && `${props}${outer}${indentation}`}`;
+    return printed ? `${open}>${printed}${outer}${indentation}</${type}>` : `${open}${props && !min ? '' : ' '}/>`;
+  };
+
   const print = (v, indentation, depth) => {
     const b = basic(v);
     if (b !== null) return b;
     if (typeof v.asymmetricMatch === 'function' && typeof v.toAsymmetricMatcher === 'function') return v.toAsymmetricMatcher();
+    if (isNode(v)) return node(v, indentation, depth);
+    const collection = v.constructor?.name;
+    if (collection && (NODE_OBJECTS.has(collection) || NODE_LISTS.test(collection))) {
+      if (depth >= maxDepth) return `[${collection}]`;
+      const prefix = min ? '' : `${collection} `;
+      if (NODE_LISTS.test(collection)) return `${prefix}[${list(Array.from(v, (x) => (next, d) => print(x, next, d + 1)), indentation, depth)}]`;
+      const entries = collection === 'NamedNodeMap' ? [...v].map((a) => [a.name, a.value]) : Object.entries({ ...v });
+      const items = entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => (next, d) => `${print(k, next, d + 1)}: ${print(x, next, d + 1)}`);
+      return `${prefix}{${list(items, indentation, depth)}}`;
+    }
     if (seen.includes(v)) return '[Circular]';
     if (typeof v.toJSON === 'function' && !(v instanceof Date)) return print(v.toJSON(), indentation, depth);
     const hit = depth >= maxDepth;

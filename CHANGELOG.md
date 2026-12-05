@@ -12,6 +12,7 @@ gains v8 coverage and a parallel file pool, and the gate runs on it.
 - Added, in development tooling: files run in a child-process pool, default `min(4, cpus)`, with `--maxWorkers` and `VC_MAX_WORKERS`. A child runs one environment, so Vue's runtime-dom is not first loaded under `node`; reports and coverage merge by file, in file order. The full default project runs in about 1m40 instead of 2m20.
 - Fixed, in development tooling: `tests/ascii-guard.test.ts` read a file another pool child removed mid-walk; it now skips a vanished path.
 - Changed, in development tooling: `npm test`, `test:run`, `test:coverage` and `coverage:doc` run on vc-test; the gate's twelve steps pass on it. Measured on this tree, 2026-12-01: 508 files and 5057 tests, with 5048 passed, 9 skipped and 0 failed.
+- Added, in development tooling: vc-test reads a `.crucible.md`'s `js` blocks as one Markdown test module beside `*.test.md`, so one document holds Crucible's `php` tests and the `js` tests this runner owns; a document with no code block is left out of the file list rather than run as an empty suite, and a `ts` fence is transpiled with Vite's Oxc transform, its map keeping a failure on the `.md` line. A `tsx`/`jsx` fence is refused by name because JSX is not configured. Measured on a fixture: a document with one block of each runs one test here and one under Crucible (its DESIGN.md D-211).
 
 ## v1.39.0-beta.1 - 2026-12-01
 

@@ -49,10 +49,48 @@ Built:
   - `--last-failed` reruns the files that failed in the last run. Every run records its failed files
     in `node_modules/.vc-test/last-run.json`. With no record, every file runs, and vc-test says so.
   - A selection that comes out empty is a successful run of nothing, as Vitest's `related` is.
-- The `node` and `happy-dom` environments. `happy-dom` is one `GlobalWindow` per
-  file, installed over `globalThis` before the setup files and the test module, closed after;
-  `environmentOptions.happyDOM` is passed through. The environment is vc-test's, the DOM is
-  happy-dom's, and `jsdom` is the one still refused.
+- The `node`, `happy-dom` and `jsdom` environments. A DOM is one window per file, installed
+  over `globalThis` before the setup files and the test module, closed after. `happy-dom` is a
+  `GlobalWindow` with `environmentOptions.happyDOM` passed through; `jsdom` is a `JSDOM` made as
+  Vitest makes it (an empty HTML document at `http://localhost:3000`, visual, its scripts run)
+  with `environmentOptions.jsdom` passed through, and `jsdom` is imported only when a file
+  declares it. The environment is vc-test's, the DOM is the package's. The window's own keys are
+  installed, and also the members a window keeps on its prototype (jsdom's `addEventListener`,
+  `getComputedStyle` and the rest), from Vitest's list of them.
+- A DOM file runs on Vite's `client` environment, as under Vitest, so a plugin compiles for the
+  browser: `@vitejs/plugin-vue` gives an SFC its DOM render, where `ssr` gives it `ssrRender`. A
+  node file stays on `ssr`. On `client`:
+  - Modules resolve as Vitest resolves them: with the server conditions, without `module` or the
+    browser field, so a bare `vue` is Vue's Node entry. `process.env.NODE_ENV` stays live, so
+    `vi.stubEnv('NODE_ENV', ...)` reaches the code.
+  - Every module goes through Vite's client transform, ES modules from packages included, except a
+    CommonJS file and a `.node` or `.wasm` one, which Node loads. vc-test loads a CommonJS file with
+    `require`, and its namespace is the one Node's `import` gives: `default` is `module.exports`,
+    and each of its keys reads through to it. Imported instead, Node's ES-module loader would keep
+    the module for the whole process. `server.deps.inline` puts a CommonJS package's files through
+    Vite. A Node builtin is Node's, never Vite's browser stub.
+  - `/@vite/client` is a stub: its `updateStyle` puts a stylesheet into a `<style>` in the head.
+  - vc-test's own directory is in `server.fs.allow` beside the workspace root, so its runtime
+    loads from outside a project.
+- A test file can be written in Markdown: `*.test.md`, prose around its code. Its `js` blocks are
+  the code, in order, as one module; every other line, prose and other fences alike (a `text`
+  block too, whatever it holds), is blank in the module, so a test's line is its line in the
+  `.md` and a failure points there. Fences follow CommonMark (three or more backticks or tildes,
+  up to three spaces of indent). The default include takes `**/*.test.md`; a config that sets its
+  own `include` names the pattern itself. The rules are Crucible's for `.crucible.md` (its
+  DESIGN.md D-208), for JavaScript. Vitest does not run these files.
+- A `.crucible.md` is read by the same rule (Crucible's D-211): its `js` blocks are this runner's
+  code and its `php` ones are Crucible's, so one document is one module here and one test file
+  there. The default include takes `**/*.crucible.md` too, and a document with no `js` block is
+  left out rather than run as an empty suite.
+- A `ts` or `typescript` fence is TypeScript's: the module is transpiled with Vite's Oxc
+  transform, and the map it returns points at the Markdown, so a failure still names the `.md`'s
+  line. Types are stripped, not checked — vc-test is a runner, not the type system. A `tsx` or
+  `jsx` fence is refused by name: JSX is not configured.
+- Stylesheets as Vitest has them: a file `test.css` includes goes through Vite, and any other is
+  blank. `css: true` includes every one. A CSS module is not built, and importing one fails by name.
+- `server.deps.inline` is passed to the `ssr` environment as `ssr.noExternal`, so an inlined
+  package goes through Vite and sees the project's aliases.
 - `import.meta.env` is live: Vite's static assignment is replaced with vc-test's proxy, so
   `vi.stubEnv` reaches it.
 - Module mocks: `vi.mock` and `vi.unmock` are hoisted above the imports, as are the
@@ -82,6 +120,10 @@ Built:
   - A dependency cycle fails the test and names the chain. So does `use()` called twice or never.
 - Matcher messages printed in Vitest's shapes: `utils.stringify` and `utils.diff` as Vitest prints
   them, and `chai.util.inspect` as chai prints it.
+  - A DOM node prints as its markup, attributes sorted, and a node list as a list of them, as
+    pretty-format's DOM plugins print them; a value whose print reaches 10,000 characters prints
+    again at half the depth. `tests/vc-test-consumer.test.ts` prints the same values under both
+    runners and compares them whole.
 - `scripts/vc-test/on-vitest.json`: empty today. The library's Vitest integration files run on
   vc-test; `tests/vitest-consumer.test.ts` still packs the library and runs a real Vitest in a
   subprocess, so the integration is measured against the real thing. A file only Vitest can run
@@ -104,28 +146,73 @@ Built:
   evaluated module a source URL, and maps its ranges through Vite's sourcemap with
   `ast-v8-to-istanbul`, the converter Vitest's own v8 provider uses. The configured istanbul
   reporters write `coverage/coverage-final.json` and `coverage-summary.json`, and the thresholds
-  are checked per axis. Measured on 2026-12-01: lines, statements and functions 100%, branches
-  99.87%.
+  are checked per axis. A file counts as under Vitest:
+  - The converter reads the code Vite produced with Vite's own map, and is given the length of
+    what runs before it as the wrapper: `(async function anonymous(...) {` and the strict line.
+    Nothing is rewritten in between: `import.meta.env` is swapped for a global of the same length
+    before Vite sees it, so a map never shifts.
+  - Code Vite wrote into a module (its imports, exports, env object, CommonJS interop) is left
+    out, as Vitest's provider leaves it out.
+  - A module with a query (`?raw`, `?url`) is not the source, and is left out; so is a test file
+    whose mocks were hoisted.
+  - The files counted are the ones Vitest counts: none outside the root unless `allowExternal`,
+    and never a setup file, a test file (the run's include patterns), a config file, a virtual
+    module or a package; with no `include`, every other file a test loaded, and an include that
+    names a directory takes everything in it. vc-test's own runtime is never counted.
+  - `--coverage-raw <dir>` writes the bare istanbul map there and nothing else, no reporter and no
+    threshold, from one process or from the pool.
+
+  Measured on 2026-12-01 against Vitest on the panel's 213 source files: statements and lines
+  equal (7519 of 8372, 5599 of 6154), branches one apart. Functions differ in 12 SFCs only,
+  where Vitest's whole-suite merge drops functions no test called, which its own one-file run
+  counts (`DbStructure.vue`: 83 in Vitest's whole run, 88 in its own one-file run and in
+  vc-test's). This repository's own figure: 100% on every axis.
 - Files run in parallel: a pool of child processes, default `min(4, cpus)`, with `--maxWorkers` and
   `VC_MAX_WORKERS` to change it. A child runs one environment, so a DOM module is not first loaded
-  under `node`; reports and coverage merge by file, in file order. `--shard` stays for CI.
+  under `node`; the children are split between environments by file count, one each and the rest by
+  largest remainder. A group of 405 node files and one of 105 DOM files at four workers takes three
+  node children and one DOM child; an equal 2/2 split left the DOM children idle for the last part
+  of the run. Reports and coverage merge by file, in file order, and each file's `startTime` and
+  `endTime` in the JSON cover its own run, as Vitest's do. `--shard` stays for CI.
+- A file ends as its own process would under Vitest. Files share a pool child, so when a file ends:
+  - the timers it left pending are cleared, and the BroadcastChannels it left open are closed;
+  - for a DOM file, every CommonJS module vc-test did not load itself leaves Node's require cache,
+    before the file and after it, so the file loads its own.
 
-Not built yet: nothing this repository's suite calls. `jsdom` is not built and `split.mjs` sends a
-file that declares it to Vitest; this repository has none.
+  Without this, an open channel answers the next file's store as an old tab, and a pending timer
+  writes into the next file's storage. A CommonJS Vue a config plugin loaded (`@vitejs/plugin-vue`
+  requires it) holds `document` as null, because no window existed yet. A node file keeps one copy
+  of each CommonJS module for its process: on `ssr`, Node itself imports an ES-module entry such as
+  `vue/index.mjs`, and Node's ES-module loader keeps the CommonJS it reaches. A drop there would
+  leave two copies of Vue side by side. The pool runs one environment per child, so the two rules
+  never meet.
+- `vc-mcp` (`scripts/vc-test/mcp.mjs`, bin `bin/vc-mcp.mjs`): vc-test as MCP tools for an
+  agent, `runTests`, `getTestResults` and `getCoverageGaps`. Each call is a fresh vc-test, so an
+  edit is always seen and a `*.test.md` runs and counts; the gap list reads the `--coverage-raw`
+  map, so the project's thresholds never refuse it. A refusal is a coded `VcMcpError`:
+  `test:invalid:files`, `test:missing:run`, `test:missing:coverage`. A project on Vitest keeps
+  `vc-vitest-mcp`; a project on vc-test uses `vc-mcp`. `tests/vc-mcp-server.test.ts`.
+- The process exits once its report is written, so a handle a test left open (a listening port)
+  does not keep it running.
+- A run whose event loop runs empty before its report fails, naming the test it stopped in. That
+  happens when a test waits on a promise nothing settles and no timeout ends it (`testTimeout: 0`).
+  Node would exit 0 with no report, a green run that never finished.
+
+Not built yet: nothing this repository's suite calls. `jsdom` is built for a project that declares
+it (the panel's seven files); this repository has none beyond `tests/vc-test-dom.test.ts`.
 
 ## The measured gap
 
-Measured on 2026-12-01 over the whole default project: 508 files and 5057 tests. vc-test passes all
-508, with 5048 passed and 9 skipped (5 of them the opt-in integration file). Its coverage is 100% on
-lines, statements and functions, and 99.87% on branches, above the 98% floors. Nothing in this
+Measured on 2026-12-01 over the whole default project: 509 files and 5073 tests. vc-test passes all
+509, with 5064 passed and 9 skipped (5 of them the opt-in integration file). Its coverage is 100% on
+lines, statements, functions and branches, above the 98% floors. Nothing in this
 repository is left on Vitest and there is no measured gap: `vitest-only.json` and
 `on-vitest.json` are both empty.
 
 So `npm test` runs all 508 default files on vc-test directly. The 17 files of `tests/vapor/` keep
 their own Vitest run after it, and `tests/browser/` stays on `vitest.browser.config.ts` in CI.
-`scripts/vc-test/split.mjs` is kept for a project that declares `@vitest-environment jsdom` or
-needs a manifest; it reads the declared environment from each file, then `vitest-only.json` for a
-measured cause it cannot read from the file, and `on-vitest.json` for a file only Vitest can run.
+`scripts/vc-test/split.mjs` is kept for a project that needs a manifest: `vitest-only.json` for a
+measured cause, and `on-vitest.json` for a file only Vitest can run.
 `split.mjs --list` prints the partition, and the script fails if a listed file is no longer in the
 project. A file leaves a manifest when vc-test covers the cause.
 
@@ -178,7 +265,7 @@ vc-test implements only the parts of Vitest that this repository's suite calls. 
 **Environments.**
 - `node`.
 - `happy-dom`: 179 files declare it by docblock.
-- `jsdom`: not built; `split.mjs` gives a file that declares it to Vitest.
+- `jsdom`: none here; built for a project that declares it, and `tests/vc-test-dom.test.ts` pins it.
 
 **Configuration the suites set.**
 - `globals`, `environment`, `environmentOptions.happyDOM.settings`, `include`, `exclude`.
