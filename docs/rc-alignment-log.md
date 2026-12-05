@@ -21633,6 +21633,259 @@ data.
   (docs/BUNDLE-SIZES.md); the IIFE variants carry no router and are
   unchanged. Once per navigation or refetch; no A/B.
 
+### 36.F61 Vue 3.6.0-rc.18 alignment cycle (2026-12-05, branch `rc18`)
+
+Read first, in full: docs/rc-alignment.md, docs/TESTING_PROCEDURE.md,
+docs/V8-RULES.md, 36.F60, the top of CHANGELOG.md, ROADMAP.md's RC lines,
+the whitepaper's appendix B rows and rc.17 entry. The tree was the
+v1.39.0-beta.2 download with no history (owner: "this is not a real repo
+make it a local repo"), so it was committed as the baseline (b035b05) and
+`rc18` cut from it.
+
+- **What rc.18 is.** Published 2026-12-04. `v3.6.0-rc.17..v3.6.0-rc.18`
+  holds 96 commits: 69 fix, 13 chore, 6 perf, 3 types, 2 release, 1 test,
+  1 docs, 1 build. The weight is runtime-vapor hydration (v-show and
+  transition roots, #16546, #16548, #16564, #16565, #16566), `useId`
+  counting the component that calls it in Vapor (#16506, #16541), and
+  reactivity: a scope's first cleanup allocated as `[fn]` (#16499), a
+  computed linked to a scope once (#16507), `__v_skip` on EffectScope
+  (#16509), array flags (#16400), reentrant `once` watchers (#16468). One
+  build commit moves rolldown and oxc (#16571), which changes the region
+  markers in Vue's dist. runtime-dom adds the export `resolveOriginalDisplay`;
+  the `vue` exports map is identical to rc.17's.
+- **The reading, and what broke it.** Every diff of `packages/*/src/*` was
+  saved and read. The first pass's file glob missed one commit, 009507782
+  (#16468, reentrant `once` watcher callbacks); the count check found it
+  and it was read in full afterwards. Its contact: none, `src` has no
+  `once` watcher (its `once: true` are `addEventListener` on abort
+  signals). The owner's direction for the rest of the cycle: read our own
+  code for the shapes Vue fixed ("the bugfixes is to fix own code issues"),
+  report substance, not pass-through ("is not just say it works i know"),
+  decide on technical results under V8-RULES and TESTING_PROCEDURE, squeeze
+  bytes and say who pays.
+- **The suite on rc.18 before any change.** Build clean. `test:run` 510
+  files, 5,086 passed, 9 skipped, 0 failed; `test:vapor` 56 passed;
+  coverage 100% on all four axes. Nothing moved with Vue.
+- **The bump.** `vue`, `@vue/reactivity`, `@vue/runtime-vapor` ^3.6.0-rc.18,
+  the peer range `>=3.5.45 || >=3.6.0-rc.18`, the `vue35` copy 3.5.47,
+  version 1.39.0 (decision 2026-12-05). `lint:check` had been failing
+  silently: two em-dashes from the baseline (scripts/vc-test/markdown.mjs,
+  docs/vc-test.md) that `check-ascii` refuses, hidden because
+  `stamp-docs --check` failed first in the chain; replaced.
+
+#### 36.F61.1 Our code, read for the shapes rc.18 fixed
+
+| Vue | the shape | ours | result |
+| --- | --- | --- | --- |
+| #16557 | a directive's cleanup called without checking it is a function | `usePlugin`'s remover calls what `attach()` returned | **defect**, fixed |
+| #16565 | a literal display lost when a hidden element is shown | `data-vc-show` set `hidden` only | **defect**, fixed (36.F61.3) |
+| #16506, #16541 | `useId` the same on server and client | form DOM ids from a module counter (rc.17's open lead) | **defect**, fixed (36.F61.2) |
+| #16545 | v-model's initial value after mounted hooks | the directive reads a control's value | no contact: `controlValue` is read in the handler only (src/command-binding.ts, `buildHandler`), never at mount |
+| #16559, #16523, #16522 | dynamic event names (`@[name]`) bound wrongly | listeners | no contact: no `@[...]` in src or examples; the directive picks its event once (`eventOf`) and calls `addEventListener` itself |
+| #16499 | `[]` and a write, in place of `[fn]` | `_stepped`'s tickets, `(tickets ??= []).push(t)` | lead, measured, does not land (36.F61.5) |
+
+- **`attach()` (VERIFIED, tests/plugin-attach-return.test.ts).** A plain-JS
+  `attach` can return a value by accident (an arrow body returning the bus,
+  a Promise); the remover called it, and uninstall threw after the plugin
+  was already out. Now `typeof detach === 'function'` (V8-RULES rule 19),
+  in `src/command-bus.ts` and `src/testing.ts`. 15 cases red before (sync,
+  async and test buses; a bus, object, number, string, `true`, Promise),
+  green after. Every bus pays it: +32 raw / +11 brotli on the core ESM, +20
+  raw on each IIFE. `detach?.call?.(null)` measured -10 raw but +22 brotli,
+  and runs an object's own `call`: declined.
+
+#### 36.F61.2 Form ids through `useId()` (rc.17's open lead)
+
+- **Red first (tests/form-ids-ssr.test.ts, happy-dom).** A server that
+  renders many requests numbered `vc-<id>-<n>` from a module counter, so the
+  second request's page said `-2-` and the client's first render `-1-`:
+  Vue warns of the mismatch in development, keeps the server's attribute in
+  production, and a later error's `aria-describedby` points at an id the page
+  lacks. 4 behaviour cases red before (two requests the same, vDOM and
+  Vapor server builds; a third request hydrated, vDOM and Vapor), 3 guard
+  cases green (two forms in one component differ; outside a component the
+  counter stays; in `app.runWithContext()` the counter stays and Vue warns
+  nothing). All 7 green after.
+- **The change.** `src/component-id.ts`, a slot `configureVue` fills with the
+  KeepAlive guard's setup test and Vue's `useId`; `form.ts` reads it and
+  imports no Vue. It needs no rc.18 fix for this shape: the Vapor hydration
+  case also passes with rc.17 as the client (probe
+  `.probes/form-ids-vapor-rc17.test.ts`), and `useId` is in Vue 3.5.
+- **Who pays.** A forms-only consumer nothing (the snippet stays 21.6 / 6.8
+  KB); the root, `./vue` and `./vapor` +0.2 raw KB, up to +0.1 brotli; the
+  elements and full IIFEs +36 raw (+80 / +1 brotli); the core IIFE carries
+  no Vue wiring and is unchanged. Creation only: no A/B.
+
+#### 36.F61.3 `data-vc-show` past an author display rule
+
+- **Found by #16565's shape, verified in real Chromium.** `hidden` hides only
+  through the UA's `[hidden] { display: none }`, and any author `display`
+  outranks it. With the shipped full IIFE: an element under
+  `.badge { display: inline-flex }` or an inline `display: flex` read
+  `hidden=true` and stayed visible (`checkVisibility()` true); markup
+  authored `style="display:none"` never showed. Red against the documented
+  "hides the element unless the value is truthy".
+- **Red first (tests/browser/display-show.browser.test.ts).** 6 red, the 2
+  plain controls green; a bound element and a `data-vc-each` row each.
+- **The change (src/page-bindings.ts).** Vue's v-show rule: `hidden` stays (the
+  semantics, a page's `[hidden]` selectors), an inline `display: none` is
+  written too, and shown puts back the element's own inline display, an own
+  `none` read as unset. 8 green; a unit case covers the branches.
+- **Squeezed.** The first form, a write guard and a separate reader, was
+  +151 raw. The guard is unneeded: setting an absent property to '' is a
+  `removeProperty` that writes no `style`. Final +103 raw on each IIFE, brotli
+  +26 (full), -30 (core), -33 (elements). Who pays: a `bindDisplay` consumer
+  (the root, `./vue`, `./vapor`, the IIFEs, the Filament snippet, +0.1 raw
+  KB); a consumer without it nothing (`page-bindings.js` is its own chunk).
+  A field-write path that already writes the DOM: no A/B.
+
+#### 36.F61.4 Improved through Vue, pinned
+
+- **#16507, the router composables' scope links
+  (tests/router/composables-scope-links.test.ts).** `useRoute`, `useMenu` and
+  `useBreadcrumbs` read inside `scope.run` across 30 navigations hold 3
+  links and release them on stop. On rc.17's `@vue/reactivity` (its dist
+  swapped in for one run, then restored) the scope went 3 -> 93.
+- **#16564, #16565, #16546, the transition bridge on a hidden appear root,
+  hydrated by Vapor (tests/transition-vshow-hydrate-fixture.test.ts).**
+  Probe `.probes/transition-vshow-hydrate.test.ts`:
+
+  | hydrating an `appear` root v-show hides | rc.17 | rc.18 |
+  | --- | --- | --- |
+  | bridge commands at hydration | BeforeEnter Enter AfterEnter, on a `display: none` element | none |
+  | first show | the enter again | the enter, once |
+  | literal `style="display: flex"`, shown | `""` | `flex` |
+  | control, shown at hydration | appear enter, leave on hide | same |
+
+  4 green on rc.18; with rc.17 as the client, 3 red and the control green.
+- **Wiring to Vapor.** No new way to wire this library to Vapor. #16497
+  (guard interop and suspense branches with the flag itself) makes a
+  hand-wired Vapor app smaller: 17.4 -> 17.1 KB brotli.
+
+#### 36.F61.5 Measured (owner: "go")
+
+- **`ab:vue` against rc.17.** Five runs, Node 24.23.0, Intel i7-8650U.
+
+  | row | ratios | ns | verdict |
+  | --- | --- | --- | --- |
+  | effectScope + onScopeDispose | 0.865, 0.855, 0.849, 0.878, 0.858 (floor 4.0%) | 76.74 -> 66.81 per scope | FASTER, -8.9 ns, past the 5 ns band: #16499 |
+  | shallowRef write | 1.118 to 1.147 (floor 1.5%) | 1.98 -> 2.24 | +0.23 ns, under the 0.24 ns band; `ref.ts` is byte-identical between the dists, so rule 12 credits it to nothing |
+
+- **The tickets lead (TESTING_PROCEDURE steps 1-13,
+  `scripts/ab/workloads/step-tickets.mjs`).** Arms 8b394fd (A, `[]` and a push)
+  and 3c23913 (B, `[t]`, branch `lead-tickets`), the head's dist grepped
+  for the intended shape. On V8 13.6.233.17, `[]` plus one push holds
+  `FixedArray[17]`, `[x]` holds `FixedArray[1]`, the same map; two tickets in
+  B allocate `[1]` then `[19]`. K=10, two lengths:
+
+  | row | result |
+  | --- | --- |
+  | one_ticket (the outbox example's bus) | 0.983x (-12.7 ns of 727) at the long length only; the short length's control 3.4% wide: no result |
+  | two_tickets | no result (-11.4 ns lean) |
+  | sync_cache | no result (-1.5 ns lean) |
+
+  No row counted, so it does not land (decision 2026-12-05); V8-RULES Open
+  holds it, `lead-tickets` stays unmerged. Its bytes: +10 raw on each IIFE,
+  brotli -29 to +24.
+- **V8 alignment.** Node 24.23.0, V8 13.6.233.17. Node 26.13.0, the
+  `.node-version` CI runs (V8 14.6), is not installed on this machine: the
+  shapes above are V8 13.6's, and 36.F58's V8 14.6 reading is not repeated.
+
+#### 36.F61.6 Module pass: router and store against rc.18
+
+| Vue | router / store contact | verdict |
+| --- | --- | --- |
+| #16507 | composables' computeds read in a scope | improved through Vue, pinned (36.F61.4) |
+| #16558 (post-empty fragment) | the outlet's `createIf` | no contact: it always has its else branch (read, not probed) |
+| #16472 (async root) | none | no contact: no async `setup()` |
+| #16400 (array flags) | a store watched with `deep: true` | lead only: no example watches deep |
+| #16509 (`__v_skip` on EffectScope), effect.ts | none | no contact |
+
+#### 36.F61.7 Every example end to end on rc.18 (the method of 36.F60.7)
+
+2026-12-05, Vue 3.6.0-rc.18, Vite 8.4.0 then 8.4.1, Node 24.23.0, headless
+Chromium (Playwright 1.65.1), scripted. Each app built first
+(`check-sfc-types`: 5 and 2 SFCs, no errors). Servers on fixed loopback ports
+with `--strictPort`, titles checked first; the pages server bound `[::1]:3000`
+only and was reached as `localhost`. Every page and app loaded with no page
+error.
+
+- **router-demo:** Products 47 items; `?page=3` rewrites the query only (page
+  3 / 5); Product #7 reads `espresso`, stamps Products `active` and #7 `EXACT`,
+  `aria-current="page"` on #7 only; `/nope` lands on the 404.
+- **feature-directives.html:** all five sections dispatch; Add 1 then Add 3
+  gives 4 in the cart; the optimistic add rolls back to 4; "Out of stock" is
+  the failing-command demo, and its two console errors are the `logger`
+  plugin reporting it. One Vue file (`vue.esm-browser.js`).
+- **pattern-1-blade-cdn.html:** Clear, two adds give 2 items; Remove answers
+  "Unknown command: cartRemove" in the `assertive` live region (a 404, which
+  Chromium notes in the console); Clear gives 0.
+- **sprinkled-blade, same origin (3001) and cross-origin (3000 to 3001):** 1
+  item / $19.99, the unknown command shown as an error, Clear to $0.00;
+  cross-origin reads `cartState` on load. Three POSTs each.
+- **vapor-sfc:** two adds, "In cart: 2 items"; the invalid product shows
+  "Recent errors (1): Invalid product id".
+- **vapor-island-cart:** one island's add reaches the other (Items 2,
+  $7.00); Undo 1 / $4.00; Redo 2 / $7.00.
+- **exo-astro:** two clicks before hydration buffered and replayed
+  ("Hydrated - buffered clicks were replayed"); Details opens the note,
+  "Coffee added. 2 item(s), $8.00".
+- After the dependency update (36.F61.9) the three apps were built again and
+  `check:example` passed.
+
+#### 36.F61.8 The Laravel demo end to end on laravel/framework 13.45.0
+
+- `setup.sh` into the scratchpad: Laravel Framework 13.45.0, PHP 8.5.13,
+  Composer 2.9.7, 13.8 s, exit 0; the repository tree stayed clean.
+  `php artisan serve` on 127.0.0.1:8010, titles checked first.
+- `/cart` (core IIFE): four Coffee adds, 4 / $16.00; Coffee and Tea, 2 /
+  $7.00, "Tea added. 2 item(s)."; quantity 0 refused by Laravel's validation,
+  "The qty field must be at least 1." (422); Remove, "Unknown command:
+  cartRemove" (404); Clear, 0, "Cart cleared.". No page error; the console
+  line is Chromium's note on the 404.
+- `/widget` (elements IIFE): two clicks inside `defineWidget`'s shadow root
+  reached both listeners: Alpine read Items 1, 2 and Last added Coffee from
+  its own fields; the plain listener logged "cart-added -> count 1 (Coffee)"
+  and "count 2". Vue from jsDelivr, `vue@3.6.0-rc.18`
+  `vue.runtime-with-vapor.esm-browser.prod.js`, the stamped version; Alpine 3.
+  No error.
+- Not run: the old-page flow, and `scripts/verify-contract.mjs` (no
+  `pact-verifier` here). The floor moves to 13.45.0, which still asks PHP
+  ^8.3; the README's footnote cites this run.
+
+#### 36.F61.9 Dependencies
+
+Every dev range raised to the version tested: Biome 2.6.10 (and
+`biome.json`'s schema), rolldown 1.4.0, Vite 8.4.1, `@vitejs/plugin-vue` 6.1.1,
+Playwright 1.65.2, undici 8.14.1, Astro 7.4.14. Vite and Astro keep their
+own rolldown `~1.3.4`. Vite 8.4.1 builds `dist` byte for byte as 8.4.0 did
+(every file compared). `npm update --workspaces` moved the lock but not
+Biome or rolldown at the root; installed by name.
+
+#### 36.F61.10 Bytes, by change (IIFE raw / brotli)
+
+| change | full | core | elements |
+| --- | --- | --- | --- |
+| `attach()` | +20 / +23 | +20 / +29 | +20 / +6 |
+| form ids | +36 / +1 | 0 | +36 / +80 |
+| `data-vc-show` | +103 / +26 | +103 / -30 | +103 / -33 |
+| budgets now | 99,517 / 30,836 | 72,058 / 22,440 | 74,543 / 23,199 |
+
+#### 36.F61.11 Harness notes
+
+- Probes ran from temporary copies under `tests/`, removed after, until the
+  last one, which ran through `vitest.probes.config.ts`, the config made for
+  them. The copies never reached a commit.
+- A single-file coverage run overwrote the coverage summary, and
+  `docs:stamp` read it before the full run replaced it; `lint:check` caught
+  the stale markers, restamped.
+- Stopping the servers with `pkill -f` matched the shell running it; they
+  were stopped by the PID owning each port.
+- **Open.** (1) The tickets lead (`lead-tickets`), a timing on V8 14.6
+  when Node 26 is here. (2) #16400 under a `deep: true` store watch. (3) The
+  Laravel old-page flow and the contract check. (4) `getCurrentApp()`, still
+  no use here.
+
 ## 37. Release notes as first written, v0.1.0 to v1.26.0 (moved from CHANGELOG.md, 2026-10-28)
 
 Each release note below is the text CHANGELOG.md carried until 2026-10-28, moved here verbatim, with its headings one level down. CHANGELOG.md now keeps one line per change for these releases, in the shape of v1.27.0 and later, and points here for the rest: the mechanism, the measurements, the tests and the story of each fix. A stamp marker in this text is pinned to its own release (`vc:name@1.18`), so it keeps the number that was true then.

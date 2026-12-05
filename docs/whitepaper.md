@@ -1995,7 +1995,7 @@ the bus, normalized entity storage. The wall held every time.
 That wall still holds with `vapor-chamber/store` shipped: the store owns state,
 the bus does not, and a store's actions reach it only as dispatches.
 
-### B. The Vue 3.6 alignment log, beta.8 to rc.17 (was section 9.2)
+### B. The Vue 3.6 alignment log, beta.8 to rc.18 (was section 9.2)
 
 
 Every Vue 3.6 release gets an alignment cycle. Read each commit at source and
@@ -2045,7 +2045,8 @@ assumptions is what surfaced them.
 | rc.14 (Oct 30) | 30 commits, 30 in full | no code change needed, eight tests rc.14 makes pass, a module-by-module reading found two defects of ours | 4850 + 45 | 29.8 / 21.7 / 22.4 |
 | rc.15 (Nov 12) | 104 commits, 104 in full | two regressions of ours from #16108 fixed, four tests rc.15 moves, a module-by-module reading found fifteen defects of ours, and five more proved by failing tests | 4952 + 55 | 30.0 / 21.8 / 22.6 |
 | rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | 4966 + 55 | 30.0 / 21.9 / 22.5 |
-| rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | <!-- vc:testsAll -->5000+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
+| rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | 5000+ + 50+ | 30.1 / 21.9 / 22.7 |
+| rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | <!-- vc:testsAll -->5000+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
@@ -4463,10 +4464,66 @@ the V8 flag defaults and shapes V8-RULES rests on read as recorded at
 rc.15.
 
 **Still watching.** Form ids through `useId()` under SSR (`src/form.ts`'s
-module counter), with the owner; `getCurrentApp()`, which nothing here needs while `inject`
+module counter), with the owner (fixed at rc.18); `getCurrentApp()`, which nothing here needs while `inject`
 already prefers a `runWithContext` app.
 
 The cycle record is docs/rc-alignment-log.md, section 36.F60.
+
+---
+
+#### rc.18 (Dec 4): Vue's fixes read as ours
+
+**Landed.** 96 commits in `v3.6.0-rc.17..v3.6.0-rc.18`, every diff read
+(one missed by a file glob, then read). The weight is runtime-vapor
+hydration of `v-show` and transition roots (`#16546`, `#16548`,
+`#16564`-`#16566`), `useId` in Vapor (`#16506`, `#16541`), and
+reactivity: a scope's first cleanup allocated as `[fn]` (`#16499`) and a
+computed linked to a scope once (`#16507`). The peer range narrows to
+`>=3.5.45 || >=3.6.0-rc.18`. The suites passed on rc.18 before any change.
+
+**Decided: Vue's bug fixes are a reading list for our own code.** Each
+fix names a shape; three of ours had it, each red through the public API
+first and green after:
+
+- **A cleanup called without asking if it is one** (`#16557`). A plugin's
+  `attach()` return was called at uninstall whatever it was; now only a
+  function.
+- **The same id on the server and the client** (`#16506`). A form's DOM
+  ids came from a module counter, so a server's second request rendered ids
+  the client's first render did not, and an error announced later pointed
+  at an id the page lacked. A form made in a component's setup now takes
+  `useId()`. This was rc.17's open item.
+- **A display lost when shown** (`#16565`). `data-vc-show` set `hidden`
+  only, which any author `display` rule outranks: the element stayed
+  visible. It now writes the inline display as `v-show` does, keeping the
+  element's own.
+
+**Expected, then found.** Two of Vue's fixes change what this library's
+users see, and are pinned so a later release cannot undo them unnoticed:
+the router composables read inside a scope now hold one link each, where
+rc.17 grew three to 93 over 30 navigations (`#16507`); and hydrating an
+`appear` transition whose root `v-show` hides no longer runs the bridge's
+enter commands for an invisible element (`#16564`).
+
+**Contacts that are pass-through.** `v-model`'s earlier initial value
+(`#16545`): the command directive reads a control's value when it is
+used, never at mount. The dynamic event fixes (`#16559`, `#16523`,
+`#16522`): nothing here binds `@[name]`. No new way to wire to Vapor;
+`#16497` makes a hand-wired app 0.3 KB smaller.
+
+**Measured.** `ab:vue` against rc.17: a scope's create and dispose 0.858x,
+-8.9 ns in five runs of five, which every composable's cleanup here takes;
+`shallowRef` writes moved under the action band, and `ref.ts` is
+identical between the two, so nothing is credited. The same allocation
+change in our own `_stepped` was timed on the owner's go and counted in no
+row, so it stays a lead. The defects cost +20, +36 and +103 bytes raw on
+the IIFEs. The examples and the Laravel demo ran end to end on rc.18. Node
+26 was not available this cycle; the shapes are V8 13.6's.
+
+**Still watching.** The tickets lead on V8 14.6; `#16400` under a deep
+store watch; `getCurrentApp()`, which nothing here needs.
+
+The cycle record is docs/rc-alignment-log.md, section 36.F61.
 
 ---
 
