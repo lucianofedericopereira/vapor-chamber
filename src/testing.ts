@@ -320,7 +320,7 @@ export function createTestBus(opts: { passthroughHandlers?: boolean; transport?:
     place();
     return () => {
       const i = plugins.indexOf(plugin);
-      if (i !== -1) { plugins.splice(i, 1); place(); detach?.(); }
+      if (i !== -1) { plugins.splice(i, 1); place(); if (typeof detach === 'function') detach(); }
     };
   }
 

@@ -953,7 +953,8 @@ const BUDGETS = {
   // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-21, 98,935/30,680. Lowered to measured.
   // Then log 36.F60.15 (four store defects: one seed marker, a coalesced write landed at $dispose and before a late saved read, the undo ring rebased onto a late saved state, its steps marked when a state came from outside): +428/+106. 99,363/30,786. Raised to measured.
   // Then log 36.F60.16 (a refused write goes back after a later one was confirmed: the rollback reads the ring's `fact`, no `_appliedRemotely` import): -5/0. 99,358/30,786. Raw lowered to measured.
-  'vapor-chamber.iife.min.js':          { rawMax: 99_358, brotliMax: 30_786 },
+  // Then log 36.F61 (a plugin's attach() return runs at uninstall only when it is a function: a `typeof` at the remover, vuejs/core#16557's shape): +20/+23. 99,378/30,809. Raised to measured.
+  'vapor-chamber.iife.min.js':          { rawMax: 99_378, brotliMax: 30_809 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1103,7 +1104,8 @@ const BUDGETS = {
   // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-102, 71,559/22,288. Lowered to measured.
   // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+161. 71,937/22,449. Raised to measured.
   // Then log 36.F60.16 (see the full IIFE's note): -2/-8. 71,935/22,441. Lowered to measured.
-  'vapor-chamber-core.iife.min.js':     { rawMax: 71_935, brotliMax: 22_441 },
+  // Then log 36.F61 (see the full IIFE's note): +20/+29. 71,955/22,470. Raised to measured.
+  'vapor-chamber-core.iife.min.js':     { rawMax: 71_955, brotliMax: 22_470 },
   // Then the bundler alone (rolldown 1.2.12 -> 1.2.15 with vite 8.3.5, no source changed): elements brotli 22,542 -> 22,581 (+39), raw 72,256 -> 72,208. Raised to measured. Full and core moved down and stay under.
   // Then log 36.F41, `store.$ready` (see the full IIFE's note): 72,321/22,634. Raised to measured.
   // Then log 36.F42 (B4, see the full IIFE's note): 72,636/22,719. Raised to measured.
@@ -1122,7 +1124,8 @@ const BUDGETS = {
   // Then log 36.F60 (Vite 8.3.8 -> 8.4.0, rolldown 1.2.19 -> 1.3.x; no src change): -4/-30, 74,008/23,038. Lowered to measured.
   // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+115. 74,386/23,153. Raised to measured.
   // Then log 36.F60.16 (see the full IIFE's note): -2/-7. 74,384/23,146. Lowered to measured.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 74_384, brotliMax: 23_146 },
+  // Then log 36.F61 (see the full IIFE's note): +20/+6. 74,404/23,152. Raised to measured.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 74_404, brotliMax: 23_152 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };

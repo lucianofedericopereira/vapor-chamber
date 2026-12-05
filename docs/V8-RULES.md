@@ -246,6 +246,14 @@ measured and recorded.
   (`src/ssr.ts`), a store's `persist` (`src/store-persist.ts`), the store's JSON comparison
   (`src/store-base.ts`), `testing.ts` and `mcp.ts`. Which of their values hold a `dict()`, and
   what the attempt costs, is not measured.[^json]
+- **An empty array's first push.** On V8 13.6 (Node 24.23.0), `[]` followed by one `push` holds a
+  17-slot backing store, and `[x]` holds 1, on the same map (`%DebugPrint`, `%HaveSameMap`).
+  `_stepped` in `src/command-bus.ts` builds its tickets as `(tickets ??= []).push(t)`, per dispatch
+  on a bus whose `cache`, `circuitBreaker`, `idempotent` or `supersede` hands a ticket. `[t]` for
+  the first one is the smaller store for one ticket, and two allocations (`[1]`, then `[19]`) for
+  two. Vue 3.6.0-rc.18 made the same change for a scope's first cleanup (vuejs/core#16499), which
+  `ab:vue`'s `effectScope + onScopeDispose` row times. Not timed; read again on V8 14.6 before it
+  is.[^tickets]
 
 [^consumer-build]: Every A/B has been built this way since the 1.26 evaluation, where a harness on Node's CommonJS Vue read a false 1.2x.
 
@@ -264,3 +272,4 @@ measured and recorded.
 [^box]: 2026-10-06, v1.27, read off the printed code.
 
 [^json]: Read 2026-10-14 in V8 13.6, as Node 24.21.0 ships it. `Object.create(null)` and a `{ __proto__: null }` literal both get a dictionary map. `JSON.stringify` serializes a dictionary-mode object on its slow path, which collects its keys into a list and then looks each one up. V8's newer fast `JSON.stringify` runs only with no replacer and no indent, behind a flag off by default in 13.6. Source, under https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/: json/json-stringifier.cc 547-551, 726-752, 950-954, 1317-1334, 1401-1429 and 3466-3470, builtins/builtins-object-gen.cc 1269-1276, runtime/runtime-literals.cc 382-387, flags/flag-definitions.h 758. Read again 2026-11-12 in V8 14.6, as Node 26.13.0 ships it. Both null-prototype forms still get the dictionary map. The fast `JSON.stringify` is on by default now, still only with no replacer and no indent, so `keyTextFor` stays on the slow path. An object takes the fast path only with fast properties and `Object.prototype` as its prototype, so a `dict()` never does. A value that fails the fast path anywhere restarts the whole call on the slow path. Source, under https://github.com/nodejs/node/blob/v26.13.0/deps/v8/src/: flags/flag-definitions.h 867, json/json-stringifier.cc 2357-2373, 2765-2771, 3517-3522, 3581-3587 and 3595-3604, builtins/builtins-object-gen.cc 1273, runtime/runtime-literals.cc 382-396.
+[^tickets]: 2026-12-05, log 36.F61, decisions 2026-12-05. The A and B builds exist; the bytes are +10 raw on each IIFE, brotli -29 to +24, the root entry unchanged.

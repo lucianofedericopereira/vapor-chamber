@@ -18,7 +18,7 @@ What it needs:
 - **Node <!-- vc:nodeEngines -->>=24.5.0<!-- /vc:nodeEngines -->.** CI runs
   <!-- vc:nodeVersion -->26.13.0<!-- /vc:nodeVersion --> and a pinned Node 24 (`.github/workflows/ci.yml`).
 - **Vue is an optional peer:** 3.5 or later for the composables,
-  <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned --> or later for the full Vapor surface. The core bus runs with no Vue.
+  <!-- vc:vueAligned -->3.6.0-rc.18<!-- /vc:vueAligned --> or later for the full Vapor surface. The core bus runs with no Vue.
 - **Vite 5+ and `@vitejs/plugin-vue` 5+** only for the `vapor-chamber/vite` plugins (HMR,
   `vaporChamberWire()`) and Vapor SFC support.
 - **ESM only**, no CJS build. Node `import`, bundlers and `<script type="module">` all work.
@@ -132,7 +132,7 @@ It wires `createVaporApp`, `defineVaporComponent` and `defineVaporAsyncComponent
 [^vapor-wiring]: Re-measured on every run with Vue bundled. The Vapor wiring table in [docs/BUNDLE-SIZES.md](../BUNDLE-SIZES.md) has it. The whitepaper's rc.6 row has the measurement on the `examples/apps/vapor-sfc` app that decided the split.
 
 `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw)
-and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->79.6<!-- /vc:sizeVaporInteropRaw --> KB raw, the whole VDOM interop renderer) are left out on
+and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->81.6<!-- /vc:sizeVaporInteropRaw --> KB raw, the whole VDOM interop renderer) are left out on
 purpose, because a static import stays in the bundle whether the app calls it or not. If you use
 either, one line adds it, merged with what the entry already wired:
 

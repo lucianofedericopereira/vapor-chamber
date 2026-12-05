@@ -358,7 +358,7 @@ Delays pass `max: MAX_TIMEOUT_MS`.
 
 ### createAsyncCommandBus
 
-**Function** - [src/command-bus.ts:3732](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3732)
+**Function** - [src/command-bus.ts:3738](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3738)
 
 ```ts
 createAsyncCommandBus<M extends CommandMap = CommandMap>(options?: AsyncCommandBusOptions) => AsyncCommandBus<M>
@@ -499,7 +499,7 @@ tabSync.dispose() // on unmount
 
 ### createCommandBus
 
-**Function** - [src/command-bus.ts:2848](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L2848)
+**Function** - [src/command-bus.ts:2854](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L2854)
 
 ```ts
 createCommandBus<M extends CommandMap = CommandMap>(options?: CommandBusOptions) => CommandBus<M>
@@ -1289,7 +1289,7 @@ defineChamberStore('cart', { state, reducers, persist: saveTo({ key: 'vc:cart', 
 
 ### inspectBus
 
-**Function** - [src/command-bus.ts:3955](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3955)
+**Function** - [src/command-bus.ts:3961](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3961)
 
 ```ts
 inspectBus(bus: BaseBus) => BusInspection
@@ -1794,7 +1794,7 @@ toTools(schema: BusSchema, provider?: "anthropic" | "openai") => AnthropicTool[]
 
 ### unsealBus
 
-**Function** - [src/command-bus.ts:3793](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3793)
+**Function** - [src/command-bus.ts:3799](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3799)
 
 ```ts
 unsealBus(bus: BaseBus) => void
@@ -2877,7 +2877,7 @@ if (result.error instanceof BusError) {
 
 ### BusInspection
 
-**Type alias** - [src/command-bus.ts:3883](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3883)
+**Type alias** - [src/command-bus.ts:3889](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3889)
 
 ```ts
 export type BusInspection = {
@@ -4211,7 +4211,7 @@ saved state when it lands, and a rejection warns as a throw does.
 
 ### PluginInspection
 
-**Type alias** - [src/command-bus.ts:3913](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3913)
+**Type alias** - [src/command-bus.ts:3919](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3919)
 
 ```ts
 export type PluginInspection = {

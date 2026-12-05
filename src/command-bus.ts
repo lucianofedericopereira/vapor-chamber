@@ -2569,7 +2569,13 @@ function usePlugin(s: SyncState | AsyncState, plugin: PluginParts, bus: BaseBus)
     if (steps) s.steps = _stepsOf(s.plugins);
   };
   place();
-  return () => { const i = s.plugins.indexOf(plugin); if (i !== -1) { s.plugins.splice(i, 1); place(); detach?.(); } };
+  // Only a function is a cleanup: a plain-JS attach can return a value by
+  // accident, and calling it threw after the plugin was out (vuejs/core#16557
+  // is the same shape for a directive; tests/plugin-attach-return.test.ts).
+  // Every bus pays it: +32 raw / +11 brotli on the core ESM. `detach?.call?.(null)`
+  // was measured -10 raw but +22 brotli there, and runs an object's own `call`:
+  // declined (log 36.F61).
+  return () => { const i = s.plugins.indexOf(plugin); if (i !== -1) { s.plugins.splice(i, 1); place(); if (typeof detach === 'function') detach(); } };
 }
 
 /** The sync bus's work behind the action's steps (PluginParts.reuse). */
