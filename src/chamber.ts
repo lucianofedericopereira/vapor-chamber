@@ -22,11 +22,10 @@
  * CHANGELOG.md.
  */
 
-import { _wireComponentId } from './component-id';
 import { DEV } from './dev';
 import { _report } from './report';
 import { disposeAll, _pastSeal, _isAsyncBus, _mayReject, _errResult, _scoped, type ScopeOptions, type BaseBus, type CommandBus,type Command, type CommandResult, type CommandMap, type TargetOf, type PayloadOf, type ResultOf, type Handler, type PluginParts, type RegisterOptions, type Listener } from './command-bus';
-import { configureSignal, signal } from './signal';
+import { _wireComponentId, configureSignal, signal } from './signal';
 import { createLedger, recordOn } from './ledger';
 import { countOption } from './bounds';
 import { commandState, type CommandState, type CommandStateOptions } from './command-state';
@@ -206,7 +205,7 @@ function applyVueModule(vue: any): void {
   if (typeof vue.onDeactivated === 'function') {
     _vueOnDeactivated = vue.onDeactivated;
   }
-  // Vue 3.5+: a component's id, for code that never imports Vue (src/component-id.ts).
+  // Vue 3.5+: a component's id, for code that never imports Vue (src/signal.ts, _wireComponentId).
   if (typeof vue.useId === 'function') _wireComponentId(() => _vueHasInjectionContext?.() === true, vue.useId);
 
   // Vue 3.6+ Vapor detection

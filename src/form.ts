@@ -26,9 +26,8 @@
  * form.reset();          // restores initial field values
  */
 
-import { _componentId } from './component-id';
 import { dict } from './dict';
-import { signal } from './signal';
+import { _componentId, signal } from './signal';
 import type { Signal, CreateSignal } from './signal';
 import { createCommandBus } from './command-bus';
 import type { CommandBus, PluginParts } from './command-bus';

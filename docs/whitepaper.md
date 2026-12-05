@@ -4516,8 +4516,10 @@ used, never at mount. The dynamic event fixes (`#16559`, `#16523`,
 `shallowRef` writes moved under the action band, and `ref.ts` is
 identical between the two, so nothing is credited. The same allocation
 change in our own `_stepped` was timed on the owner's go and counted in no
-row, so it stays a lead. The defects cost +20, +36 and +103 bytes raw on
-the IIFEs. The examples and the Laravel demo ran end to end on rc.18. Node
+row, so it stays a lead. Measured as a consumer ships them, the fixes cost
+`createFormBus` alone 102 bytes and a `bindDisplay` page 103, raw; the form
+ids first cost a forms consumer 1.6 KB, because their slot was chunked with
+the Vue detection, and were fixed before release. The examples and the Laravel demo ran end to end on rc.18. Node
 26 was not available this cycle; the shapes are V8 13.6's.
 
 **Still watching.** The tickets lead on V8 14.6; `#16400` under a deep

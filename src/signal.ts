@@ -81,3 +81,32 @@ export function configureSignal(fn: CreateSignal): void {
 }
 
 export const signal: CreateSignal = <T>(initial: T) => _signalFn(initial);
+
+/*
+ * Vue's `useId()` for code that never imports Vue: a slot `configureVue` fills
+ * (chamber.ts, applyVueModule) and `src/form.ts` reads. Inside a component's
+ * setup it answers the component's id, the same on the server and on the
+ * client's first render; anywhere else, or with no Vue wired, `undefined`, and
+ * the form keeps its counter (tests/form-ids-ssr.test.ts). The setup test is
+ * the KeepAlive guard's: `useId()` outside a component warns, and
+ * `hasInjectionContext()` alone is also true in `app.runWithContext()`.
+ *
+ * Here, not in a module of its own: every entry that reaches form.ts reaches
+ * chamber.ts, so a module both import is chunked into chamber.js, and a form
+ * then ships chamber.ts's top level (+1,612 raw / +490 brotli, log 36.F61;
+ * tests/esm-treeshake.test.ts). signal.js is its own chunk, which form.ts
+ * already imports.
+ */
+let _inSetup: (() => boolean) | null = null;
+let _useId: (() => string | undefined) | null = null;
+
+/** @internal Wired by configureVue: the setup test and Vue's useId. */
+export function _wireComponentId(inSetup: () => boolean, useId: () => string | undefined): void {
+  _inSetup = inSetup;
+  _useId = useId;
+}
+
+/** @internal The current component's `useId()`, or `undefined` outside a setup or without Vue. */
+export function _componentId(): string | undefined {
+  return _useId !== null && _inSetup!() ? _useId() : undefined;
+}

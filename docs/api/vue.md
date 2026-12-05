@@ -23,7 +23,7 @@ Also exports everything from [`vapor-chamber`](index.md), documented there.
 
 ### configureVue
 
-**Function** - [src/chamber.ts:297](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L297)
+**Function** - [src/chamber.ts:296](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L296)
 
 ```ts
 configureVue(vue: object) => void
@@ -78,7 +78,7 @@ Idempotent.
 
 ### isVaporAvailable
 
-**Function** - [src/chamber.ts:608](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L608)
+**Function** - [src/chamber.ts:607](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L607)
 
 ```ts
 isVaporAvailable() => boolean
@@ -88,7 +88,7 @@ Returns true if Vue 3.6+ with Vapor mode support is detected.
 
 ### untracked
 
-**Function** - [src/chamber.ts:361](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L361)
+**Function** - [src/chamber.ts:360](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L360)
 
 ```ts
 untracked<T>(fn: () => T) => T
@@ -117,7 +117,7 @@ suspending tracking around callbacks - this is that idea at the bus edge.
 
 ### useCommand
 
-**Function** - [src/chamber.ts:989](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L989)
+**Function** - [src/chamber.ts:988](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L988)
 
 ```ts
 useCommand<B extends BaseBus = CommandBus<CommandMap>, D extends number | undefined = undefined, T extends number | undefined = undefined>(options?: BusOption<B> & PaceOption<D, T>) => { dispatch: <A extends keyof SharedCommandMap & string>(action: A, target: TargetOf<SharedCommandMap, A>, payload?: PayloadOf<SharedCommandMap, A>) => PacedOn<B, CommandResult<ResultOf<SharedCommandMap, A>>, D, T>; pending: <A extends keyof SharedCommandMap & string>(action: A, target?: TargetOf<SharedCommandMap, A>) => Readonly<Signal<boolean>>; register: <A extends keyof SharedCommandMap & string>(action: A, handler: (cmd: Command<A, TargetOf<SharedCommandMap, A>, PayloadOf<SharedCommandMap, A>>) => ResultOf<SharedCommandMap, A> | Promise<ResultOf<SharedCommandMap, A>>, opts?: RegisterOptions) => () => void; on: (pattern: string, listener: (cmd: Command, result: CommandResult) => void) => () => void; emit: (event: string, data?: any) => void; dispose: () => void; }
@@ -145,7 +145,7 @@ dispatch('cartAdd', { id: product.id });
 
 ### useCommandError
 
-**Function** - [src/chamber.ts:1392](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1392)
+**Function** - [src/chamber.ts:1391](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1391)
 
 ```ts
 useCommandError(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { errors: Signal<{ cmd: Command; error: Error; timestamp: number; }[]>; latestError: Signal<Error | null>; clearErrors: () => void; dispose: () => void; }
@@ -165,7 +165,7 @@ const { latestError } = useCommandError({ actions: ['cart*'] })
 
 ### useCommandGroup
 
-**Function** - [src/chamber.ts:1255](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1255)
+**Function** - [src/chamber.ts:1254](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1254)
 
 ```ts
 useCommandGroup<B extends BaseBus = CommandBus<CommandMap>>(namespace: string, options?: BusOption<B>) => { dispatch: (action: string, target: any, payload?: any) => ResultOn<B>; query: (action: string, target: any, payload?: any) => ResultOn<B>; emit: (event: string, data?: any) => void; register: (action: string, handler: Handler, opts?: RegisterOptions) => () => void; use: (plugin: PluginParts) => () => void; on: (pattern: string, listener: Listener) => () => void; namespace: string; dispose: () => void; }
@@ -191,7 +191,7 @@ orders.dispatch('cancel', { id }) // dispatches 'ordersCancel'
 
 ### useCommandHistory
 
-**Function** - [src/chamber.ts:1133](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1133)
+**Function** - [src/chamber.ts:1132](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1132)
 
 ```ts
 useCommandHistory(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { past: Signal<readonly Command[]>; future: Signal<readonly Command[]>; canUndo: Signal<boolean>; canRedo: Signal<boolean>; undo: () => Command | undefined; redo: () => Command | undefined; clear: () => void; dispose: () => void; }
@@ -204,7 +204,7 @@ Undo dispatches `<action>$undo`, which runs the inverse registered via register(
 
 ### useCommandQuery
 
-**Function** - [src/chamber.ts:1215](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1215)
+**Function** - [src/chamber.ts:1214](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1214)
 
 ```ts
 useCommandQuery<B extends BaseBus = CommandBus<CommandMap>>(options?: BusOption<B>) => { query: (action: string, target: any, payload?: any) => ResultOn<B>; data: Signal<any>; loading: Signal<boolean>; }
@@ -229,7 +229,7 @@ const result = query('getUser', { id: 42 });
 
 ### useSharedCommandState
 
-**Function** - [src/chamber.ts:1117](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1117)
+**Function** - [src/chamber.ts:1116](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1116)
 
 ```ts
 useSharedCommandState<B extends BaseBus = CommandBus<CommandMap>>(options?: UseSharedCommandStateOptions<B>) => CommandState
@@ -250,7 +250,7 @@ const saving = pending('cartAdd', { id: product.id });
 
 ### waitForVueDetection
 
-**Function** - [src/chamber.ts:592](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L592)
+**Function** - [src/chamber.ts:591](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L591)
 
 ```ts
 waitForVueDetection() => Promise<void>

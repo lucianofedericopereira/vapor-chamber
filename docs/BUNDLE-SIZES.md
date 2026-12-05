@@ -29,12 +29,12 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | export | min KB | brotli KB | first load KB | on demand KB |
 |---|--:|--:|--:|--:|
 | `.` | 171.1 | 49.1 | 49.1 | - |
-| `./vue` | 171.6 | 49.2 | 49.2 | - |
+| `./vue` | 171.6 | 49.3 | 49.3 | - |
 | `./vapor` | 171.9 | 49.3 | 49.3 | - |
 | `./transports` | 35.1 | 12.1 | 12.1 | - |
 | `./directives` | 28.7 | 9.0 | 9.0 | - |
 | `./vite` | 6.1 | 2.5 | 2.5 | - |
-| `./vitest` | 182.6 | 52.5 | 4.0 | 49.1 |
+| `./vitest` | 182.6 | 52.6 | 4.0 | 49.1 |
 | `./vitest/pure` | 9.0 | 3.1 | 3.1 | - |
 | `./vitest/mcp` | 42.8 | 13.9 | 13.9 | - |
 | `./transitions` | 23.1 | 7.3 | 7.3 | - |
@@ -74,10 +74,10 @@ The split was decided on the same measurement taken on the vapor-sfc example at 
 
 | step (rows after the first are deltas) | min KB | brotli KB |
 |---|--:|--:|
-| `Vapor wiring: hand-wired createVaporApp` | 50.0 | 17.1 |
+| `Vapor wiring: hand-wired createVaporApp` | 50.0 | 17.0 |
 | `vapor-chamber/vapor over that` | 4.4 | 1.4 |
 | `+ defineVaporCustomElement` | 6.9 | 1.9 |
-| `+ vaporInteropPlugin` | 81.6 | 25.8 |
+| `+ vaporInteropPlugin` | 81.6 | 25.9 |
 
 ## For comparison
 

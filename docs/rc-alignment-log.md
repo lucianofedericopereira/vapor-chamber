@@ -21711,10 +21711,14 @@ make it a local repo"), so it was committed as the baseline (b035b05) and
   imports no Vue. It needs no rc.18 fix for this shape: the Vapor hydration
   case also passes with rc.17 as the client (probe
   `.probes/form-ids-vapor-rc17.test.ts`), and `useId` is in Vue 3.5.
-- **Who pays.** A forms-only consumer nothing (the snippet stays 21.6 / 6.8
-  KB); the root, `./vue` and `./vapor` +0.2 raw KB, up to +0.1 brotli; the
-  elements and full IIFEs +36 raw (+80 / +1 brotli); the core IIFE carries
-  no Vue wiring and is unchanged. Creation only: no A/B.
+- **Who pays (corrected in 36.F61.12).** As first written: "a forms-only
+  consumer nothing (the snippet stays 21.6 / 6.8 KB)". Wrong: that snippet,
+  form-validation.ts, uses `validator`, never `createFormBus`, and the slot
+  had been chunked into chamber.js, so `createFormBus` alone shipped
+  chamber.ts's top level, +1,612 raw / +490 brotli. With the slot in
+  signal.ts: `createFormBus` alone +102 / +35, in a Vue app +207 / +55, in a
+  Vapor app +219 / +109; `createCommandBus` alone 0. The IIFEs +36 raw (the
+  core 0). Creation only: no A/B.
 
 #### 36.F61.3 `data-vc-show` past an author display rule
 
@@ -21737,7 +21741,9 @@ make it a local repo"), so it was committed as the baseline (b035b05) and
   +26 (full), -30 (core), -33 (elements). Who pays: a `bindDisplay` consumer
   (the root, `./vue`, `./vapor`, the IIFEs, the Filament snippet, +0.1 raw
   KB); a consumer without it nothing (`page-bindings.js` is its own chunk).
-  A field-write path that already writes the DOM: no A/B.
+  A field-write path that already writes the DOM: no A/B. The squeeze was
+  first decided on IIFE bytes; step 9 says consumer bundles decide, and they
+  agree (36.F61.12): the example consumers +103 against the first form's +151.
 
 #### 36.F61.4 Improved through Vue, pinned
 
@@ -21893,6 +21899,55 @@ Biome or rolldown at the root; installed by name.
   when Node 26 is here. (2) #16400 under a `deep: true` store watch. (3) The
   Laravel old-page flow and the contract check. (4) `getCurrentApp()`, still
   no use here.
+
+#### 36.F61.12 TESTING_PROCEDURE read again (owner: "did you read test procedure")
+
+Read at the start of the cycle and not again after the context was
+summarized. Read again in full, against what this cycle did and said:
+
+- **Step 8, broken in a report.** After the gate, the tickets lead was
+  proposed for a rerun "on a quieter machine". Step 8: "A 'no result' stays
+  a no result. Never re-run a row for a quieter machine." Withdrawn; the
+  lead stays a no result. A V8 14.6 timing would be a new question on a new
+  engine, not that rerun.
+- **Step 3, a deviation.** The tickets arms' base was 8b394fd on `rc18`, not
+  `main` (b035b05). The arms differed in the tickets line only (compared
+  first), so the reading stands; the step was not followed.
+- **Step 9, not followed, and it hid a regression.** The byte calls were
+  made on IIFE builds, which "never decide a design", and the "forms-only"
+  figure came from a snippet that does not use forms. Redone: arms built by
+  `ab:dists` from commits (the rejected `data-vc-show` form as throwaway
+  commit eee2e84, branch `probe-show-first`), each made a package root
+  (`package.json` beside `dist`, so `sideEffects` applies), consumer
+  bundles by Vite production as scripts/measure-size.mjs builds them
+  (`.probes/consumer-bytes.mjs`). Harness first: the tree-shake test's
+  Blade consumer reads 42,621 / 13,728, under its 13,788 ceiling. Raw /
+  brotli bytes against the commit before each change:
+
+  | consumer | form ids as landed (c077f0e) | slot in signal.ts | data-vc-show first form (eee2e84) | final (49a0faa) |
+  | --- | --- | --- | --- | --- |
+  | `createCommandBus` alone (core) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+  | `createFormBus` alone | **+1,612 / +490** | +102 / +35 | 0 / 0 | 0 / 0 |
+  | `createFormBus`, `vapor-chamber/vue` | +211 / +71 | +207 / +55 | 0 / 0 | 0 / 0 |
+  | `createFormBus`, `vapor-chamber/vapor` | +219 / +88 | +219 / +109 | 0 / 0 | 0 / 0 |
+  | pattern-5-filament's imports | +2 / -50 | | +151 / +106 | +103 / +76 |
+  | router-demo's imports | 0 / +53 | | +151 / +31 | +103 / -5 |
+
+- **The regression (VERIFIED).** `src/component-id.ts` was imported by
+  chamber.ts and form.ts, and every entry that reaches form.ts reaches
+  chamber.ts, so Rolldown put it in chamber.js: form.ts's chunk imported
+  chamber.js, and a `createFormBus` consumer kept chamber.ts's top level
+  (`probeVue`, `applyVueModule`). tests/esm-treeshake.test.ts gains "a
+  createFormBus consumer carries nothing of chamber.ts", red on c077f0e
+  (four chamber.ts names leaked), green with the slot moved into signal.ts,
+  a chunk form.ts already imports. The IIFEs are byte-identical either way.
+  It landed on `main` with the cycle and is fixed before any release.
+- **Step 10.** Probes ran from copies under `tests/` until the last
+  (36.F61.11); `vitest.probes.config.ts` is the place.
+- **Steps 1, 2, 4-8, 11-13 for the tickets A/B** were followed (36.F61.5):
+  paths named, shapes from the outbox example, control and async control,
+  self-checking workload, smoke and pilot, one row per job at K=10 and two
+  lengths, verdicts as counted, workload committed.
 
 ## 37. Release notes as first written, v0.1.0 to v1.26.0 (moved from CHANGELOG.md, 2026-10-28)
 
