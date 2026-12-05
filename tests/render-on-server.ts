@@ -4,11 +4,12 @@
  * The server half imports `vue` (node entry) and `@vue/server-renderer`, the graph the renderer resolves; the client half of a fixture uses the with-vapor browser dist. Only the string crosses, because two separately imported Vue dists have disconnected instances.
  * The generated SSR module's imports are parsed, not listed: the helpers needed depend on the template.
  * `vapor` is the compiler's own switch, as a Vapor SFC's server build sets it: a `v-if` chain marks its branch only under it.
+ * `setup`, when given, is the component's setup: what it returns joins `ctx` in the template, and Vue's per-component APIs (`useId`) answer inside it.
  */
 
 import { createDirectivePlugin } from '../src/directives';
 
-export async function renderOnTheServer(source: string, ctx: Record<string, unknown>, vapor = false): Promise<string> {
+export async function renderOnTheServer(source: string, ctx: Record<string, unknown>, vapor = false, setup?: () => Record<string, unknown>): Promise<string> {
   const vnode: Record<string, unknown> = await import('vue');
   const sr: Record<string, unknown> = await import('@vue/server-renderer');
   const { compileTemplate } = await import('vue/compiler-sfc');
@@ -36,6 +37,7 @@ export async function renderOnTheServer(source: string, ctx: Record<string, unkn
   const app = (vnode.createSSRApp as (o: unknown) => { use: (p: unknown) => void })({
     ssrRender,
     data: () => ({ ...ctx }),
+    setup,
   });
   app.use(createDirectivePlugin());
   return (sr.renderToString as (a: unknown) => Promise<string>)(app);

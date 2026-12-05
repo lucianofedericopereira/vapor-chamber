@@ -27,7 +27,9 @@ it could exclude before it is built (see "Definition of done" below). The open i
   passes the hint's id in place of a static `aria-describedby`:
   `v-bind="form.aria('email', 'email-hint')"`. The hint stays named, and the error's id follows
   it while the error shows. A render that binds it follows the error, in both
-  renderers.[^form-render]
+  renderers.[^form-render] A form created in a component's setup takes its ids from Vue's
+  `useId()`, so a page server-rendered by any request hydrates with the ids it carries. A form
+  created outside a component numbers its ids, unique on the page.[^form-ids]
 - **Undo is honest.** Both histories move their stacks back when an undo or a redo does not
   land.[^undo]
 - **Plain HTML gets the same.** `bindCommands(root, { bus })` mounts the directive's interaction
@@ -43,6 +45,8 @@ it could exclude before it is built (see "Definition of done" below). The open i
 [^router-dom]: `tests/router/dom.test.ts`.
 
 [^form]: `tests/form-a11y.test.ts`, `tests/browser/form-errors.browser.test.ts`.
+
+[^form-ids]: `tests/form-ids-ssr.test.ts`, vDOM and Vapor, log 36.F61. Before, a module counter gave the second request's page `vc-<id>-2-...` and the client `vc-<id>-1-...`.
 
 [^form-render]: `tests/form-aria-render.test.ts`.
 

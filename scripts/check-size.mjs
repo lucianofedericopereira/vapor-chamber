@@ -954,7 +954,8 @@ const BUDGETS = {
   // Then log 36.F60.15 (four store defects: one seed marker, a coalesced write landed at $dispose and before a late saved read, the undo ring rebased onto a late saved state, its steps marked when a state came from outside): +428/+106. 99,363/30,786. Raised to measured.
   // Then log 36.F60.16 (a refused write goes back after a later one was confirmed: the rollback reads the ring's `fact`, no `_appliedRemotely` import): -5/0. 99,358/30,786. Raw lowered to measured.
   // Then log 36.F61 (a plugin's attach() return runs at uninstall only when it is a function: a `typeof` at the remover, vuejs/core#16557's shape): +20/+23. 99,378/30,809. Raised to measured.
-  'vapor-chamber.iife.min.js':          { rawMax: 99_378, brotliMax: 30_809 },
+  // Then log 36.F61 (a form's DOM ids from Vue's useId() inside a setup, so a page from any request hydrates with its ids: the slot configureVue fills): +36/+1. 99,414/30,810. Raised to measured.
+  'vapor-chamber.iife.min.js':          { rawMax: 99_414, brotliMax: 30_810 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1125,7 +1126,8 @@ const BUDGETS = {
   // Then log 36.F60.15 (four store defects, see the full IIFE's note): +378/+115. 74,386/23,153. Raised to measured.
   // Then log 36.F60.16 (see the full IIFE's note): -2/-7. 74,384/23,146. Lowered to measured.
   // Then log 36.F61 (see the full IIFE's note): +20/+6. 74,404/23,152. Raised to measured.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 74_404, brotliMax: 23_152 },
+  // Then log 36.F61 (form ids, see the full IIFE's note): +36/+80. 74,440/23,232. Raised to measured. The core IIFE carries no Vue wiring and is unchanged.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 74_440, brotliMax: 23_232 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };
