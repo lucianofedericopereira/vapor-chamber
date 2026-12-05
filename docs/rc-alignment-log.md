@@ -21779,7 +21779,7 @@ make it a local repo"), so it was committed as the baseline (b035b05) and
 
 - **The tickets lead (TESTING_PROCEDURE steps 1-13,
   `scripts/ab/workloads/step-tickets.mjs`).** Arms 8b394fd (A, `[]` and a push)
-  and 3c23913 (B, `[t]`, branch `lead-tickets`), the head's dist grepped
+  and B, A with one line, `if (t !== undefined) { if (tickets === null) tickets = [t]; else tickets.push(t); }` in place of `if (t !== undefined) (tickets ??= []).push(t);` in `_stepped` (src/command-bus.ts); the head's dist grepped
   for the intended shape. On V8 13.6.233.17, `[]` plus one push holds
   `FixedArray[17]`, `[x]` holds `FixedArray[1]`, the same map; two tickets in
   B allocate `[1]` then `[19]`. K=10, two lengths:
@@ -21791,7 +21791,7 @@ make it a local repo"), so it was committed as the baseline (b035b05) and
   | sync_cache | no result (-1.5 ns lean) |
 
   No row counted, so it does not land (decision 2026-12-05); V8-RULES Open
-  holds it, `lead-tickets` stays unmerged. Its bytes: +10 raw on each IIFE,
+  holds it, and the line above rebuilds B. Its bytes: +10 raw on each IIFE,
   brotli -29 to +24.
 - **V8 alignment.** Node 24.23.0, V8 13.6.233.17. Node 26.13.0, the
   `.node-version` CI runs (V8 14.6), is not installed on this machine: the
@@ -21895,7 +21895,7 @@ Biome or rolldown at the root; installed by name.
   diff. Its first run stopped at the stamp check: the tests had crossed
   5,100, restamped (0881dd1). The receipt covers Node 24 only; CI's `check`
   job runs Node 26.
-- **Open.** (1) The tickets lead (`lead-tickets`), a timing on V8 14.6
+- **Open.** (1) The tickets lead (B's line, 36.F61.5), a timing on V8 14.6
   when Node 26 is here. (2) #16400 under a `deep: true` store watch. (3) The
   Laravel old-page flow and the contract check. (4) `getCurrentApp()`, still
   no use here.
@@ -21917,10 +21917,12 @@ summarized. Read again in full, against what this cycle did and said:
   made on IIFE builds, which "never decide a design", and the "forms-only"
   figure came from a snippet that does not use forms. Redone: arms built by
   `ab:dists` from commits (the rejected `data-vc-show` form as throwaway
-  commit eee2e84, branch `probe-show-first`), each made a package root
+  commit eee2e84 on e6787c7: `show()` as `const s = el.style; const d = on ?
+  own : 'none'; el.hidden = !on; if (s.display !== d) s.display = d;`, with
+  `own` from a separate `ownDisplay(el)` that maps `none` to ''), each made a package root
   (`package.json` beside `dist`, so `sideEffects` applies), consumer
   bundles by Vite production as scripts/measure-size.mjs builds them
-  (`.probes/consumer-bytes.mjs`). Harness first: the tree-shake test's
+  (`scripts/ab/consumer-bytes.mjs`). Harness first: the tree-shake test's
   Blade consumer reads 42,621 / 13,728, under its 13,788 ceiling. Raw /
   brotli bytes against the commit before each change:
 

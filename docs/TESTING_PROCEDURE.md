@@ -98,6 +98,8 @@ How to measure whether a change makes this library faster or slower, step by ste
   not apply, and the bundle keeps code a consumer drops.
 - Check your harness against a known figure first, such as the ceiling in
   `tests/esm-treeshake.test.ts`.
+- `scripts/ab/consumer-bytes.mjs <dir> <arm...>` does all of this for arms `ab:dists` built: its
+  first row is that check, and each arm is made a package root.
 
 ## 10. Probe a change against the suite
 
