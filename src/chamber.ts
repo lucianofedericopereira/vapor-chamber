@@ -207,7 +207,7 @@ function applyVueModule(vue: any): void {
     _vueOnDeactivated = vue.onDeactivated;
   }
   // Vue 3.5+: a component's id, for code that never imports Vue (src/component-id.ts).
-  if (typeof vue.useId === 'function') _wireComponentId(() => _vueHasInjectionContext !== null && _vueHasInjectionContext(), vue.useId);
+  if (typeof vue.useId === 'function') _wireComponentId(() => _vueHasInjectionContext?.() === true, vue.useId);
 
   // Vue 3.6+ Vapor detection
   if (typeof vue.createVaporApp === 'function') {

@@ -34,7 +34,7 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | `./transports` | 35.1 | 12.1 | 12.1 | - |
 | `./directives` | 28.7 | 9.0 | 9.0 | - |
 | `./vite` | 6.1 | 2.5 | 2.5 | - |
-| `./vitest` | 182.5 | 52.5 | 4.0 | 49.0 |
+| `./vitest` | 182.5 | 52.4 | 4.0 | 49.0 |
 | `./vitest/pure` | 9.0 | 3.1 | 3.1 | - |
 | `./vitest/mcp` | 42.8 | 13.9 | 13.9 | - |
 | `./transitions` | 23.1 | 7.3 | 7.3 | - |
