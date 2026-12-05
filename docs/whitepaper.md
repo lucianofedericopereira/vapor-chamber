@@ -1885,7 +1885,7 @@ src/
   iife-elements.ts  - CDN entry, elements variant
   index.ts          - public ESM barrel
 
-tests/                           (<!-- vc:testFiles -->500+<!-- /vc:testFiles --> files, <!-- vc:tests -->5000+<!-- /vc:tests --> tests)
+tests/                           (<!-- vc:testFiles -->510+<!-- /vc:testFiles --> files, <!-- vc:tests -->5100+<!-- /vc:tests --> tests)
 ```
 
 | current numbers | where |
@@ -2046,7 +2046,7 @@ assumptions is what surfaced them.
 | rc.15 (Nov 12) | 104 commits, 104 in full | two regressions of ours from #16108 fixed, four tests rc.15 moves, a module-by-module reading found fifteen defects of ours, and five more proved by failing tests | 4952 + 55 | 30.0 / 21.8 / 22.6 |
 | rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | 4966 + 55 | 30.0 / 21.9 / 22.5 |
 | rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | 5000+ + 50+ | 30.1 / 21.9 / 22.7 |
-| rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | <!-- vc:testsAll -->5000+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
+| rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | <!-- vc:testsAll -->5100+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
