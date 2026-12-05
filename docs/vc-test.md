@@ -85,7 +85,7 @@ Built:
   left out rather than run as an empty suite.
 - A `ts` or `typescript` fence is TypeScript's: the module is transpiled with Vite's Oxc
   transform, and the map it returns points at the Markdown, so a failure still names the `.md`'s
-  line. Types are stripped, not checked — vc-test is a runner, not the type system. A `tsx` or
+  line. Types are stripped, not checked - vc-test is a runner, not the type system. A `tsx` or
   `jsx` fence is refused by name: JSX is not configured.
 - Stylesheets as Vitest has them: a file `test.css` includes goes through Vite, and any other is
   blank. `css: true` includes every one. A CSS module is not built, and importing one fails by name.

@@ -436,7 +436,7 @@ const crumbs = useBreadcrumbs(); // the matched parent chain, titled rows only,
 
 ## Vapor interop
 
-Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.17<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
+Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.18<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
 inferred from the [Vapor roadmap](https://github.com/vuejs/core/issues/13687). Two fixtures, and
 the split matters:
 
@@ -467,12 +467,12 @@ import { RouterOutlet } from 'vapor-chamber/router/vapor';  // Vapor, no interop
 
 What it costs, and what it needs:
 
-- **Measured saving: <!-- vc:outletSaving -->19.80<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->62.3<!-- /vc:outletSavingRaw --> KB raw** against the same
+- **Measured saving: <!-- vc:outletSaving -->20.33<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->64.0<!-- /vc:outletSavingRaw --> KB raw** against the same
   app rendering through the vDOM outlet plus interop. The subpath's own cost is
   <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB brotli. The guard holds two limits:
   - the saving stays at least <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB.
   - the Vapor outlet's own machinery, over a router-without-outlet floor, stays at most
-    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.21<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
+    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.22<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
 - **Route components must be `defineVaporComponent` output** (Vapor-compiled SFCs are). This is a
   real constraint, not a convention. The outlet checks the `__vapor` marker itself and throws a
   coded `router:invalid:component`: a loud failure in place of wrong-mode

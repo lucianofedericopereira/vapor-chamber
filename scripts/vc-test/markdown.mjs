@@ -9,7 +9,7 @@
  * this frontend's and its `php` ones are Crucible's, so one document is one
  * module here and one test file (or several) there, neither seeing the other's
  * code. A `.crucible.md` with no `js` block is not a file for this runner at
- * all — {@see hasMarkdownCode}.
+ * all - {@see hasMarkdownCode}.
  */
 
 /** The suffix that names a Markdown test file. */

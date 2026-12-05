@@ -110,7 +110,7 @@ first time it renders one.
 **A pure-Vapor app can skip the vDOM renderer entirely** (since v1.18.0).
 `vapor-chamber/router/vapor` exports the same `RouterOutlet` name, built from Vapor's own
 helpers, so rendering a route needs no `vaporInteropPlugin`. The startup chunk of a Vite
-production build comes out **<!-- vc:outletSaving -->19.80<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->62.3<!-- /vc:outletSavingRaw --> KB raw** smaller than the
+production build comes out **<!-- vc:outletSaving -->20.33<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->64.0<!-- /vc:outletSavingRaw --> KB raw** smaller than the
 same app through the vDOM outlet plus interop.[^outlet-size]
 
 [^outlet-size]: The same harness derives that baseline (`tests/vapor/vapor-outlet-size.test.ts`).
