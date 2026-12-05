@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.39.0 - 2026-12-05
+
+Aligned with Vue 3.6.0-rc.18: 96 commits, every diff read, and nothing moved with Vue. Read against our own code, Vue's fixes found three defects of ours, each fixed with a test that was red first. The development tooling of the three 1.39 pre-releases ships with it (log 36.F61).
+
+- Changed the peer range to `>=3.5.45 || >=3.6.0-rc.18` for `vue` and `@vue/reactivity`. Migrate: an app on Vue 3.6 below rc.18 updates Vue; the 3.5 floor is unchanged.
+- Fixed: a plugin whose `attach()` returned something other than a function (an arrow body returning the bus, a Promise) made `uninstall` throw after the plugin was already removed. Only a returned function is called now, on every bus and on the test bus (the shape of vuejs/core#16557).
+- Fixed: a form's DOM ids (`errorId()`, `aria()`'s `aria-describedby`) came from a counter per module, so a server rendering many requests gave a page ids its client did not render: Vue reported a hydration mismatch, and an error shown later pointed at an id the page did not have. A form created in a component's setup now takes its ids from Vue's `useId()`, on Vue 3.5 and 3.6, vDOM and Vapor; elsewhere the counter stays ([docs/accessibility.md](docs/accessibility.md)).
+- Fixed: `data-vc-show` set only `hidden`, which any stylesheet `display` rule outranks, so an element styled `display: flex` stayed visible while its field was falsy, and markup authored `style="display:none"` never showed. It now also writes the inline display, and puts back the element's own when shown, as `v-show` does.
+- Improved, through Vue: router composables read inside an effect scope stay linked to it once each instead of once more per navigation (#16507); hydrating an `appear` `<Transition v-bind="t">` whose root `v-show` hides no longer dispatches the bridge's enter commands for the invisible element, and a literal `display` comes back when shown (#16564, #16565, #16546). Both pinned by tests.
+- Improved, through Vue: a scope's first cleanup is allocated as `[fn]` (#16499); `ab:vue` against rc.17 times an effect scope's create and dispose 0.858x, -8.9 ns, in five runs of five. Every composable's cleanup here takes that path.
+- Improved, through Vue: Vapor's `v-model` sets its initial value before mounted hooks (#16545); dynamic event names in `v-for` and `v-once` bind once (#16559, #16523, #16522); hydration of a hidden `v-show` keeps a bound style (#16546, #16548, #16566); `useId()` counts the component that calls it in Vapor (#16506, #16541).
+- Updated the development dependencies to the newest releases their ranges admit, the ranges raised to match: Biome 2.6.10, rolldown 1.4.0, Vite 8.4.1, `@vitejs/plugin-vue` 6.1.1, Playwright 1.65.2, undici 8.14.1, Astro 7.4.14, the Vue 3.5 test copy 3.5.47. Vite 8.4.1 builds `dist` byte for byte as 8.4.0 did.
+- Changed the Composer package's requirement to `laravel/framework ^13.45.0`, the newest release. PHP stays `^8.3`. Migrate: an app on Laravel 13 below 13.45 updates Laravel. The demo ran end to end on it.
+- Changed the size budgets of the IIFE variants to 99,517 / 30,836, 72,058 / 22,440 and 74,543 / 23,199 raw / brotli: the three fixes above, +20, +36 and +103 raw. A consumer of the forms alone pays nothing for the form ids, and one without `bindDisplay` nothing for `data-vc-show`.
+- Fixed, in development tooling: `lint:check` failed on two em-dashes in `scripts/vc-test/markdown.mjs` and `docs/vc-test.md` without saying so, because an earlier step failed first.
+- Added, in development tooling: `scripts/ab/workloads/step-tickets.mjs`, the A/B workload for the tickets `_stepped` builds per dispatch. The change it measured counted in no row and is not made ([docs/V8-RULES.md](docs/V8-RULES.md), Open).
+
 ## v1.39.0-beta.2 - 2026-12-01
 
 The third pre-release of the 1.39 line. Development tooling only; no shipped code changes. vc-test
