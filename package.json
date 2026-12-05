@@ -165,7 +165,8 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "vc-vitest-mcp": "bin/vc-vitest-mcp.mjs"
+    "vc-vitest-mcp": "bin/vc-vitest-mcp.mjs",
+    "vc-mcp": "bin/vc-mcp.mjs"
   },
   "files": [
     "bin",
@@ -311,6 +312,7 @@
     "esbuild": "^0.28.2",
     "eventemitter3": "^5.0.4",
     "happy-dom": "^21.0.4",
+    "jsdom": "^31.0.1",
     "mitt": "^3.0.1",
     "playwright": "^1.65.1",
     "rolldown": "^1.3.4",

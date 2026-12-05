@@ -19,6 +19,7 @@ let server: Server;
 let base = '';
 let requests = 0;
 let abortedOnServer = 0;
+let abortedN = 0;
 beforeAll(async () => {
   server = createServer((req, res) => {
     const n = ++requests;
@@ -26,13 +27,13 @@ beforeAll(async () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ n }));
     }, DELAY);
-    res.on('close', () => { if (!res.writableEnded) { clearTimeout(t); abortedOnServer++; } });
+    res.on('close', () => { if (!res.writableEnded) { clearTimeout(t); abortedOnServer++; abortedN = n; } });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
-beforeEach(() => { requests = 0; abortedOnServer = 0; });
+beforeEach(() => { requests = 0; abortedOnServer = 0; abortedN = 0; });
 
 const settle = (p: Promise<unknown>) => p.then((r: any) => ({ ok: true, data: r.data }), (e: any) => ({ ok: false, code: e?.code }));
 const client = () => createHttpClient({ baseURL: base, retry: false });
@@ -150,9 +151,12 @@ describe('deduped GET with signals', () => {
     await until(() => requests === 2);
     a.abort();
     expect(await pa).toEqual({ ok: false, code: 'transport:aborted:request' });
-    expect(await pb).toEqual({ ok: true, data: { n: 2 } });
+    const answered = await pb;
     await until(() => abortedOnServer === 1);
     expect([requests, abortedOnServer]).toEqual([2, 1]);
+    // Which request reaches the server first is the connection pool's choice (an idle keep-alive
+    // socket goes to one of the two), so b's answer is the request that was not aborted, not request 2.
+    expect(answered).toEqual({ ok: true, data: { n: 3 - abortedN } });
   });
 });
 

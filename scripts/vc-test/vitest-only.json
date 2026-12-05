@@ -1,4 +1,4 @@
 {
-  "why": "Files the default project gives to Vitest for a measured cause split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Empty today: `jsdom` is the only environment read from the file, and every file the gap once named now passes on vc-test. A file leaves this list when vc-test covers the cause.",
+  "why": "Files the default project gives to Vitest for a measured cause split.mjs cannot read from the file itself (docs/vc-test.md, The measured gap). Empty today: every file the gap once named now passes on vc-test. A file leaves this list when vc-test covers the cause.",
   "groups": {}
 }

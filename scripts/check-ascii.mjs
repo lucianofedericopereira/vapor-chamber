@@ -132,6 +132,7 @@ export const SKIP_DIRS = new Set(['node_modules', 'coverage', 'dist', '.astro', 
  */
 const ALLOW = new Map([
   ['src/glyphs.ts', 'the project\'s only non-ASCII characters, by design - see that file'],
+  ['scripts/vc-test/format.mjs', 'pretty-format prints an element past its depth limit as "<tag ... />"; the ellipsis is Vitest\'s byte-exact output'],
 ]);
 
 // Written as \u escapes, not literal characters, so this file (which defines

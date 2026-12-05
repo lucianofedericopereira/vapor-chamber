@@ -8,18 +8,15 @@
  * This is `npm test`'s default-project half. `vitest.vapor.config.ts` keeps its
  * own run, after this one, exactly as before.
  *
- * A file goes to Vitest when it declares a `jsdom` environment, tests the
- * Vitest integration itself (`on-vitest.json`), or is named by the measured gap
- * (`vitest-only.json`). `happy-dom` and module mocks are supported by vc-test,
- * so a file that declares either stays on vc-test unless the measured gap names
- * it. An environment is read from the file, so a new test that needs `jsdom`
- * needs no manifest edit. A file leaves the split when vc-test covers the
- * cause: delete the pattern here, or the entry from the manifest. `--list`
- * prints the partition and why each file is on Vitest.
+ * A file goes to Vitest when it tests the Vitest integration itself
+ * (`on-vitest.json`), or is named by the measured gap (`vitest-only.json`).
+ * `happy-dom`, `jsdom` and module mocks are supported by vc-test, so a file that
+ * declares any of them stays on vc-test unless the measured gap names it. A file
+ * leaves the split when vc-test covers the cause: delete the entry from the
+ * manifest. `--list` prints the partition and why each file is on Vitest.
  */
 import { spawn } from 'node:child_process';
 import { glob, readFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import { relative, resolve, matchesGlob } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,13 +27,13 @@ process.stdout.on('error', (error) => {
   if (error.code === 'EPIPE') process.exit(0);
   throw error;
 });
-const INCLUDE = 'tests/**/*.test.ts';
+// Every file the default project runs, Markdown tests included: vc-test
+// compiles `*.test.md` and a `.crucible.md`'s JavaScript/TypeScript.
+const INCLUDE = ['tests/**/*.test.ts', 'tests/**/*.test.md', 'tests/**/*.crucible.md'];
 // The default project's exclude, from vitest.config.ts. tests/vapor needs its
 // own config, and tests/browser needs a Chromium install; npm test runs the
 // former after this script and leaves the latter to CI.
 const EXCLUDE = ['**/node_modules/**', '**/dist/**', 'tests/vapor/**', 'tests/browser/**'];
-// The one environment vc-test does not implement (docs/vc-test.md, "Built, and not yet").
-const ENVIRONMENT = /@vitest-environment\s+jsdom/;
 
 function run(command, args) {
   return new Promise((done) => {
@@ -61,11 +58,6 @@ async function partition() {
   const missing = [...why.keys()].filter((file) => !files.includes(file));
   if (missing.length > 0) {
     throw new Error(`the manifests name ${missing.length} file(s) the default project does not include:\n  ${missing.join('\n  ')}`);
-  }
-  for (const file of files) {
-    if (why.has(file)) continue;
-    const source = readFileSync(resolve(ROOT, file), 'utf8');
-    if (ENVIRONMENT.test(source)) why.set(file, 'jsdom');
   }
   return { vitest: files.filter((file) => why.has(file)), vc: files.filter((file) => !why.has(file)), why };
 }
