@@ -51,6 +51,25 @@ describe('data-vc-text and data-vc-show', () => {
     cart.$dispose();
   });
 
+  it("data-vc-show hides through an inline display too and puts back the element's own (an own none reads as unset)", () => {
+    const bus = createCommandBus();
+    const cart = useCart(bus);
+    const root = page('<p data-vc-show="cart.count" style="display: flex">a</p><p data-vc-show="cart.count" style="display: none">b</p><p data-vc-show="cart.count">c</p>');
+    bindDisplay(root, { bus });
+    const ps = [...root.querySelectorAll('p')];
+    const at = () => ps.map((p) => `${p.hidden}:${p.style.display}`);
+    const hidden = at();
+    cart.add('milk');
+    const shownNow = at();
+    cart.clear();
+    expect({ hidden, shownNow, again: at() }).toEqual({
+      hidden: ['true:none', 'true:none', 'true:none'],
+      shownNow: ['false:flex', 'false:', 'false:'],
+      again: ['true:none', 'true:none', 'true:none'],
+    });
+    cart.$dispose();
+  });
+
   it('a deeper path reads through the field, and an inherited name reads nothing', () => {
     const bus = createCommandBus();
     const cart = useCart(bus);

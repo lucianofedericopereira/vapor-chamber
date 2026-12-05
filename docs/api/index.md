@@ -75,7 +75,7 @@ dispatches carries none of them.
 
 ### bindDisplay
 
-**Function** - [src/page-bindings.ts:77](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/page-bindings.ts#L77)
+**Function** - [src/page-bindings.ts:93](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/page-bindings.ts#L93)
 
 ```ts
 bindDisplay(root: Element | Document, options: { bus: BaseBus; }) => () => void
@@ -87,7 +87,10 @@ bindDisplay - display bindings on plain HTML: every bound element under
 A path is `<store id>.<field>[.<more>]`, rendered at bind time and on each
 write of the field (the store's `$onField`, one subscription per element):
 `data-vc-text` sets the text, `data-vc-show` hides the element unless the
-value is truthy and not an empty array, `data-vc-each` clones its
+value is truthy and not an empty array (`hidden` and an inline
+`display: none`, so a stylesheet's `display` cannot keep it visible; shown,
+its own inline display is put back, and markup that starts
+`style="display:none"` shows), `data-vc-each` clones its
 `<template>` once per entry, a row's paths reading its item and its
 `[data-vc-command]` bound as `bindCommands` binds. `data-vc-pending="action"`
 (with `data-vc-target`, `{}` when absent, as a command's) sets `vc-loading`

@@ -17,7 +17,7 @@ external. **Read this carefully:** the shared command-bus core (6.1 KB brotli on
 included in *every* row, so the rows are **not additive** - importing two exports does not cost
 their sum (the core is shared once). `.` is the full main barrel measured *import-everything*;
 your app's tree-shaking drops whatever you don't use (e.g. importing just `createCommandBus`
-from it is 6.1 KB brotli, not 49.0 KB).
+from it is 6.1 KB brotli, not 49.1 KB).
 
 **brotli vs first load.** `brotli` joins every chunk of the build into one measurement, the
 historical figure and the one to compare against older releases. `first load` and `on demand`
@@ -28,13 +28,13 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 
 | export | min KB | brotli KB | first load KB | on demand KB |
 |---|--:|--:|--:|--:|
-| `.` | 171.0 | 49.0 | 49.0 | - |
-| `./vue` | 171.5 | 49.2 | 49.2 | - |
-| `./vapor` | 171.8 | 49.3 | 49.3 | - |
+| `.` | 171.1 | 49.1 | 49.1 | - |
+| `./vue` | 171.6 | 49.2 | 49.2 | - |
+| `./vapor` | 171.9 | 49.3 | 49.3 | - |
 | `./transports` | 35.1 | 12.1 | 12.1 | - |
 | `./directives` | 28.7 | 9.0 | 9.0 | - |
 | `./vite` | 6.1 | 2.5 | 2.5 | - |
-| `./vitest` | 182.5 | 52.4 | 4.0 | 49.0 |
+| `./vitest` | 182.6 | 52.5 | 4.0 | 49.1 |
 | `./vitest/pure` | 9.0 | 3.1 | 3.1 | - |
 | `./vitest/mcp` | 42.8 | 13.9 | 13.9 | - |
 | `./transitions` | 23.1 | 7.3 | 7.3 | - |
@@ -56,9 +56,9 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | `./router/vapor` | 1.5 | 0.7 | 0.7 | - |
 | `./router/remote` | 17.6 | 6.6 | 6.6 | - |
 | `./router-fetch` | 18.8 | 7.0 | 7.0 | - |
-| `./iife` | 97.5 | 30.2 | 30.2 | - |
-| `./iife-core` | 70.3 | 21.9 | 21.9 | - |
-| `./iife-elements` | 73.0 | 22.8 | 22.8 | - |
+| `./iife` | 97.6 | 30.2 | 30.2 | - |
+| `./iife-core` | 70.4 | 21.9 | 21.9 | - |
+| `./iife-elements` | 73.1 | 22.8 | 22.8 | - |
 | `core: createCommandBus alone` | 19.5 | 6.1 | 6.1 | - |
 | `consumer: createAsyncCommandBus + logger + httpTransport` | 41.6 | 13.4 | 13.4 | - |
 
@@ -106,7 +106,7 @@ sizes. Left out: `feature-vite-hmr.ts` (a Vite config that imports vite, not a b
 | `examples/snippets/feature-transitions.ts` | 39.0 | 11.7 | 11.7 | - |
 | `examples/snippets/feature-transports.ts` | 64.5 | 20.8 | 20.8 | - |
 | `examples/snippets/form-validation.ts` | 21.6 | 6.8 | 6.8 | - |
-| `examples/snippets/pattern-5-filament.ts` | 65.9 | 21.3 | 21.3 | - |
+| `examples/snippets/pattern-5-filament.ts` | 66.0 | 21.3 | 21.3 | - |
 | `examples/snippets/realtime-search.ts` | 23.8 | 7.5 | 7.5 | - |
 | `examples/snippets/shopping-cart.ts` | 35.8 | 11.5 | 11.5 | - |
 
@@ -114,6 +114,6 @@ sizes. Left out: `feature-vite-hmr.ts` (a Vite config that imports vite, not a b
 
 | variant | min KB | brotli KB |
 |---|--:|--:|
-| `vapor-chamber (full)` | 97.1 | 30.1 |
-| `vapor-chamber-core` | 70.3 | 21.9 |
-| `vapor-chamber-elements` | 72.7 | 22.7 |
+| `vapor-chamber (full)` | 97.2 | 30.1 |
+| `vapor-chamber-core` | 70.4 | 21.9 |
+| `vapor-chamber-elements` | 72.8 | 22.7 |
