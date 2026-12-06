@@ -18,6 +18,7 @@ Aligned with Vue 3.6.0-rc.18: 96 commits, every diff read, and nothing moved wit
 - Changed the size budgets of the IIFE variants to 99,517 / 30,836, 72,058 / 22,440 and 74,543 / 23,199 raw / brotli: the three fixes above, +20, +36 and +103 raw. Measured as a consumer ships them: `createFormBus` alone +102 raw / +35 brotli and +0.2 KB raw in a Vue or Vapor app for the form ids; a consumer of `bindDisplay` +103 raw for `data-vc-show`; `createCommandBus` alone nothing (log 36.F61.12).
 - Fixed before release: as first built, the form ids' slot was chunked with `chamber.js`, so `createFormBus` alone shipped the Vue detection code, +1.6 KB raw. The slot lives in the signal module; `tests/esm-treeshake.test.ts` pins a forms consumer free of it.
 - Fixed, in development tooling: `lint:check` failed on two em-dashes in `scripts/vc-test/markdown.mjs` and `docs/vc-test.md` without saying so, because an earlier step failed first.
+- Added, in development tooling: `scripts/ab/workloads/step-tickets.mjs`.
 
 ## v1.39.0-beta.2 - 2026-12-01
 
