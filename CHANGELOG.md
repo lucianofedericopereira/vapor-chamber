@@ -2,6 +2,8 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.40.0 - 2026-12-13
+
 Aligned with Vue 3.6.0-rc.19: 66 commits, every diff read. One Vue fix broke a documented promise of ours, and is answered with a new attribute; two of Vue's changes let us drop `watch` from two modules, smaller and, where measured, faster; one new Vue feature is documented and pinned; Blade rows work on a page that enforces Trusted Types (log 36.F62).
 
 - Changed the peer range to `>=3.5.45 || >=3.6.0-rc.19` for `vue` and `@vue/reactivity`. Migrate: an app on Vue 3.6 below rc.19 updates Vue; the 3.5 floor is unchanged.
