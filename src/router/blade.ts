@@ -5,6 +5,9 @@
  * lifecycle owns the swap: mounted -> innerHTML + hydrate(el); before unmount
  * -> dehydrate(el) + clear. The outlet renders it like any other component.
  * Hooks are the app's island conventions, injected via router options.
+ * On a page that enforces Trusted Types the HTML goes through the app's
+ * `htmlPolicy`, and the clear uses no string sink (Vue 3.6.0-rc.19 cycle,
+ * log 36.F62).
  */
 
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue';
@@ -12,7 +15,19 @@ import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 export type BladeHooks = {
   hydrate?: (el: Element) => unknown;
   dehydrate?: (el: Element) => unknown;
+  /** A Trusted Types policy (`trustedTypes.createPolicy(...)`) the HTML goes through before it is inserted. */
+  htmlPolicy?: HtmlPolicy;
 };
+
+/**
+ * What a page that enforces Trusted Types (`require-trusted-types-for
+ * 'script'`) needs to insert server HTML: a policy the app created, whose
+ * `createHTML` checks or sanitizes it. Under that header a plain string
+ * assigned to `innerHTML` or parsed by `DOMParser` throws (measured in
+ * Chromium); this library makes no policy of its own, which would let any
+ * fetched HTML through unchecked.
+ */
+export type HtmlPolicy = { createHTML(html: string): unknown };
 
 export function makeBladeComponent(html: string, hooks: BladeHooks) {
   return defineComponent({
@@ -32,13 +47,14 @@ export function makeBladeComponent(html: string, hooks: BladeHooks) {
       // skipping the hydrate without a word. tests/router/blade-loaders.test.ts.
       onMounted(() => {
         const node = el.value as HTMLElement;
-        node.innerHTML = html;
+        node.innerHTML = (hooks.htmlPolicy ? hooks.htmlPolicy.createHTML(html) : html) as string;
         hooks.hydrate?.(node);
       });
       onBeforeUnmount(() => {
         const node = el.value as HTMLElement;
         hooks.dehydrate?.(node);
-        node.innerHTML = '';
+        // Not `innerHTML = ''`: under Trusted Types that is a string sink too.
+        node.replaceChildren();
       });
       return () => h('div', { 'data-vcr-blade': '', ref: el });
     },

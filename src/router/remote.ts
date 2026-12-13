@@ -23,10 +23,14 @@
  * privileged: `http` accepts any `HttpClient`, and `fetchBlade` accepts any
  * `(href) => Promise<string>`. These two helpers exist so the common case
  * stays two lines, not because the router requires them.
+ *
+ * `bladeFetcher({ htmlPolicy })` parses through the app's Trusted Types
+ * policy, as the blade row inserts through it (log 36.F62).
  */
 
 import { _withDefaults, createHttpClient } from '../http';
 import type { HttpClient, HttpRequestConfig } from '../http';
+import type { HtmlPolicy } from './blade';
 
 export type RouterHttpOptions = Partial<HttpRequestConfig> & {
   /** The app's client: the result sends through it, one cache and one set of interceptors. Default: a fresh client. */
@@ -52,6 +56,8 @@ export type BladeFetcherOptions = {
   http?: HttpClient;
   /** Selector extracted from the fetched HTML. Default: 'main'. */
   bladeRoot?: string;
+  /** The app's Trusted Types policy the fetched document goes through before `DOMParser` reads it, on a page that enforces them. Default: none. */
+  htmlPolicy?: HtmlPolicy;
 };
 
 /**
@@ -81,7 +87,8 @@ export function bladeFetcher(options: BladeFetcherOptions = {}): (href: string, 
     // No DOM to parse with (SSR, a worker): hand back the document as fetched
     // rather than throwing - the caller asked for HTML and gets HTML.
     if (typeof DOMParser === 'undefined') return response.data;
-    const doc = new DOMParser().parseFromString(response.data, 'text/html');
+    const policy = options.htmlPolicy;
+    const doc = new DOMParser().parseFromString((policy ? policy.createHTML(response.data) : response.data) as string, 'text/html');
     return (doc.querySelector(bladeRoot) ?? doc.body).innerHTML;
   };
 }

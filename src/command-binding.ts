@@ -8,6 +8,10 @@
  * The rules are the directive's (busy, error, announce, optimistic, the
  * keyboard, the in-flight guard), written once here. This module imports
  * nothing of chamber.ts, so a page's bundle carries no Vue probe.
+ *
+ * The state is written twice: the classes `vc-loading` / `vc-error`, and the
+ * attribute `data-vc-state`, which no `:class` binding takes away (Vue
+ * 3.6.0-rc.19 writes a component root's class whole, #16603; log 36.F62).
  */
 
 import { type Delay, delayOption } from './bounds';
@@ -267,6 +271,12 @@ function removeDelegatedElement(doc: Document): void {
 
 const LOADING_CLASS = 'vc-loading';
 const ERROR_CLASS = 'vc-error';
+// The same state as an attribute: `loading` while in flight, `error` after a
+// failure, absent otherwise. Vue writes the class of an element with a bound
+// `:class` whole, its own and a component root's fallthrough alike, so the
+// classes above are gone at that binding's next update; it writes only the
+// attributes it binds, so this one stays (tests/command-state-attr.test.ts).
+const STATE_ATTR = 'data-vc-state';
 
 function parseJson(s: string | null | undefined): any {
   if (!s) return undefined;
@@ -378,6 +388,7 @@ function buildHandler(el: Element, state: DirectiveState): (event: Event) => voi
     state.error = null;
     el.classList.add(LOADING_CLASS);
     el.classList.remove(ERROR_CLASS);
+    el.setAttribute(STATE_ATTR, 'loading');
     // A button to assistive technology: native, or by role. A link is not -
     // its press is navigation - and keeps its own behaviour.
     const busy = press && (el instanceof HTMLButtonElement || attr(el, 'role') === 'button')
@@ -437,7 +448,10 @@ function buildHandler(el: Element, state: DirectiveState): (event: Event) => voi
       // Always reset loading state - prevents stuck buttons. A form control's
       // older send leaves the class to the newer one still in flight.
       state.loading = false;
-      if (mine === state.seq) el.classList.remove(LOADING_CLASS);
+      if (mine === state.seq) {
+        el.classList.remove(LOADING_CLASS);
+        el.removeAttribute(STATE_ATTR);
+      }
       busy?.();
     }
 
@@ -451,6 +465,8 @@ function buildHandler(el: Element, state: DirectiveState): (event: Event) => voi
     if (!resolved.ok) {
       state.error = resolved.error;
       el.classList.add(ERROR_CLASS);
+      // One value: a newer send still in flight keeps `loading`.
+      if (mine === state.seq) el.setAttribute(STATE_ATTR, 'error');
       // `vc-error` is for styling; a screen reader cannot see a class. A failed
       // command is a status message (WCAG 4.1.3): announced through the
       // document's shared live region, focus left where it is, in the failure's

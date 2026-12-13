@@ -3,7 +3,7 @@
 *Luciano Federico Pereira - ORCID 0009-0002-4591-6568 - luciano-pereira.pages.dev*
 
 This paper describes the library as it stands, aligned with Vue
-<!-- vc:vueAligned -->3.6.0-rc.18<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
+<!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
 carry the reasons, the evidence and the history. The appendix, Notes and
 history, keeps the original header and abstract, the per-release Vue alignment
 log, this paper's corrections to itself and the performance findings.
@@ -101,7 +101,7 @@ plugin.
   TypeScript project can still use the core.
 
 Vue is an optional peer. The composables need `>=3.5.45`. The full Vapor
-surface needs <!-- vc:vueAligned -->3.6.0-rc.18<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
+surface needs <!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
 in `package.json`). The core bus runs with no Vue at all.
 
 ### 2.2 Against Vue's own router and store
@@ -760,7 +760,7 @@ static entry that hands Vue to the library at build time.
   API: `createVaporChamberApp` or a `defineVapor*` component wrapper. It is
   `/vue` plus static wiring of `createVaporApp`, `defineVaporComponent` and
   `defineVaporAsyncComponent`, for
-  +<!-- vc:sizeVaporEntryRaw -->4.4<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
+  +<!-- vc:sizeVaporEntryRaw -->4.2<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
   that uses only Vue's own Vapor APIs takes `/vue`.[^vapor-entry]
 - **`vaporChamberWire()`**, a Vite plugin, makes the root import correct
   instead. In a build it resolves the bare `vapor-chamber` specifier to the
@@ -771,7 +771,7 @@ static entry that hands Vue to the library at build time.
 
 [^root-only]: The root can only look for Vue at runtime, through a bare `import('vue')`. That resolves under a dev server and fails in a production bundle. Composables imported from the root then get plain `{ value }` state with no reactivity, arm no automatic cleanup and skip the KeepAlive guard (`tests/root-only-prod-fixture.test.ts`). The library warns once, in production too, when it sees Vue running with nothing wired.
 
-[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->81.6<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
+[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
 
 [^wire]: `tests/vite-wire-plugin.test.ts`. On esbuild or webpack an app imports from the subpath and adds `define: { __VC_WIRED_BUILD__: 'true' }` (`tests/root-probe-builds.test.ts`).
 
@@ -826,7 +826,7 @@ app.use(vaporInteropPlugin)
 ```
 
 A pure Vapor app does not carry the vDOM interop renderer that a mixed tree
-installs: +<!-- vc:sizeVaporInteropRaw -->81.6<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
+installs: +<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
 wiring table).
 
 ### 7.5 Lifecycle cleanup
@@ -949,6 +949,9 @@ app.use(createDirectivePlugin())
 - On failure it adds `vc-error` and announces the failure's message through the
   document's shared live region, leaving focus where it is
   (`src/directives.ts`).
+- It writes the same state as `data-vc-state`: `loading` while in flight,
+  `error` after a failure, absent otherwise. It is the one to style against
+  when the element has a bound `:class` (section 7.7).
 
 [^focus]: `disabled` sends keyboard focus to `<body>`.
 
@@ -1054,7 +1057,7 @@ module. **The bus owns writes (commands), and the router owns reads
 
 A pure-Vapor app renders routes through `vapor-chamber/router/vapor`, built from
 Vapor's own helpers, with no `vaporInteropPlugin`. Its startup chunk is
-<!-- vc:outletSaving -->20.33<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
+<!-- vc:outletSaving -->20.29<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
 plus interop.[^outlet] There, a non-Vapor route component throws
 `router:invalid:component`, and blade rows still need the vDOM outlet. The full
 guide is [docs/router.md](./router.md).
@@ -1222,7 +1225,7 @@ shape**:
 
 | Variant   | Audience                                                  | Brotli |
 |-----------|-----------------------------------------------------------|--------|
-| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> KB |
+| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->22.0<!-- /vc:sizeIifeCore --> KB |
 | elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> KB |
 | full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
 
@@ -1493,7 +1496,7 @@ createVaporChamberApp(App).mount('#app')
 ```
 
 Dropping `vaporInteropPlugin` drops the vDOM interop renderer,
-+<!-- vc:sizeVaporInteropRaw -->81.6<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
++<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
 through the Vapor outlet (8.1).
 
 ---
@@ -2046,7 +2049,8 @@ assumptions is what surfaced them.
 | rc.15 (Nov 12) | 104 commits, 104 in full | two regressions of ours from #16108 fixed, four tests rc.15 moves, a module-by-module reading found fifteen defects of ours, and five more proved by failing tests | 4952 + 55 | 30.0 / 21.8 / 22.6 |
 | rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | 4966 + 55 | 30.0 / 21.9 / 22.5 |
 | rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | 5000+ + 50+ | 30.1 / 21.9 / 22.7 |
-| rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | <!-- vc:testsAll -->5100+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
+| rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | 5100+ + 50+ | 30.1 / 21.9 / 22.7 |
+| rc.19 (Dec 11) | 66 commits, 66 in full | a component root loses `v-vc-command`'s classes under a bound `:class` (#16603), answered with `data-vc-state`; `watch` dropped from `VcTransition` and `routerFacts` once Vue's `KeepAlive` dropped it, 1.0 and 3.4 KB brotli less, `routerFacts` 46 ns faster per navigation; blade rows under Trusted Types; the component transform pinned | <!-- vc:testsAll -->5100+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->22.0<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
@@ -2969,10 +2973,10 @@ unchanged.
 cycle:
 
 - the saving stays >= <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB
-  (today <!-- vc:outletSaving -->20.33<!-- /vc:outletSaving -->)
+  (today <!-- vc:outletSaving -->20.29<!-- /vc:outletSaving -->)
 - the Vapor outlet's own machinery over the router-without-outlet floor stays <=
   <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (today
-  <!-- vc:outletOwnArm -->4.22<!-- /vc:outletOwnArm -->)
+  <!-- vc:outletOwnArm -->3.98<!-- /vc:outletOwnArm -->)
 
 It is deliberately written to fail when a later RC erodes either. Growth in
 `DynamicFragment` or `SlotFragment` lands in the second, and that failure is a
@@ -3874,9 +3878,13 @@ first time.
   binding next moves, and is then overwritten wholesale.
 
   Measured on compiled templates. On an element that is NOT the component root,
-  a `:class` update drops `vc-loading` on BOTH renderers. On a component root,
-  where the class arrives as a fallthrough prop and Vue patches it through
-  `classList`, it survives. `:aria-disabled` behaves the same way. A binding that
+  a `:class` update drops `vc-loading` on BOTH renderers. On a component root
+  it survived through Vue 3.6.0-rc.18 on Vapor, where the fallthrough class was
+  patched through `classList`. Vue now writes a root's class whole as vDOM does
+  (vuejs/core#16603), and measured on both renderers a parent's `:class` on the
+  root drops `vc-loading` and `vc-error` too (`tests/command-state-attr.test.ts`).
+  The directive therefore also writes `data-vc-state` (`loading`, `error`),
+  which no binding touches. `:aria-disabled` behaves as the class did. A binding that
   flips mid-dispatch leaves the button announced as enabled while presses do
   nothing. Re-entrancy is blocked by internal state a binding cannot reach.
   `:disabled` no longer competes with the directive at all. It stopped writing
@@ -3884,9 +3892,9 @@ first time.
 
   rc.9's `a5f7a2c1` ("keep transition classes when updating class binding") is
   upstream solving the same class of problem for its OWN classes. It does so
-  through a list userland cannot join. **Until this is fixed, do not put
-  `:class` or `:aria-disabled` on the same element as `v-vc-command` unless that
-  element is a component root.**
+  through a list userland cannot join. **With a bound `:class` on the element
+  or on the component root it is, style through `[data-vc-state]`, not the
+  classes. Do not put `:aria-disabled` on the same element as `v-vc-command`.**
 - **Composables imported from the package ROOT degrade in a production bundle.**
   Known since v1.20.0, and now measured in a real production bundle rather than a
   model of one. `loading` is not a Vue ref, a listener registered through
@@ -4526,6 +4534,51 @@ the Vue detection, and were fixed before release. The examples and the Laravel d
 store watch; `getCurrentApp()`, which nothing here needs.
 
 The cycle record is docs/rc-alignment-log.md, section 36.F61.
+
+---
+
+#### rc.19 (Dec 11): a promise broken upstream, and two imports dropped
+
+**Landed.** 66 commits in `v3.6.0-rc.18..v3.6.0-rc.19`, every diff read:
+31 fix, 21 refactor, 5 perf, 2 feat. The weight is runtime-vapor
+`KeepAlive` (the branch scope stopped on deactivation, `def7191de`; slot
+outlets, `Transition`, `Teleport` and function components no longer cached,
+`#16650`, `#16651`, `#16653`; `watch` dropped from `VaporKeepAlive`), a
+component root's class written whole (`#16603`), Vapor templates parsed
+through a Trusted Types policy, and a new development-only
+`installVaporComponentTransform` (`#16572`, `#16611`). The peer range
+narrows to `>=3.5.45 || >=3.6.0-rc.19`. The suites passed on rc.19, on
+Node 24 and Node 26, before any change.
+
+**Broken: `v-vc-command`'s classes on a component root.** The manual said
+a bound `:class` removes `vc-loading` from an element, except on a
+component root. Since `#16603` it removes them there too, measured on both
+renderers. Three carriers were measured; only an attribute held in every
+shape, so the directive also writes `data-vc-state`.
+
+**Unlocked: two `watch` imports.** `VcTransition` was the reason a Vapor
+app with `KeepAlive` carried `watch` once Vue's own `KeepAlive` stopped
+importing it; `routerFacts` carried it for two flags. Both follow with a
+bare `effect` now: 1,002 and 3,436 bytes brotli less as shipped, and
+`routerFacts` 46 ns faster per navigation, measured.
+
+**New in Vue, taken as is.** `installVaporComponentTransform` stubs a child
+per app, by type or by the template that wrote it, with the bus real. It is
+Vue's API and development only; a test pins it and the docs point to it.
+Trusted Types: Vue's own templates pass; the router's blade sinks did not,
+and take the app's policy as `htmlPolicy`.
+
+**Measured.** `ab:vue` against rc.18: a scope's create and dispose 1.122x,
++3.4 ns, the cost of `EffectScope.stop`'s new `try`/`finally`, the only
+reactivity change: real, under the 5 ns action band. `shallowRef` writes
+the same. The V8 flags read as recorded at rc.18 on both Nodes.
+
+**Still watching.** The directive plugin's development warning names only
+`vcCommandVapor`; Vapor outlet hydration (`hydrateFragment` rewritten with
+the same rules); widget hydration, whose reason is ours; the typed Vapor
+surface, still moving in rc.19.
+
+The cycle record is docs/rc-alignment-log.md, section 36.F62.
 
 ---
 

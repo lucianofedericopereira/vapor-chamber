@@ -15,7 +15,7 @@ import { ... } from 'vapor-chamber/directives';
 
 ### createDirectivePlugin
 
-**Function** - [src/directives.ts:288](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L288)
+**Function** - [src/directives.ts:295](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L295)
 
 ```ts
 createDirectivePlugin() => { install(app: any): void; }
@@ -37,7 +37,7 @@ the whole branch folds out of a production build.
 
 ### vcCommandVapor
 
-**Function** - [src/directives.ts:130](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L130)
+**Function** - [src/directives.ts:137](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L137)
 
 ```ts
 vcCommandVapor(el: Element, value?: () => unknown, _argument?: () => unknown, modifiers?: Record<string, boolean | undefined>) => (() => void) | undefined
@@ -61,8 +61,12 @@ cleanup lands on the calling component's setup scope. Only a non-element
 target (a component root, a fragment) gets the detached `EffectScope` that
 `withVaporDirectives` creates so the root element can be replaced without
 disposing the owner. Both run `unmountCommand`; they differ in what stops
-them, which is why `tests/vapor-keepalive-fixture.test.ts` measures the
-element path rather than reasoning about it.
+them. Under KeepAlive, the element's cleanup sits in the cached component's
+own setup scope, which deactivation pauses: the listener stays and the
+directive does not run again. The detached scope of a component root sits
+in the parent's branch scope, which deactivation stops: the cleanup runs,
+and re-entry runs the directive again on the same element.
+`tests/vapor-keepalive-fixture.test.ts` measures both paths.
 
 Vapor has no `updated` hook and hands the binding over as a GETTER, so the
 action is read from it at dispatch time: a changed binding re-targets the
@@ -110,7 +114,7 @@ import { vcCommandVapor as vVcCommand } from 'vapor-chamber/directives';
 
 ### vcOptimisticVapor
 
-**Function** - [src/directives.ts:265](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L265)
+**Function** - [src/directives.ts:272](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L272)
 
 ```ts
 vcOptimisticVapor(el: Element, value?: () => unknown) => () => void
@@ -148,7 +152,7 @@ const bump = (cmd) => { count.value++; return () => { count.value--; }; };
 
 ### vcPayloadVapor
 
-**Function** - [src/directives.ts:231](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L231)
+**Function** - [src/directives.ts:238](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L238)
 
 ```ts
 vcPayloadVapor(el: Element, value?: () => unknown) => () => void

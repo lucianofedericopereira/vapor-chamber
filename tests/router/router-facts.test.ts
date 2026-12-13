@@ -1,11 +1,11 @@
 /**
  * routerFacts emits a fact after a navigation commits or fails, and never dispatches a command.
  * Why: if a navigation were a dispatched command, the bus's guards and hooks would gate it; if no fact were emitted, bus plugins, listeners and DevTools could not see navigations.
- * Shows: routerNavigated carries to and from with no meta and no dispatch; routerFailed carries the error and target; a refusal and a query-only change emit nothing; the stop, and stopping a Vue scope, end both subscriptions; without routerFacts nothing is emitted; made in a scope already stopped (an async setup resumed after its unmount), it subscribes to nothing, the loading facts included.
+ * Shows: routerNavigated carries to and from with no meta and no dispatch; routerFailed carries the error and target; a refusal and a query-only change emit nothing; the stop, and stopping a Vue scope, end both subscriptions; without routerFacts nothing is emitted; made in a scope already stopped (an async setup resumed after its unmount), it subscribes to nothing, the loading facts included; a flag fact goes out synchronously at the write, once per change of the flag, in order.
  * See: log s35.215, log 36.F58
  */
 import { describe, expect, it } from 'vitest';
-import { effectScope } from 'vue';
+import { computed, effectScope, shallowRef } from 'vue';
 import { createCommandBus } from '../../src/command-bus';
 import { routerFacts } from '@router/index';
 import type { LoaderHandlers } from '@router/loaders';
@@ -117,5 +117,41 @@ describe('routerFacts', () => {
     await router.push('/list');
     await router.push('/broken');
     expect(heard).toEqual([]);
+  });
+
+  it('a flag fact goes out at the write, once per change, in order; a write of the same value emits nothing', () => {
+    const isLoading = shallowRef(false);
+    const isRevalidating = shallowRef(false);
+    const flags = { afterEach: () => () => {}, onError: () => () => {}, isLoading, isRevalidating };
+    const heard: Array<[string, boolean]> = [];
+    const stop = routerFacts(flags as never, { emit: (event, data) => heard.push([event, (data as { value: boolean }).value]) });
+    isLoading.value = true;
+    expect(heard).toEqual([['routerLoading', true]]);
+    isLoading.value = true;
+    isRevalidating.value = true;
+    isLoading.value = false;
+    isRevalidating.value = false;
+    expect(heard).toEqual([
+      ['routerLoading', true],
+      ['routerRevalidating', true],
+      ['routerLoading', false],
+      ['routerRevalidating', false],
+    ]);
+    stop();
+    isLoading.value = true;
+    expect(heard).toHaveLength(4);
+  });
+
+  it('a flag derived from other state emits only when the flag itself changes', () => {
+    const pending = shallowRef(0);
+    const isLoading = computed(() => pending.value > 0);
+    const flags = { afterEach: () => () => {}, onError: () => () => {}, isLoading, isRevalidating: shallowRef(false) };
+    const heard: boolean[] = [];
+    const stop = routerFacts(flags as never, { emit: (_event, data) => heard.push((data as { value: boolean }).value) });
+    pending.value = 1;
+    pending.value = 2;
+    pending.value = 0;
+    expect(heard).toEqual([true, false]);
+    stop();
   });
 });

@@ -21,7 +21,7 @@ const vueVersion = (
 const SOURCE = readFileSync(resolve(process.cwd(), 'src', 'transitions', 'vapor.ts'), 'utf8');
 
 // Everything src/transitions/vapor.ts imports from `vue` as a value.
-const VC_TRANSITION_IMPORTS = ['createIf', 'defineVaporComponent', 'nextTick', 'onScopeDispose', 'shallowRef', 'watch'] as const;
+const VC_TRANSITION_IMPORTS = ['createIf', 'defineVaporComponent', 'effect', 'nextTick', 'onScopeDispose', 'shallowRef'] as const;
 
 describe('VcTransition - dependency surface', () => {
   it("every helper it imports is statically exported by vue's bundler entry", async () => {

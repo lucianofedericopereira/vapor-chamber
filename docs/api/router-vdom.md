@@ -19,7 +19,7 @@ import { ... } from 'vapor-chamber/router/vdom';
 
 ### makeBladeComponent
 
-**Function** - [src/router/blade.ts:17](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/blade.ts#L17)
+**Function** - [src/router/blade.ts:32](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/blade.ts#L32)
 
 ```ts
 makeBladeComponent(html: string, hooks: BladeHooks) => import("vue").DefineComponent<{}, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, { [key: string]: any; }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>
@@ -29,12 +29,14 @@ makeBladeComponent(html: string, hooks: BladeHooks) => import("vue").DefineCompo
 
 ### BladeHooks
 
-**Type alias** - [src/router/blade.ts:12](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/blade.ts#L12)
+**Type alias** - [src/router/blade.ts:15](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/blade.ts#L15)
 
 ```ts
 export type BladeHooks = {
   hydrate?: (el: Element) => unknown;
   dehydrate?: (el: Element) => unknown;
+  /** A Trusted Types policy (`trustedTypes.createPolicy(...)`) the HTML goes through before it is inserted. */
+  htmlPolicy?: HtmlPolicy;
 };
 ```
 

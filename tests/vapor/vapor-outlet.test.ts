@@ -47,6 +47,10 @@ function assertBehaviours(o: OutletObservations) {
   // Default-slot fallback at a depth with no entry; the no-slot case above must stay a literal null.
   expect(o.fallback.text).toBe('no child route');
   expect(o.fallback.elementCount).toBe(1);
+  // Two nodes: the slot content and the `createIf` anchor. A static default slot outlet owns no anchor of its own (dev, without HMR, and production).
+  expect(o.fallback.nodes).toHaveLength(2);
+  expect(o.fallback.nodes[0]).toBe('element(EM)');
+  expect(o.fallback.nodes[1]).toMatch(/^anchor:/);
 
   // Reuse is keyless: the branch swaps on resolved component identity, so param-only and query-only navigations keep the instance and a record change replaces it.
   expect(o.reuse.setupsAfterFirstUser).toBe(1);

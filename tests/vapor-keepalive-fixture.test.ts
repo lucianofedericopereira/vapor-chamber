@@ -2,7 +2,7 @@
 /**
  * What KeepAlive does to a custom directive's scope, on vDOM and on Vapor.
  * Why: `vcCommandVapor` returns a cleanup that Vue registers with `onScopeDispose`; if deactivating a kept-alive component disposed that scope, the control would come back dead, and if the directive re-ran without a disposal the delegated refcount would drift upward. Neither prints anything. Real unmounts (include/exclude, `max` eviction, a nested branch torn down) must still run the cleanup exactly once.
- * Shows: deactivation keeps the element, runs no cleanup and leaves the document click listener in place; reactivation reuses the same element without re-running the directive; unmount removes the listener once; each unmount route runs the cleanup exactly once.
+ * Shows: deactivation keeps the element, runs no cleanup and leaves the document click listener in place; reactivation reuses the same element without re-running the directive; unmount removes the listener once; each unmount route runs the cleanup exactly once. On a COMPONENT root the directive's scope is the parent branch's, which Vue stops on deactivation: the cleanup runs there and the directive runs again on re-entry, one dispatch per click either way. The KeepAlive guard holds for a page wrapped in defineVaporAsyncComponent.
  * See: vuejs/core#15525, vuejs/core#15526
  */
 
@@ -256,4 +256,120 @@ describe('KeepAlive keeps a custom directive scope (upstream contract)', () => {
     app.unmount();
     host.remove();
   });
+
+  /**
+   * A component root, not an element: `<Child v-vc-command>` in the KeepAlive branch. The directive gets the detached scope `withVaporDirectives` opens for a non-element target, inside the PARENT's branch, and Vue stops that branch scope when the branch leaves.
+   * So it is the opposite of the element path above: deactivation runs the cleanup, re-entry runs the directive again, on the same element.
+   */
+  for (const modifier of ['', '.delegate']) {
+    it(`a component root (v-vc-command${modifier}): cleanup on deactivation, run again on re-entry, one dispatch per click`, async () => {
+      const v = await vapor();
+      const { n, dir } = counted();
+      const child = await compileVapor(v, '<button>child</button>');
+      const other = await compileVapor(v, '<i>other</i>');
+      const shell = await compileVapor(v, `<KeepAlive><Child v-if="on" v-vc-command${modifier}="'cartAdd'" /><Other v-else /></KeepAlive>`);
+      const st = v.reactive({ on: true });
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const app = v.createVaporApp(v.defineVaporComponent({ setup: () => shell.render(st) }));
+      app.directive('vc-command', dir);
+      app.component('Child', v.defineVaporComponent({ setup: () => child.render({}) }));
+      app.component('Other', v.defineVaporComponent({ setup: () => other.render({}) }));
+      app.mount(host);
+
+      const first = host.querySelector('button') as HTMLButtonElement;
+      expect(n.runs).toBe(1);
+
+      for (let round = 1; round <= 2; round++) {
+        st.on = false;
+        await v.nextTick();
+        expect(host.querySelector('button')).toBeNull();
+        expect(n.cleanups).toBe(round);
+        // Detached and unbound: a click on the cached element dispatches nothing.
+        seen.length = 0;
+        first.click();
+        await settle();
+        expect(seen).toEqual([]);
+
+        st.on = true;
+        await v.nextTick();
+        expect(host.querySelector('button')).toBe(first);
+        expect(n.runs).toBe(round + 1);
+        first.click();
+        await settle();
+        expect(seen).toEqual(['cartAdd']);
+      }
+
+      // Off and on in one tick: no net change, and still one dispatch per click.
+      st.on = false;
+      st.on = true;
+      await v.nextTick();
+      expect(n.runs - n.cleanups).toBe(1);
+      seen.length = 0;
+      first.click();
+      await settle();
+      expect(seen).toEqual(['cartAdd']);
+
+      app.unmount();
+      expect(n.runs - n.cleanups).toBe(0);
+      host.remove();
+    });
+  }
+});
+
+describe('the KeepAlive guard on a page wrapped in defineVaporAsyncComponent', () => {
+  // The guard hangs pause and resume on onDeactivated / onActivated. The async wrapper sits between KeepAlive and the page's setup.
+  for (const wrapped of [false, true]) {
+    it(`${wrapped ? 'async-wrapped' : 'plain'} page: activated twice, deactivated once, history skips the deactivated page`, async () => {
+      const v = (await vapor()) as VaporApi & Record<string, any>;
+      const { configureVue, useCommandHistory } = await import('../src/chamber');
+      configureVue(v);
+      const bus = getCommandBus();
+      bus.register('cartAdd', () => 'done');
+      const counts = { activated: 0, deactivated: 0 };
+      let history!: { past: { value: Array<{ target: unknown }> } };
+      const Page = v.defineVaporComponent({
+        setup() {
+          history = useCommandHistory() as never;
+          v.onActivated(() => {
+            counts.activated++;
+          });
+          v.onDeactivated(() => {
+            counts.deactivated++;
+          });
+          return v.template('<div>page</div>', true)();
+        },
+      });
+      const Cached = wrapped ? v.defineVaporAsyncComponent(() => Promise.resolve(Page)) : Page;
+      const Other = v.defineVaporComponent({ setup: () => v.template('<div>other</div>', true)() });
+      const show = v.shallowRef(true);
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const app = v.createVaporApp(
+        v.defineVaporComponent({
+          setup: () =>
+            v.createComponent(v.VaporKeepAlive, null, {
+              default: () => v.createIf(() => show.value, () => v.createComponent(Cached), () => v.createComponent(Other)),
+            }),
+        }),
+      );
+      app.mount(host);
+      for (let i = 0; i < 5 && host.textContent !== 'page'; i++) await settle();
+      expect(host.textContent).toBe('page');
+
+      bus.dispatch('cartAdd', 'a');
+      show.value = false;
+      await v.nextTick();
+      bus.dispatch('cartAdd', 'b');
+      show.value = true;
+      await v.nextTick();
+      bus.dispatch('cartAdd', 'c');
+
+      expect(host.textContent).toBe('page');
+      expect(counts).toEqual({ activated: 2, deactivated: 1 });
+      expect(history.past.value.map((r) => r.target)).toEqual(['a', 'c']);
+      app.unmount();
+      host.remove();
+    });
+  }
 });

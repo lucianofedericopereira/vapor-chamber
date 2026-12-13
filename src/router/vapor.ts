@@ -143,8 +143,12 @@ export const RouterOutlet = defineVaporComponent({
     // tests/vapor/vapor-outlet.test.ts). This is the call compiler-vapor emits
     // for `<component :is="c" v-if="c" /><slot v-else />`, flags included;
     // tests/vapor/vapor-outlet-helpers.test.ts recompiles that template and
-    // compares. Without a slot there is no `createIf`: an empty slot fragment
-    // still owns an anchor node, and the empty branch must stay one node.
+    // compares. Without a slot there is no `createIf`, which brings its own
+    // anchor: the empty branch stays one node, the dynamic component's anchor.
+    // A static default slot outlet owns no anchor (one is kept only in
+    // development under a hot-updatable component), so with a slot the
+    // fallback branch is its content and the `createIf` anchor
+    // (tests/vapor/vapor-outlet.test.ts, both arms).
     //
     // "With a default slot" includes one that may appear LATER. A conditional
     // slot, `<template v-if="on" #default>`, compiles to a dynamic source in

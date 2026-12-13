@@ -57,6 +57,8 @@ function assertBehaviours(o: VcTransitionObservations) {
   expect(o.sync.reopened).toEqual({ present: true, log: ENTER, newElement: true });
   expect(o.sync.mountedClosed).toEqual({ present: false, log: [] });
   expect(o.sync.openedFromClosed).toEqual({ present: true, log: ENTER });
+  // `show` flipped off and on before the next flush: no command, the same element.
+  expect(o.sync.flippedInOneTick).toEqual({ present: true, log: [], sameElement: true });
   expect(o.sync.errors).toEqual([]);
 
   // (b) async bus, slow Leave: the element is in the DOM while the handler runs.

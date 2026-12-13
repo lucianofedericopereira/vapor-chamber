@@ -55,7 +55,7 @@ async function bundle(name: string, source: string, plugins: unknown[], withVue 
       write: false,
       minify: false,
       modulePreload: false,
-      rollupOptions: { input: join(dir, `${name}.js`), external: withVue ? [] : ['vue', '@vue/reactivity'], output: { format: 'es', inlineDynamicImports: true } },
+      rollupOptions: { input: join(dir, `${name}.js`), external: withVue ? [] : ['vue', '@vue/reactivity'], output: { format: 'es', codeSplitting: false } },
     },
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ('output' in r ? r.output : []));

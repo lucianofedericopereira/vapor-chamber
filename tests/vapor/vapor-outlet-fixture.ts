@@ -38,7 +38,7 @@ export type OutletObservations = {
   build: 'dev' | 'prod';
   depth: { text: string; layoutOccurrences: number; userOccurrences: number };
   nullBranch: { elementCount: number; text: string; residual: string[] };
-  fallback: { text: string; elementCount: number };
+  fallback: { text: string; elementCount: number; nodes: string[] };
   reuse: {
     setupsAfterFirstUser: number;
     setupsAfterParamSwap: number;
@@ -249,7 +249,11 @@ export async function runOutletObservations(): Promise<OutletObservations> {
     }),
   });
   await app3.push('/app');
-  const fallback = { text: app3.layout().textContent ?? '', elementCount: app3.layout().children.length };
+  const fallback = {
+    text: app3.layout().textContent ?? '',
+    elementCount: app3.layout().children.length,
+    nodes: [...app3.layout().childNodes].map(describeNode),
+  };
   app3.done();
 
   // (d) the reuse contract. Vapor runs setup once per instance, so `setups`

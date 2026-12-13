@@ -201,6 +201,9 @@ app.use(createDirectivePlugin())
 - A press while in flight, or on a disabled or `aria-disabled` element, dispatches nothing.
 - On failure it adds `vc-error` and announces the message through the shared live region,
   leaving focus where it is.
+- The same state is on the element as `data-vc-state`: `loading` while in flight, `error`
+  after a failure, absent otherwise. Style against `[data-vc-state]` when the element has a
+  bound `:class` (below).
 - Modifiers: `.stop`, `.prevent`, `.self`, `.left`, `.middle`, `.right`, `.capture`,
   `.once`, `.passive`, `.<number>` (dispatch timeout in ms) and `.delegate` (one shared
   listener for a `v-for` list).
@@ -220,8 +223,9 @@ import { vcCommandVapor as vVcCommand, vcPayloadVapor as vVcPayload } from 'vapo
 
 App-wide on Vapor: `createVaporChamberApp(App).directive('vc-command', vcCommandVapor)`.
 
-Do not put `:class` or `:aria-disabled` on the same element as `v-vc-command`, unless that
-element is a component root: the binding's next update overwrites what the directive wrote. The
+A bound `:class` on the element, its own or a component root's fallthrough from the parent,
+overwrites `vc-loading` and `vc-error` at its next update, on both renderers: style that element
+through `data-vc-state`, which Vue does not touch. Do not put `:aria-disabled` on it. The
 full rules, and the Vapor directive's shape, are in the [whitepaper](../whitepaper.md), section
 7.7. On plain HTML, `bindCommands` gives the same interaction ([chapter 8](./08-pages-without-a-build.md)).
 

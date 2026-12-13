@@ -36,6 +36,7 @@ export type VcTransitionObservations = {
     reopened: { present: boolean; log: string[]; newElement: boolean };
     mountedClosed: { present: boolean; log: string[] };
     openedFromClosed: { present: boolean; log: string[] };
+    flippedInOneTick: { present: boolean; log: string[]; sameElement: boolean };
     errors: string[];
   };
   slowLeave: {
@@ -302,6 +303,12 @@ export async function runVcTransitionObservations(
   sa2.open = true;
   await settle();
   const openedFromClosed = { present: ma2.present(), log: a2.take() };
+  // Off and on again before the next flush: one change seen as none.
+  const elA2 = ma2.el();
+  sa2.open = false;
+  sa2.open = true;
+  await settle();
+  const flippedInOneTick = { present: ma2.present(), log: a2.take(), sameElement: elA2 !== null && ma2.el() === elA2 };
   ma2.done();
 
   // (b) async bus, a Leave handler that takes time: the element stays until it answers.
@@ -526,7 +533,7 @@ export async function runVcTransitionObservations(
 
   return {
     build,
-    sync: { mountedOpen, closed, reopened, mountedClosed, openedFromClosed, errors: syncErrors },
+    sync: { mountedOpen, closed, reopened, mountedClosed, openedFromClosed, flippedInOneTick, errors: syncErrors },
     slowLeave: { whileLeaving: slowWhile, afterAnswer: slowAfter },
     live: { whileOpen: liveWhileOpen, whileLeaving: `${whileLeavingBefore} -> ${liveWhileLeaving}`, afterReopen: liveAfterReopen },
     reopenMidLeave: { whileLeaving: dWhile, afterReopen: dReopen, afterOldLeaveAnswers: dAfterOld, closedAgain: dClosedAgain },

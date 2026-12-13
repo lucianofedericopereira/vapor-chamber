@@ -51,9 +51,13 @@ function createElement(tag = 'button', opts: { parent?: any; ownerDocument?: any
   const listeners = new Map<string, Function>();
   const listenerOpts = new Map<string, any>();
   const dataset: Record<string, string> = {};
+  const attrs = new Map<string, string>();
 
   const self: any = {
     tagName: tag.toUpperCase(),
+    // Written by the directive: data-vc-state.
+    setAttribute(name: string, value: string) { attrs.set(name, String(value)); },
+    removeAttribute(name: string) { attrs.delete(name); },
     classList: {
       add(c: string) { classes.add(c); },
       remove(c: string) { classes.delete(c); },

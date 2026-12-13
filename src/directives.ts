@@ -18,6 +18,9 @@
  *     delegated handler (#14948). The other two are this directive's rule.
  *   - TEARDOWN IS KEYED TO WHAT WAS MOUNTED, never to the current binding. See
  *     the `beforeUnmount` note in the plugin below.
+ *   - STATE IS ALSO AN ATTRIBUTE: `data-vc-state` beside `vc-loading` /
+ *     `vc-error`. A bound `:class` writes the class whole, on an element and,
+ *     since Vue 3.6.0-rc.19 (#16603), on a component root (log 36.F62).
  *
  * Provides a Vue plugin that installs three directives for declarative command
  * dispatch directly in templates, combining dispatch + loading + error
@@ -81,8 +84,12 @@ export { _timedOut } from './command-binding';
  * target (a component root, a fragment) gets the detached `EffectScope` that
  * `withVaporDirectives` creates so the root element can be replaced without
  * disposing the owner. Both run `unmountCommand`; they differ in what stops
- * them, which is why `tests/vapor-keepalive-fixture.test.ts` measures the
- * element path rather than reasoning about it.
+ * them. Under KeepAlive, the element's cleanup sits in the cached component's
+ * own setup scope, which deactivation pauses: the listener stays and the
+ * directive does not run again. The detached scope of a component root sits
+ * in the parent's branch scope, which deactivation stops: the cleanup runs,
+ * and re-entry runs the directive again on the same element.
+ * `tests/vapor-keepalive-fixture.test.ts` measures both paths.
  *
  * Vapor has no `updated` hook and hands the binding over as a GETTER, so the
  * action is read from it at dispatch time: a changed binding re-targets the

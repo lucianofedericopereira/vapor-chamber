@@ -25,6 +25,7 @@ import { _report } from '../report';
 // TYPE-ONLY. The client is never built here - it arrives via `options.http`,
 // or not at all. See the comment at `http` in createRouter below.
 import type { HttpClient } from '../http';
+import type { HtmlPolicy } from './blade';
 import { computed, getCurrentScope, onScopeDispose, shallowRef } from 'vue';
 import { installDomIntegration, preheatIdle, stampActiveLinks } from './dom';
 import { createEngine } from './engine';
@@ -77,6 +78,7 @@ export { buildBreadcrumbs, buildMenu } from './menu';
 export type { Breadcrumb, MenuItem } from './menu';
 export { preheatIdle, stampActiveLinks, type IdlePreheatOptions } from './dom';
 export type { HistoryListener } from './history';
+export type { HtmlPolicy } from './blade';
 export { START_LOCATION } from './engine';
 export { HARD_NAV_CODES, isRouterError, routerError } from './errors';
 export type { RouterError, RouterErrorCode } from './errors';
@@ -135,6 +137,8 @@ export type RouterOptions = {
   /** Island hooks for blade rows - app conventions injected, never assumed. */
   hydrate?: (el: Element) => unknown;
   dehydrate?: (el: Element) => unknown;
+  /** The app's Trusted Types policy for blade rows' HTML, on a page that enforces them. Default: none, the HTML is inserted as a string. */
+  htmlPolicy?: HtmlPolicy;
   /** Fetch server HTML for blade rows. REQUIRED if the table has any;
    *  `bladeFetcher()` from `vapor-chamber/router/remote` is the in-box one. A
    *  blade row with no fetcher is a coded `router:missing:fetchBlade`. `http`
@@ -328,7 +332,7 @@ export function createRouter<TName extends string = string>(options: RouterOptio
           const { makeBladeComponent } = await import('./blade');
           return {
             record,
-            component: makeBladeComponent(html, { hydrate: options.hydrate, dehydrate: options.dehydrate }),
+            component: makeBladeComponent(html, { hydrate: options.hydrate, dehydrate: options.dehydrate, htmlPolicy: options.htmlPolicy }),
           };
         }
         return { record, component: await loadComponent(record, to) };

@@ -18,7 +18,7 @@ is <!-- vc:sizeBarrel -->49.1<!-- /vc:sizeBarrel --> KB.
 |---|--:|
 | dispatch core (`createCommandBus`, tree-shaken) | **<!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB** |
 | `vapor-chamber` (main barrel, import-*everything*) | <!-- vc:sizeBarrel -->49.1<!-- /vc:sizeBarrel --> KB |
-| `vapor-chamber/router` | <!-- vc:sizeRouter -->11.7<!-- /vc:sizeRouter --> KB |
+| `vapor-chamber/router` | <!-- vc:sizeRouter -->11.8<!-- /vc:sizeRouter --> KB |
 | `vapor-chamber/router/vdom` | <!-- vc:sizeRouterVdom -->0.7<!-- /vc:sizeRouterVdom --> KB |
 | `vapor-chamber/router/vapor` | <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB |
 | `vapor-chamber/router/remote` | <!-- vc:sizeRouterRemote -->6.6<!-- /vc:sizeRouterRemote --> KB |

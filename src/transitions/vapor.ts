@@ -8,9 +8,12 @@
  * `tests/vapor/vc-transition-helpers.test.ts` enumerates what it takes from
  * Vue; `tests/vapor/vc-transition.test.ts` runs every behaviour described on
  * the export below, on the dev build and on an executed production bundle.
+ * It follows `show` with a bare `effect`, not `watch`: since Vue
+ * 3.6.0-rc.19 VaporKeepAlive no longer brings `watch` into a Vapor app, and
+ * this was the import that did (-1,002 B brotli on vapor-sfc, log 36.F62).
  */
 
-import { createIf, defineVaporComponent, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
+import { createIf, defineVaporComponent, effect, nextTick, onScopeDispose, shallowRef } from 'vue';
 import { _report } from '../report';
 import type { PropType } from 'vue';
 import { delayOption } from '../bounds';
@@ -177,28 +180,46 @@ export const VcTransition = defineVaporComponent({
 
     if (props.appear && props.show) enter(token);
 
-    watch(
-      () => props.show,
-      (on) => {
-        if (timer) waiting();
-        stop();
-        const mine = ++token;
-        if (on) {
-          present.value = true;
-          enter(mine);
-        } else {
-          const el = elementOf(content);
-          send(aBeforeLeave, el);
-          step(aLeave, 'LeaveCancelled', el, () => {
-            present.value = false;
-            // After the flush that removes it.
-            nextTick().then(() => {
-              if (mine === token) send(aAfterLeave, el);
-            });
+    // `show` is followed by a bare effect, not `watch`: Vue's `watch` is about
+    // 3.7 KB brotli in a Vapor bundle that has no other use for it, `effect`
+    // about 0.1 KB (both measured in a Vite production build). The effect only
+    // reads `show`; on a change its scheduler defers the toggle to after the
+    // current flush, once however often `show` flipped, and the toggle runs
+    // outside the effect, so what the handlers read is not tracked. Created in
+    // setup, the effect belongs to the component's scope: it pauses with it
+    // and stops at unmount.
+    let shown = props.show;
+    let queued = false;
+    const toggle = (): void => {
+      queued = false;
+      const on = watcher.effect.run();
+      if (on === shown) return;
+      shown = on;
+      if (timer) waiting();
+      stop();
+      const mine = ++token;
+      if (on) {
+        present.value = true;
+        enter(mine);
+      } else {
+        const el = elementOf(content);
+        send(aBeforeLeave, el);
+        step(aLeave, 'LeaveCancelled', el, () => {
+          present.value = false;
+          // After the flush that removes it.
+          nextTick().then(() => {
+            if (mine === token) send(aAfterLeave, el);
           });
-        }
+        });
+      }
+    };
+    const watcher = effect(() => props.show, {
+      scheduler: () => {
+        if (queued) return;
+        queued = true;
+        nextTick(toggle);
       },
-    );
+    });
 
     onScopeDispose(() => {
       stop();

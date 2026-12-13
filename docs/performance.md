@@ -441,7 +441,7 @@ feature checklist.
 
 | Variant     | Audience                                                      | Brotli |
 |-------------|---------------------------------------------------------------|--------|
-| `core`      | Sprinkled JS on server-rendered pages (Blade / Rails / Django)| <!-- vc:sizeIifeCore -->21.9<!-- /vc:sizeIifeCore --> KB |
+| `core`      | Sprinkled JS on server-rendered pages (Blade / Rails / Django)| <!-- vc:sizeIifeCore -->22.0<!-- /vc:sizeIifeCore --> KB |
 | `elements`  | Embeddable widgets through custom elements                    | <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> KB |
 | `full`      | SPAs that grew big enough to want everything                  | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
 

@@ -16,7 +16,7 @@
     "vapor-chamber": "file:../../.."
   },
   "devDependencies": {
-    "astro": "^7.4.14"
+    "astro": "^7.5.0"
   },
   "engines": {
     "node": ">=24.5.0"

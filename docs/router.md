@@ -404,6 +404,12 @@ const crumbs = useBreadcrumbs(); // the matched parent chain, titled rows only,
 - **Blade rows** are wrapped as ordinary components, with hydrate and dehydrate in the
   lifecycle. That allows an incremental Blade-to-Vue migration: flip `blade: true` to
   `component` per row.
+- **On a page that enforces Trusted Types** (`require-trusted-types-for 'script'`), a blade
+  row's HTML cannot go into the DOM as a string, nor through `DOMParser`: Chromium throws at
+  both. Pass the app's policy as `htmlPolicy` to `createRouter` and to `bladeFetcher`, e.g.
+  `trustedTypes.createPolicy('app', { createHTML: sanitize })`. The library creates no policy
+  of its own, which would let any fetched HTML through
+  (`tests/router/blade-trusted-types.test.ts`).
 - **`dom.ts` is the single DOM point.**
   - Link interception follows the page.js checklist, with a composed-path scan that crosses
     shadow roots, for a click, a hover and focus alike.
@@ -436,7 +442,7 @@ const crumbs = useBreadcrumbs(); // the matched parent chain, titled rows only,
 
 ## Vapor interop
 
-Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.18<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
+Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
 inferred from the [Vapor roadmap](https://github.com/vuejs/core/issues/13687). Two fixtures, and
 the split matters:
 
@@ -467,12 +473,12 @@ import { RouterOutlet } from 'vapor-chamber/router/vapor';  // Vapor, no interop
 
 What it costs, and what it needs:
 
-- **Measured saving: <!-- vc:outletSaving -->20.33<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->64.0<!-- /vc:outletSavingRaw --> KB raw** against the same
+- **Measured saving: <!-- vc:outletSaving -->20.29<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->63.6<!-- /vc:outletSavingRaw --> KB raw** against the same
   app rendering through the vDOM outlet plus interop. The subpath's own cost is
   <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB brotli. The guard holds two limits:
   - the saving stays at least <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB.
   - the Vapor outlet's own machinery, over a router-without-outlet floor, stays at most
-    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.22<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
+    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->3.98<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
 - **Route components must be `defineVaporComponent` output** (Vapor-compiled SFCs are). This is a
   real constraint, not a convention. The outlet checks the `__vapor` marker itself and throws a
   coded `router:invalid:component`: a loud failure in place of wrong-mode
@@ -543,13 +549,22 @@ Usable through the `view` slot:
   namespace. It reads VDOM's `currentInstance`, where a Vapor component is not stored, so inside
   `defineVaporComponent({ setup() })` it returns null.[^gci-measured]
 
+  **The cached position is `<Component />` itself.** As in vDOM, a `<slot />`, a `<Transition>`
+  or a `<Teleport>` placed directly under `<KeepAlive>` is not cached
+  ([#16650](https://github.com/vuejs/core/pull/16650),
+  [#16653](https://github.com/vuejs/core/pull/16653)). A layout that wraps its slot in
+  `<KeepAlive>` keeps nothing, and `<Transition>` goes outside `<KeepAlive>`, as above.
+
   **That null is by design, so the gate is permanent.** No future release should reintroduce an
   instance-accessor probe expecting it to start answering.[^gci-design] The same statement
   settles two roadmap boxes:
 
   - **Vue Test Utils** (unchecked): upstream has ruled out `findComponent`-style instance
     traversal. So this library's testing story, `createTestBus` and asserting at the bus
-    boundary, needs no revision whichever way VTU lands.
+    boundary, needs no revision whichever way VTU lands. A test that must stub a child calls
+    Vue's own `installVaporComponentTransform(app, (type, owner) => ...)`: per app, by type or by
+    the template that wrote the child, in non-production builds, with no traversal
+    (`tests/vapor-component-transform-fixture.test.ts`).
   - **DevTools Integration** (unchecked): `src/devtools.ts` builds its inspector tree from
     buffered `bus.onAfter` entries, never from Vue's component tree. So the Commands timeline and
     inspector panel do not depend on Vapor's component events, which Vue sends to the devtools

@@ -17,7 +17,7 @@ import { ... } from 'vapor-chamber/router/remote';
 
 ### bladeFetcher
 
-**Function** - [src/router/remote.ts:65](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L65)
+**Function** - [src/router/remote.ts:71](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L71)
 
 ```ts
 bladeFetcher(options?: BladeFetcherOptions) => (href: string, http?: HttpClient) => Promise<string>
@@ -32,7 +32,7 @@ hand-roll a DOMParser call.
 
 ### routerHttp
 
-**Function** - [src/router/remote.ts:43](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L43)
+**Function** - [src/router/remote.ts:47](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L47)
 
 ```ts
 routerHttp(options?: RouterHttpOptions) => HttpClient
@@ -48,7 +48,7 @@ marked: its cache, in-flight reads and interceptors, shared
 
 ### BladeFetcherOptions
 
-**Type alias** - [src/router/remote.ts:49](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L49)
+**Type alias** - [src/router/remote.ts:53](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L53)
 
 ```ts
 export type BladeFetcherOptions = {
@@ -57,12 +57,14 @@ export type BladeFetcherOptions = {
   http?: HttpClient;
   /** Selector extracted from the fetched HTML. Default: 'main'. */
   bladeRoot?: string;
+  /** The app's Trusted Types policy the fetched document goes through before `DOMParser` reads it, on a page that enforces them. Default: none. */
+  htmlPolicy?: HtmlPolicy;
 };
 ```
 
 ### RouterHttpOptions
 
-**Type alias** - [src/router/remote.ts:31](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L31)
+**Type alias** - [src/router/remote.ts:35](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/remote.ts#L35)
 
 ```ts
 export type RouterHttpOptions = Partial<HttpRequestConfig> & {

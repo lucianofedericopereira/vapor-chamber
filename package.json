@@ -1,6 +1,6 @@
 {
   "name": "vapor-chamber",
-  "version": "1.39.0",
+  "version": "1.40.0",
   "description": "Lightweight command bus for Vue Vapor - plugins, hooks, undo/redo, Vue 3.6 Vapor aligned",
   "type": "module",
   "main": "./dist/index.js",
@@ -269,11 +269,11 @@
   "peerDependencies": {
     "@vitejs/plugin-vue": ">=5.0.0",
     "@vue/devtools-api": ">=6.0.0",
-    "@vue/reactivity": ">=3.5.45 || >=3.6.0-rc.18",
+    "@vue/reactivity": ">=3.5.45 || >=3.6.0-rc.19",
     "alien-signals": ">=3.1.2",
     "vite": ">=5.0.0",
     "vitest": ">=5.0.0",
-    "vue": ">=3.5.45 || >=3.6.0-rc.18"
+    "vue": ">=3.5.45 || >=3.6.0-rc.19"
   },
   "peerDependenciesMeta": {
     "alien-signals": {
@@ -300,30 +300,30 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
-    "@vue/devtools-api": "^8.1.5",
-    "@vue/reactivity": "^3.6.0-rc.18",
-    "@vue/runtime-vapor": "^3.6.0-rc.18",
-    "alien-signals": "^3.1.2",
+    "@vue/devtools-api": "^8.2.1",
+    "@vue/reactivity": "^3.6.0-rc.19",
+    "@vue/runtime-vapor": "^3.6.0-rc.19",
+    "alien-signals": "^3.2.1",
     "esbuild": "^0.28.2",
     "eventemitter3": "^5.0.4",
     "happy-dom": "^21.0.4",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "mitt": "^3.0.1",
-    "playwright": "^1.65.2",
-    "rolldown": "^1.4.0",
+    "playwright": "^1.66.0",
+    "rolldown": "^1.5.0",
     "rxjs": "^7.8.2",
     "semver": "^7.8.6",
     "tiny-emitter": "^2.1.0",
     "typescript7": "npm:typescript@^7.0.2",
     "undici": "^8.14.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "vue": "^3.6.0-rc.18",
+    "vue": "^3.6.0-rc.19",
     "vue35": "npm:vue@^3.5.47"
   },
   "engines": {
@@ -337,7 +337,8 @@
   "overrides": {
     "@vitejs/plugin-vue": {
       "vue": "$vue"
-    }
+    },
+    "css-what": "^8.1.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

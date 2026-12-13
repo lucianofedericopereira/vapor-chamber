@@ -45,7 +45,7 @@ install it with `bus.use()`.
 
 ### bindCommands
 
-**Function** - [src/command-binding.ts:749](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L749)
+**Function** - [src/command-binding.ts:765](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L765)
 
 ```ts
 bindCommands(root: Element | Document, options: { bus: BaseBus; }) => () => void
@@ -545,7 +545,7 @@ createCommandPool(size?: number) => CommandPool
 
 ### createDirectivePlugin
 
-**Function** - [src/directives.ts:288](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L288)
+**Function** - [src/directives.ts:295](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/directives.ts#L295)
 
 ```ts
 createDirectivePlugin() => { install(app: any): void; }
