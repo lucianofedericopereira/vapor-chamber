@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 Development tooling only; nothing in the library changed.
 
-- Fixed, in development tooling: `tests/gate-receipt.test.ts` ran `git` with its stderr inherited, so `npm publish` printed "Overwriting existing notes for object …" and "error: no note found for object …" from the test suite. The test now captures git's stderr, so a publish prints neither.
+- Fixed, in development tooling: `tests/gate-receipt.test.ts` ran `git` with its stderr inherited, so `npm publish` printed "Overwriting existing notes for object ..." and "error: no note found for object ..." from the test suite. The test now captures git's stderr, so a publish prints neither.
 - Fixed, in development tooling: the `version` script staged only `docs` and `README.md`, so a version bump left the `SECURITY.md` and examples version markers uncommitted. It now stages all tracked changes (`git add -u`).
 
 ## v1.40.0 - 2026-12-13
