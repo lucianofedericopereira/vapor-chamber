@@ -1213,7 +1213,11 @@ async function runPool(files, opts, test, coverageEnabled, coverageConfig, selec
     const children = lists.map((list, index) => {
       const listFile = join(dir, `files-${index}.json`);
       writeFileSync(listFile, JSON.stringify(list));
-      const args = [fileURLToPath(import.meta.url), 'run', '--file-list', listFile, '--reporter=json', '--outputFile', join(dir, `report-${index}.json`), '--pool-child'];
+      // Suppress undici's "[UNDICI-ES] EventSource is experimental" process
+      // warning: the SSE tests construct it on purpose, and the notice is
+      // unactionable (it is experimental by design). A node flag, before the
+      // script, so each pool child starts quiet without a global NODE_OPTIONS.
+      const args = ['--disable-warning=UNDICI-ES', fileURLToPath(import.meta.url), 'run', '--file-list', listFile, '--reporter=json', '--outputFile', join(dir, `report-${index}.json`), '--pool-child'];
       if (opts.config !== undefined) args.push('-c', opts.config);
       if (opts.namePattern !== undefined) args.push('-t', opts.namePattern);
       if (coverageEnabled) args.push('--coverage-raw', join(dir, `coverage-${index}`));
