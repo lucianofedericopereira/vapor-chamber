@@ -70,6 +70,10 @@ beforeEach(async ({ task }) => {
   beginTest();
   if (exclude.some((pattern) => pattern.test(task.file.filepath))) return;
   const vc = await import('vapor-chamber');
+  // Await detection before the first bus, so its signals are reactive and the
+  // "signals created before a reactive backing" warning never fires in the
+  // suite. The library's own remedy (src/signal.ts) for early signal() calls.
+  await vc.waitForVueDetection();
   const bus = tap(vc.createCommandBus());
   // Reset first: a test may have left a getCommandBus() fallback, and
   // replacing it is the DEV warning's case (src/shared-bus.ts), not a split.
