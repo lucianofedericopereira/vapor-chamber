@@ -802,11 +802,16 @@ async function resent(c: Case, i: Interaction): Promise<boolean> {
  * A 202 whose Location its Accepted's `done` follows, single or batched. The
  * server answers every poll with the GET case of that path. maxWait ends a
  * job that never finishes, so `done` always settles.
+ *
+ * maxWait is well above 2x the pact's `Retry-After` (2s): a poll must be
+ * observed twice, ~2s apart, and under a loaded suite a timer can run late.
+ * A maxWait only 1s past the two waits flaked when the first sleep was delayed
+ * past it (one poll, no "waits again").
  */
 async function polled(c: Case, i: Interaction, poll: Interaction) {
   const items = c.request.batch;
   serve({ expect: i.request, respond: i.response, ...(items ? { ids: 'echo' as const } : {}) }, { expect: poll.request, respond: poll.response, again: true });
-  const transport = httpTransport({ endpoint: `${base}/api/vc${items ? '/batch' : ''}`, poll: { maxWait: 5000 }, ...(items ? { batch: {} } : {}) });
+  const transport = httpTransport({ endpoint: `${base}/api/vc${items ? '/batch' : ''}`, poll: { maxWait: 10000 }, ...(items ? { batch: {} } : {}) });
   const bus = createAsyncCommandBus({ retry: false, transport });
   const answers = items ? await Promise.all(items.map((x) => bus.dispatch(x.command, x.target, x.payload))) : [await send(bus, c)];
   const finished = await (answers[0]!.value as Accepted).done;
