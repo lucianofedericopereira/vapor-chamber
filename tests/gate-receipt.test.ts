@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const MODULE = resolve('scripts/gate-receipt.mjs');
 let dir: string;
 
-const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** Runs `code` (an ES module body with the receipt module imported as `r`) in the scratch repository. */
 function inRepo(code: string, env: Record<string, string> = {}): string {
