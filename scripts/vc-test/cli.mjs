@@ -883,14 +883,14 @@ function trackTimers() {
   const pending = { timeout: new Set(), interval: new Set(), immediate: new Set() };
   const real = { timeout: [globalThis.setTimeout, globalThis.clearTimeout], interval: [globalThis.setInterval, globalThis.clearInterval], immediate: [globalThis.setImmediate, globalThis.clearImmediate] };
   const wrap = (kind, set, clear, once) => {
-    globalThis[set] = function (callback, ...args) {
+    globalThis[set] = (callback, ...args) => {
       let handle;
-      const run = typeof callback === 'function' && once ? (...a) => (pending[kind].delete(handle), callback(...a)) : callback;
+      const run = typeof callback === 'function' && once ? (...a) => { pending[kind].delete(handle); return callback(...a); } : callback;
       handle = real[kind][0].call(globalThis, run, ...args);
       pending[kind].add(handle);
       return handle;
     };
-    globalThis[clear] = function (handle) {
+    globalThis[clear] = (handle) => {
       pending[kind].delete(handle);
       return real[kind][1].call(globalThis, handle);
     };

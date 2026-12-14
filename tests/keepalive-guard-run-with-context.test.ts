@@ -92,7 +92,7 @@ describe('the KeepAlive guard inside app.runWithContext()', () => {
     const calls: Record<string, unknown>[] = [];
     vi.doMock('../src/chamber', async (importOriginal) => {
       const real = await importOriginal<typeof import('../src/chamber')>();
-      return { ...real, configureVue: (vue: Record<string, unknown>) => (calls.push(vue), real.configureVue(vue)) };
+      return { ...real, configureVue: (vue: Record<string, unknown>) => { calls.push(vue); return real.configureVue(vue); } };
     });
     try {
       await import('../src/vapor');

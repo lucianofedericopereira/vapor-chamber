@@ -29,11 +29,11 @@ describe('console rule 2', () => {
       'declare const a: any, u: unknown, s: string | undefined, o: object, n: number, d: Delay;',
       "const enum Kind { A = 'a', B = 'b' }",
       'declare const k: Kind;',
-      "_report('warn', 'core:invalid:name', `${a}`);",
-      "_report('warn', 'core:invalid:name', `${u}`);",
-      "_report('warn', 'core:invalid:name', `${s}`);",
+      `_report('warn', 'core:invalid:name', \`\${a}\`);`,
+      `_report('warn', 'core:invalid:name', \`\${u}\`);`,
+      `_report('warn', 'core:invalid:name', \`\${s}\`);`,
       "_report('warn', 'core:invalid:name', 'x' + o);",
-      "_report('warn', 'core:invalid:name', `${n + n} ${k} ${d}`);",
+      `_report('warn', 'core:invalid:name', \`\${n + n} \${k} \${d}\`);`,
     ].join('\n');
     const problems = scan({ [control]: source }).problems.filter((p) => p.startsWith('src/__console_shape_control__.ts'));
     expect(problems).toEqual([

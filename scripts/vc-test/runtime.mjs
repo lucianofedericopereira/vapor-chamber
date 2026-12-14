@@ -171,11 +171,11 @@ const hook = (kind) => (fn) => {
 };
 
 /** Vitest's TestRunner, as far as the suite reads it: one file's collected hooks. */
-export class TestRunner {
-  static getSuiteHooks(suite) {
+export const TestRunner = {
+  getSuiteHooks(suite) {
     return suite.hooks;
-  }
-}
+  },
+};
 
 export const test = makeTestApi();
 export const it = test;
