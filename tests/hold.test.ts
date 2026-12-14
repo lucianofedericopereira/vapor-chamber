@@ -318,12 +318,16 @@ describe('a WebSocket frame', () => {
 /** Fake timers for the retry's wait; real I/O is awaited a check at a time. */
 const fakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: NOW });
 async function until(done: () => boolean): Promise<void> {
-  for (let i = 0; i < 2_000 && !done(); i++) await new Promise((r) => setImmediate(r));
+  // Iterations, not wall-clock: each `setImmediate` is one event-loop turn, and
+  // a loopback request reaches the server in a handful of them. Under a loaded
+  // suite (pool children sharing the loop) the request can need more turns; a
+  // too-small bound flaked once. Generous, and a pass early-exits.
+  for (let i = 0; i < 20_000 && !done(); i++) await new Promise((r) => setImmediate(r));
   expect(done()).toBe(true);
 }
 /** Turns of the event loop enough for a loopback request to reach the server, had one been sent. */
 async function settle(): Promise<void> {
-  for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r));
+  for (let i = 0; i < 2_000; i++) await new Promise((r) => setImmediate(r));
 }
 const inWindow = () => s.seen.filter((c) => c.at < s.until).length;
 /** A retrying bus whose transport a first command, sent with no retry, has already held. */
