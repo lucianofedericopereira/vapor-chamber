@@ -1143,6 +1143,10 @@ function mergeReports(reports, startTime, selected) {
 /** One child process per chunk of files; each writes the same JSON a run does. */
 async function runPool(files, opts, test, coverageEnabled, coverageConfig, selected) {
   const count = Math.max(1, Math.min(opts.workers, files.length));
+  // The children write their reports to files and the parent prints only the
+  // final summary, so without this a full run is silent for minutes. Say what
+  // is starting; each child streams its per-file lines as they finish.
+  process.stdout.write(`vc-test: ${files.length} files across ${count} worker${count === 1 ? '' : 's'}\n`);
   const dir = await mkdtemp(join(tmpdir(), 'vc-test-pool-'));
   try {
     // One environment per child: Vue's runtime-dom reads `document` when it
@@ -1402,9 +1406,12 @@ function toJson(fileResults, startTime, selected) {
   };
 }
 
-function printDefault(report, root) {
+function printDefault(report, root, listPassed = true) {
   const lines = [];
   for (const f of report.testResults) {
+    // In a pooled run the children already streamed every file's line as it
+    // finished; the parent's summary then lists only the failures and the totals.
+    if (!listPassed && f.status === 'passed') continue;
     const mark = f.status === 'passed' ? 'ok  ' : 'FAIL';
     lines.push(`${mark} ${relative(root, f.name)} (${f.assertionResults.length} tests)`);
     if (f.message) lines.push(`     ${f.message.split('\n').join('\n     ')}`);
@@ -1625,6 +1632,12 @@ async function main() {
       const result = await runFile(server, file, { host, test, setupFiles });
       result.startTime = started;
       result.endTime = Date.now();
+      // A pool child streams its per-file line to the parent's terminal; the
+      // parent's own runs (single file) print the summary instead, so no double.
+      if (opts.poolChild) {
+        const failed = result.fileErrors.length > 0 || result.results.some((t) => t.status === 'failed');
+        process.stdout.write(`${failed ? 'FAIL' : 'ok  '} ${relative(opts.root, file)} (${result.results.length} tests)\n`);
+      }
       fileResults.push(result);
     }
     for (const { file, name } of notBuilt) fileResults.push({ file, results: [], unhandled: [], fileErrors: [new Error(`vc-test: the injected project "${name}" is not built yet (docs/vc-test.md, Scope)`)] });
@@ -1645,9 +1658,9 @@ async function main() {
     const text = JSON.stringify(report);
     if (opts.outputFile) {
       await writeFile(resolve(opts.root, opts.outputFile), text);
-      if (!opts.poolChild) printDefault(report, opts.root);
+      if (!opts.poolChild) printDefault(report, opts.root, !pooled);
     } else if (!opts.poolChild) process.stdout.write(text);
-  } else if (!opts.poolChild) printDefault(report, opts.root);
+  } else if (!opts.poolChild) printDefault(report, opts.root, !pooled);
   // The run ends here, as Vitest's does once its report is out: a handle a
   // test left open (a listening port, a socket) must not keep the process
   // alive. The exit waits for stdout to drain, so the report is never cut.
