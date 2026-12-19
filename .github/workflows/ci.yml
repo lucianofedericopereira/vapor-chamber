@@ -65,7 +65,7 @@ jobs:
         env:
           NOTE_ON: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin refs/notes/gate:refs/notes/gate || echo "no receipts pushed"
+          timeout 15 git fetch --no-tags --depth=1 origin refs/notes/gate:refs/notes/gate || echo "no receipts pushed"
           node scripts/gate-receipt.mjs --github --note-on "$NOTE_ON"
 
   check:
