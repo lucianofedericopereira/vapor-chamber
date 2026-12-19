@@ -205,12 +205,37 @@ it (the panel's seven files); this repository has none beyond `tests/vc-test-dom
 
 `node scripts/vc-test/cli.mjs --crucible-worker <rules.json> <root> <filter>` makes vc-test a worker
 of Crucible's JavaScript side (its `crates/js/PROTOCOL.md`): files on stdin, one a line; Crucible's
-events on stdout, a test at a time; a `done` line after each file. A project names it in its
-`crucible.md`:
+events on stdout, a test at a time; a `done` line after each file. A project names it as a runner
+in `crucible.toml` (the namespaced shape, schema 2):
 
-```json
-{"js": {"runner": "scripts/vc-test/cli.mjs"}}
+```toml
+[js]
+runner = "vc-test"
+node = "node"                 # optional; also [js.runners.vc-test] node
+
+[js.runners.vc-test]
+script = "scripts/vc-test/cli.mjs"
+
+[scan]
+js = ["**/*.test.*", "**/*.spec.*"]   # standalone files; optional
 ```
+
+`*.crucible.md` `js`/`ts` cells run with the worker without any `[scan] js`; a document (or an
+ancestor `crucible.md` scope) can pick the runner per file with frontmatter:
+
+```md
+---
+crucible:
+  js_runner: vc-test
+---
+```
+
+`crucible.js_runner` accepts `built-in` or a `[js.runners.<name>]` name; standalone files use the
+project's `[js] runner`. `[js] include`/`exclude` in `crucible.toml` narrow which files Crucible
+sends to the worker. `node scripts/vc-test/crucible-conformance.mjs <crucible>` pins this path
+against the real binary, including Markdown cells, related selection and coverage.
+Crucible discovers and selects the files; the worker still reads its own config for setup,
+timeouts, environment and isolation.
 
 The files run as under `run`: the same config, setup files and isolation. What the protocol adds:
 - Outcomes: `pass`, `fail` (an `AssertionError`), `error` (anything else thrown, and an unhandled

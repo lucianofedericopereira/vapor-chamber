@@ -3,7 +3,7 @@
 //   node scripts/vc-test/crucible-conformance.mjs <path/to/cargo-crucible>
 //
 // Creates a small project in the OS temp dir, declares vc-test as its `js`
-// runner in crucible.md, and runs the real cargo-crucible binary with
+// runner in crucible.toml, and runs the real cargo-crucible binary with
 // `--coverage` and `--related`. The protocol itself is specified by Crucible's
 // crates/js/PROTOCOL.md; this checks the two repositories together: events,
 // outcomes, selection, coverage artifacts and exit codes.
@@ -38,8 +38,8 @@ const fail = (message, result) => {
 try {
   write('package.json', '{"name":"vc-test-crucible-conformance","private":true,"type":"module"}\n');
   write(
-    'crucible.md',
-    `\`\`\`json\n${JSON.stringify({ js: { runner }, source: ['src'] })}\n\`\`\`\n`,
+    'crucible.toml',
+    `[php]\nsource = ["src"]\n\n[js]\nrunner = "vc-test"\n\n[js.runners.vc-test]\nscript = ${JSON.stringify(runner)}\n\n[scan]\njs = ["**/*.test.*", "**/*.spec.*"]\n`,
   );
   write('src/add.mjs', 'export function add(a, b) {\n  return a + b;\n}\n');
   write(
@@ -50,11 +50,15 @@ try {
     'tests/other.test.mjs',
     "import { expect, it } from 'vitest';\nit('is one', () => { expect(1).toBe(1); });\n",
   );
+  write(
+    'tests/md.crucible.md',
+    "---\ncrucible:\n  js_runner: vc-test\n---\n\n# Markdown cell\n\n```js\nimport { expect, it } from 'vitest';\nit('runs a markdown cell', () => { expect(2 + 2).toBe(4); });\n```\n",
+  );
 
   const events = join(root, 'coverage-events.jsonl');
-  const covered = spawnSync(crucible, ['--root', root, '--coverage', '--events', events], { encoding: 'utf8' });
+  const covered = spawnSync(crucible, ['--root', root, '--only', 'js', '--coverage', '--events', events], { encoding: 'utf8' });
   if (covered.status !== 0) fail('the covered run did not exit 0', covered);
-  for (const expected of ['2 tests in 2 files', '2 pass']) {
+  for (const expected of ['3 tests in 3 files', '3 pass']) {
     if (!covered.stdout.includes(expected)) fail(`coverage run output lacks ${JSON.stringify(expected)}`, covered);
   }
   if (!/total\s+100\.00%/.test(covered.stdout)) fail('coverage run output lacks a 100.00% total', covered);
@@ -67,14 +71,20 @@ try {
     .split('\n')
     .map((line) => JSON.parse(line));
   const ids = frames.filter((frame) => frame.event === 'test:finish').map((frame) => frame.id);
-  if (ids.length !== 2 || !ids.includes('tests/add.test.mjs::adds') || !ids.includes('tests/other.test.mjs::is one')) {
+  const markdownId = 'tests/md.crucible.md::runs a markdown cell';
+  if (
+    ids.length !== 3 ||
+    !ids.includes('tests/add.test.mjs::adds') ||
+    !ids.includes('tests/other.test.mjs::is one') ||
+    !ids.includes(markdownId)
+  ) {
     fail(`events carry unexpected test ids: ${JSON.stringify(ids)}`);
   }
 
   const selectedEvents = join(root, 'related-events.jsonl');
-  const related = spawnSync(crucible, ['--root', root, '--related', 'src/add.mjs', '--events', selectedEvents], { encoding: 'utf8' });
+  const related = spawnSync(crucible, ['--root', root, '--only', 'js', '--related', 'src/add.mjs', '--events', selectedEvents], { encoding: 'utf8' });
   if (related.status !== 0) fail('the related run did not exit 0', related);
-  for (const expected of ['the JavaScript side runs the 1 of 2 test files that reach 1 changed modules', '1 tests in 1 files']) {
+  for (const expected of ['the JavaScript side runs the 1 of 3 test files that reach 1 changed modules', '1 tests in 1 files']) {
     if (!related.stdout.includes(expected)) fail(`related run output lacks ${JSON.stringify(expected)}`, related);
   }
   const selectedIds = readFileSync(selectedEvents, 'utf8')
@@ -87,7 +97,7 @@ try {
     fail(`related selection ran unexpected tests: ${JSON.stringify(selectedIds)}`);
   }
 
-  console.log('crucible-conformance: vc-test worker passed events, outcomes, related selection and coverage');
+  console.log('crucible-conformance: vc-test worker passed events, outcomes, markdown cells, related selection and coverage');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
