@@ -221,6 +221,12 @@ The files run as under `run`: the same config, setup files and isolation. What t
 - Under `CRUCIBLE_JS_COVERAGE`, V8's ranges per test, raw, for Crucible to turn into lines.
 
 Tests: `tests/vc-test-crucible-worker.test.ts`. Code: `scripts/vc-test/crucible.mjs`.
+The cross-repo job `crucible-worker` in `.github/workflows/ci.yml` builds the real
+`cargo-crucible` binary from `cruciblerust/crucible` and runs
+`node scripts/vc-test/crucible-conformance.mjs <binary>`: a temp project declares vc-test as its
+`js` runner, then `--coverage` and `--related` must produce the expected events, selection, exit
+code and coverage-lines artifact. Run it locally with
+`node scripts/vc-test/crucible-conformance.mjs ../crucible/target/debug/cargo-crucible`.
 
 ## The measured gap
 

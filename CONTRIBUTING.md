@@ -212,7 +212,10 @@ does, which a test cannot:
 - `node24` repeats the build, both test projects and the size budgets on Node 24, after `check`.
 - The example builds and the browser suite are their own jobs: `examples` needs the workspaces,
   `browser` needs Chromium and installs only the root. The perf A/B runs only by hand (Actions,
-  Run workflow, `perf-base`).
+  Run workflow, `perf-base`). `crucible-worker` builds the real `cargo-crucible` from
+  `cruciblerust/crucible` and runs `scripts/vc-test/cli.mjs` as its JavaScript worker on a temp
+  project (`scripts/vc-test/crucible-conformance.mjs`), holding the cross-repo protocol, related
+  selection and V8 coverage artifacts together.
 - A pushed gate receipt (`npm run push:gated`) skips each of these jobs it already covered for the
   same tree; see "Push with the gate's receipt" above.
 - The suite is the same under coverage: the timing loops run only with `VC_TIMING=1`
