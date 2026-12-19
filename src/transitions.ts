@@ -22,13 +22,13 @@
  * // <Transition v-bind="t"> - the eight enter and leave hooks wired automatically
  */
 
-import type { BaseBus } from './command-bus';
-import { _report } from './report';
-import { type Delay, delayOption } from './bounds';
-import { signal as chamberSignal, tryAutoCleanup } from './chamber';
-import { resolveBus } from './shared-bus';
-import type { Signal } from './chamber';
-import { DEV } from './dev';
+import type { BaseBus } from './command-bus.js';
+import { _report } from './report.js';
+import { type Delay, delayOption } from './bounds.js';
+import { signal as chamberSignal, tryAutoCleanup } from './chamber.js';
+import { resolveBus } from './shared-bus.js';
+import type { Signal } from './chamber.js';
+import { DEV } from './dev.js';
 
 /**
  * A missing or NaN timeout takes the 30 s default, below 1 lifts to 1, and
@@ -74,8 +74,10 @@ export type TransitionHooks = {
    * Dispatches `<namespace>Leave` and awaits an async handler before `done()`.
    *
    * Fires when a **non-v-show root is structurally removed after a v-show
-   * branch was shown** too (Vue gates its `persisted` carry-forward on an
-   * actual v-show marker, beta.16).
+   * branch was shown** too. Since Vue 3.6.0-rc.20 (5a39f6b43) a Vapor
+   * `<Transition>` takes `persisted` only from the compile-time prop, which a
+   * v-show under `v-if` does not set; from beta.16 to rc.19 a runtime
+   * carry-forward was gated on an actual v-show marker.
    */
   onLeave: (el: Element, done: () => void) => void;
   onAfterLeave: (el: Element) => void;
@@ -316,7 +318,8 @@ function assembleBridge(
  * On a sync bus the bridge calls `done()` at once, so the leave finishes
  * synchronously. A vDOM `<Transition mode="out-in">` then queues its swap and
  * settles as the default mode does (vuejs/core#11824, 70599b52f, which fixed
- * vuejs/core#15727 in 3.5.45 and 3.6.0-rc.15, the peer range's floors).
+ * vuejs/core#15727 in 3.5.45 and 3.6.0-rc.15, at or below the peer range's
+ * floors).
  * Vapor's `<Transition>` and the default mode never threw
  * (tests/transition-done-timing-fixture.test.ts).
  */

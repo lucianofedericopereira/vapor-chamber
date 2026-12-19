@@ -9,8 +9,8 @@
  */
 
 import { effect, getCurrentScope, onScopeDispose } from 'vue';
-import type { Router } from './router-type';
-import type { RouteLocation } from './types';
+import type { Router } from './router-type.js';
+import type { RouteLocation } from './types.js';
 
 /** What `routerFacts` emits to: a command bus, or anything with its `emit`. */
 export type FactSink = { emit(event: string, data?: unknown): void };

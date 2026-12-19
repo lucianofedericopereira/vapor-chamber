@@ -10,15 +10,15 @@
  *
  *   import { defineChamberStore } from 'vapor-chamber/store/core';
  */
-import { signal } from '../signal';
-import { type ChamberStore, type ChamberStoreOptions as Options, type StoreReducer, type StoreRouter, type StoreRuntime, createStoreDefiner } from '../store-base';
-import type { BaseBus } from '../command-bus';
+import { signal } from '../signal.js';
+import { type ChamberStore, type ChamberStoreOptions as Options, type StoreReducer, type StoreRouter, type StoreRuntime, createStoreDefiner } from '../store-base.js';
+import type { BaseBus } from '../command-bus.js';
 
-export type { ChamberStore, StoreReducer, StoreRouter } from '../store-base';
+export type { ChamberStore, StoreReducer, StoreRouter } from '../store-base.js';
 /** The core store's options: `deep` is the Vue entry's (Vue's reactive view). */
 export type ChamberStoreOptions<S extends object, R extends Record<string, StoreReducer<S> | null>> = Omit<Options<S, R>, 'deep'>;
-export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from '../store-persist';
-export { shareTabs, type StoreShare } from '../store-share';
+export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from '../store-persist.js';
+export { shareTabs, type StoreShare } from '../store-share.js';
 
 /** A cell's one watcher (a store starts one), and whether a write is being delivered to it. */
 type Watch = { fn: (next: any, prev: any) => void; delivering: boolean };

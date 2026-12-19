@@ -47,9 +47,9 @@
  * createVaporChamberApp(App).mount('#app');
  */
 
-import type { BaseBus } from './command-bus';
-import type { ChamberStore } from './store-base';
-import { _SEEDED, _busStores, _registryEntry, _storesOf, type RegistryEntry, type StoreFact } from './applied-remotely';
+import type { BaseBus } from './command-bus.js';
+import type { ChamberStore } from './store-base.js';
+import { _SEEDED, _busStores, _registryEntry, _storesOf, type RegistryEntry, type StoreFact } from './applied-remotely.js';
 
 /** What a <script> element, or an engine older than ES2019, would read in JSON text. */
 const SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;

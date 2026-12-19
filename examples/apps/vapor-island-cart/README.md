@@ -44,11 +44,9 @@ your working tree, with nothing to re-sync after an edit. The library's `dist/` 
 the repo root has a `prepare` script, and this example's `predev`/`prebuild` hooks build it on
 demand if `dist/` is missing.
 
-> **Note:** `@vitejs/plugin-vue` declares its peer as `vue@^3.2.25`, and npm refuses to match a
-> prerelease (`3.6.0-rc.x`) against a non-prerelease range. The root `package.json` carries an
-> `overrides` entry pinning that one peer to the root's own `vue`, which is why a root
-> `npm install` resolves. Install from the root: this folder has no `.npmrc` of its own. Either
-> way the warning is cosmetic, since plugin-vue 6 fully supports Vue 3.6.
+> **Note:** install from the root: this folder has no `.npmrc` of its own. `@vitejs/plugin-vue`
+> 6.1 declares its peer as `vue@^3.2.25 || ^3.6.0-rc.15`, which admits the Vue 3.6 release
+> candidates, so no `overrides` entry is needed to resolve it.
 
 ## What to look for
 
@@ -76,4 +74,4 @@ pre-bundled copy.
 
 [^exports]: The export list is pinned by `tests/vue-bundler-vapor-exports.test.ts`.
 
-Aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned --> and the working-tree vapor-chamber (`vapor-chamber: file:../../..`).
+Aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned --> and the working-tree vapor-chamber (`vapor-chamber: file:../../..`).

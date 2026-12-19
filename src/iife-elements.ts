@@ -20,24 +20,24 @@
  * Variant contents may change between major versions; see ROADMAP.md.
  */
 
-import { createCommandBus, createAsyncCommandBus } from './command-bus';
+import { createCommandBus, createAsyncCommandBus } from './command-bus.js';
 import {
   logger,
   validator,
   authGuard,
-} from './plugins';
-import { httpTransport } from './transports';
-import { pace } from './pace';
-import { bindCommands } from './command-binding';
-import { bindDisplay } from './page-bindings';
-import { defineChamberStore } from './store/core';
-import { commandState } from './command-state';
-import { Accepted } from './accepted';
-import { createApp, connect } from './iife-app';
-import { createBuffer } from './buffer';
-import { defineVaporCustomElement } from './chamber-vapor';
-import { defineWidget, emitDOMEvent } from './widget';
-import { configureVue } from './chamber';
+} from './plugins.js';
+import { httpTransport } from './transports.js';
+import { pace } from './pace.js';
+import { bindCommands } from './command-binding.js';
+import { bindDisplay } from './page-bindings.js';
+import { defineChamberStore } from './store/core.js';
+import { commandState } from './command-state.js';
+import { Accepted } from './accepted.js';
+import { createApp, connect } from './iife-app.js';
+import { createBuffer } from './buffer.js';
+import { defineVaporCustomElement } from './chamber-vapor.js';
+import { defineWidget, emitDOMEvent } from './widget.js';
+import { configureVue } from './chamber.js';
 
 const VaporChamber = {
   // Bus

@@ -23,8 +23,8 @@
 
 import type {
   AsyncCommandBus, BusErrorCode, Command, CommandBus, CommandMap, CommandResult, PayloadOf,
-} from './command-bus';
-import type { McpTool } from './mcp';
+} from './command-bus.js';
+import type { McpTool } from './mcp.js';
 
 // ---------------------------------------------------------------------------
 // Diagnostics

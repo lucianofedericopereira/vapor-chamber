@@ -3,8 +3,9 @@
  * by hand, as Markdown committed into the repo.
  *
  * WHY THIS EXISTS AT ALL, given typedoc did the job: typedoc cannot run on
- * TypeScript 7. The Go port drops the JS compiler API (`typescript`'s exports
- * map is `lib/version.cjs` plus `unstable/*`), and typedoc crashes during module
+ * TypeScript 7. The Go port drops the JS compiler API (on 7.0 `typescript`'s
+ * exports map was `lib/version.cjs` plus `unstable/*`; 7.1 exports a new API,
+ * `./sync`, `./async`, `./ast`), and typedoc crashed on 7.0 during module
  * evaluation reading `SyntaxKind` off an undefined import.
  *
  * WHY WITHOUT A CHECKER API: this generator first ran on TypeScript 6's compiler

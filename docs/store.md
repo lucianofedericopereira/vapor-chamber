@@ -2,7 +2,7 @@
 
 State whose every mutation is a command.
 
-<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB brotli. Its graph reaches `vue`, and never the bus or the Vue probe (see "The bus is always an argument" below).
+<!-- vc:sizeStore -->6.3<!-- /vc:sizeStore --> KB brotli. Its graph reaches `vue`, and never the bus or the Vue probe (see "The bus is always an argument" below).
 
 ```ts
 import { createCommandBus } from 'vapor-chamber';
@@ -315,8 +315,8 @@ with no handler.
   module global is the one thing that cannot give that, so defaulting to it would hand every
   request the same state.
 
-With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->16.6<!-- /vc:sizeStoreRaw --> KB minified
-(<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB brotli), the `./store` row of
+With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->17.0<!-- /vc:sizeStoreRaw --> KB minified
+(<!-- vc:sizeStore -->6.3<!-- /vc:sizeStore --> KB brotli), the `./store` row of
 [BUNDLE-SIZES.md](./BUNDLE-SIZES.md).[^first-draft] Its built entry's one external is `vue`, and
 no chunk in it is `chamber.js`, the bus or the root barrel.[^graph] What it holds:
 
@@ -611,6 +611,9 @@ cart.$reset();               // back to { items: [] }, and saved as that
   server's answer or push, another tab's state.
 - A burst of writes in one task is saved once, with the last state, one microtask after it.
 - A state the store already read or saved is not saved again.[^persist]
+- The state is saved as JSON, and another tab gets it by structured clone, so keep it plain data.
+  A Vue ref inside it is not data: how it saves changed between Vue releases (3.6.0-rc.20 saves
+  its internal fields, earlier releases a `__v_isRef` that reads back as a ref with no value).
 
 [^persist]: `tests/store-persist.test.ts`.
 
@@ -621,7 +624,13 @@ The options:
   `setItem`. Blocked site data, a full quota or a storage that throws is warned, and the write it
   follows still succeeds.
 - **`validate(state)`**: a check of the read state's shape. False refuses it, with a warning, and
-  the store starts on `state()`.
+  the store starts on `state()`. With or without it, a saved value that does not fit `state()` is
+  refused the same way: one of another kind (a number or an array where `state()` is an object),
+  or a plain object missing a key `state()` declares, or holding one of another kind, at any level
+  of plain objects. A `null` on either side fits, a field declared `{}` takes any keys, and a key
+  `state()` does not declare is kept. Another script's value under the key, or an older release's
+  state, would otherwise fail every action; until 3.6 is stable an older release's state is not
+  carried over, it starts fresh.
 - **`serialize`, `deserialize`**: JSON by default.
 
 **`indexedDbStorage()` answers with promises,** so the store cannot have the saved state when it

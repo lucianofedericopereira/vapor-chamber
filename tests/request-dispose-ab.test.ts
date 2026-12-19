@@ -135,7 +135,7 @@ function derive(revert: boolean): string {
       src = parts.join('');
     }
   }
-  return src.replace(/from '\.\/([\w-]+)'/g, "from '../../../src/$1'");
+  return src.replace(/from '\.\/([\w-]+)(?:\.js)?'/g, "from '../../../src/$1'");
 }
 
 afterAll(() => {

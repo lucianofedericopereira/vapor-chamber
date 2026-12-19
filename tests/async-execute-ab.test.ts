@@ -53,7 +53,7 @@ function buildBaseline(): void {
     }
     src = src.replace(shipped, baseline);
   }
-  src = src.replace(/from '\.\/([\w-]+)'/g, "from '../../../src/$1'");
+  src = src.replace(/from '\.\/([\w-]+)(?:\.js)?'/g, "from '../../../src/$1'");
   mkdirSync(REF_DIR, { recursive: true });
   writeFileSync(BASELINE, src);
 }

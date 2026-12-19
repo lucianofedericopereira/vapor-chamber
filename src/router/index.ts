@@ -19,17 +19,17 @@
  * `createRouter()` is pure - IO and listeners begin at start()/app.use().
  */
 
-import { type AnnounceOption, installRouteAnnouncer } from './announce';
-import { DEV } from '../dev';
-import { _report } from '../report';
+import { type AnnounceOption, installRouteAnnouncer } from './announce.js';
+import { DEV } from '../dev.js';
+import { _report } from '../report.js';
 // TYPE-ONLY. The client is never built here - it arrives via `options.http`,
 // or not at all. See the comment at `http` in createRouter below.
-import type { HttpClient } from '../http';
-import type { HtmlPolicy } from './blade';
+import type { HttpClient } from '../http.js';
+import type { HtmlPolicy } from './blade.js';
 import { computed, getCurrentScope, onScopeDispose, shallowRef } from 'vue';
-import { installDomIntegration, preheatIdle, stampActiveLinks } from './dom';
-import { createEngine } from './engine';
-import { HARD_NAV_CODES, isRouterError, routerError } from './errors';
+import { installDomIntegration, preheatIdle, stampActiveLinks } from './dom.js';
+import { createEngine } from './engine.js';
+import { HARD_NAV_CODES, isRouterError, routerError } from './errors.js';
 import {
   type RouterHistory,
   canUseWebHistory,
@@ -37,11 +37,11 @@ import {
   createWebHistory,
   normalizeBase,
   stripBase,
-} from './history';
-import { ROUTER_KEY } from './keys';
-import { type LoaderHandlers, _routerClients, defaultAffects, runLoaders } from './loaders';
-import type { Router } from './router-type';
-import { type RouteTable, createRouteTable } from './table';
+} from './history.js';
+import { ROUTER_KEY } from './keys.js';
+import { type LoaderHandlers, _routerClients, defaultAffects, runLoaders } from './loaders.js';
+import type { Router } from './router-type.js';
+import { type RouteTable, createRouteTable } from './table.js';
 import type {
   ComponentMap,
   QueryParamDef,
@@ -52,8 +52,8 @@ import type {
   RouteRecord,
   RoutesPayload,
   TableRecord,
-} from './types';
-import { resolveQueryHistory } from './url';
+} from './types.js';
+import { resolveQueryHistory } from './url.js';
 
 // ---- public surface ------------------------------------------------------------
 
@@ -72,37 +72,37 @@ export {
   useRouteError,
   useRouter,
   usePagination,
-} from './composables';
-export type { Pagination, PaginationOptions, QueryParamHandle } from './composables';
-export { buildBreadcrumbs, buildMenu } from './menu';
-export type { Breadcrumb, MenuItem } from './menu';
-export { preheatIdle, stampActiveLinks, type IdlePreheatOptions } from './dom';
-export type { HistoryListener } from './history';
-export type { HtmlPolicy } from './blade';
-export { START_LOCATION } from './engine';
-export { HARD_NAV_CODES, isRouterError, routerError } from './errors';
-export type { RouterError, RouterErrorCode } from './errors';
-export { canUseWebHistory, createMemoryHistory, createWebHistory, normalizeBase, resolveBase, stripBase } from './history';
-export type { ResolveBaseOptions } from './history';
-export type { RouterHistory } from './history';
-export { defaultAffects, interpolateLoad, runLoaders } from './loaders';
+} from './composables.js';
+export type { Pagination, PaginationOptions, QueryParamHandle } from './composables.js';
+export { buildBreadcrumbs, buildMenu } from './menu.js';
+export type { Breadcrumb, MenuItem } from './menu.js';
+export { preheatIdle, stampActiveLinks, type IdlePreheatOptions } from './dom.js';
+export type { HistoryListener } from './history.js';
+export type { HtmlPolicy } from './blade.js';
+export { START_LOCATION } from './engine.js';
+export { HARD_NAV_CODES, isRouterError, routerError } from './errors.js';
+export type { RouterError, RouterErrorCode } from './errors.js';
+export { canUseWebHistory, createMemoryHistory, createWebHistory, normalizeBase, resolveBase, stripBase } from './history.js';
+export type { ResolveBaseOptions } from './history.js';
+export type { RouterHistory } from './history.js';
+export { defaultAffects, interpolateLoad, runLoaders } from './loaders.js';
 // Mutation-driven revalidation. Exported from THIS entry rather than minted as
 // its own subpath: it imports nothing the router core does not already have
 // (loaders, errors, types, shallowRef), so a subpath would isolate no cost -
 // which is the only thing the subpath convention exists to do. It is a pure
 // function export and tree-shakes away for consumers that never call it.
-export { revalidateRoutes } from './revalidate';
-export type { RevalidateMap, RevalidateOptions, RevalidatePlugin } from './revalidate';
+export { revalidateRoutes } from './revalidate.js';
+export type { RevalidateMap, RevalidateOptions, RevalidatePlugin } from './revalidate.js';
 // Navigation facts on a bus. From this entry, as `revalidateRoutes`: it
 // imports only router types, and tree-shakes away when not called.
-export { routerFacts } from './facts';
-export type { FactSink, RouterFailedFact, RouterFlagFact, RouterNavigatedFact } from './facts';
-export type { LoaderContext, LoaderHandlers, PrefixHandler, UrlHandler } from './loaders';
-export type { Router } from './router-type';
-export { compilePath, createRouteTable } from './table';
-export type { RouteTable } from './table';
-export type * from './types';
-export { decodeQueryParam, encodeQueryParam, parseQuery, pathActivity, resolveQueryHistory, stringifyQuery } from './url';
+export { routerFacts } from './facts.js';
+export type { FactSink, RouterFailedFact, RouterFlagFact, RouterNavigatedFact } from './facts.js';
+export type { LoaderContext, LoaderHandlers, PrefixHandler, UrlHandler } from './loaders.js';
+export type { Router } from './router-type.js';
+export { compilePath, createRouteTable } from './table.js';
+export type { RouteTable } from './table.js';
+export type * from './types.js';
+export { decodeQueryParam, encodeQueryParam, parseQuery, pathActivity, resolveQueryHistory, stringifyQuery } from './url.js';
 
 export type RoutesSource =
   | readonly RouteRecord[]
@@ -329,7 +329,7 @@ export function createRouter<TName extends string = string>(options: RouterOptio
           // runtime in every consumer's graph, including Vapor apps that never
           // declare a blade row. This function is already async, so the only
           // cost is one extra chunk fetched the first time a blade row is hit.
-          const { makeBladeComponent } = await import('./blade');
+          const { makeBladeComponent } = await import('./blade.js');
           return {
             record,
             component: makeBladeComponent(html, { hydrate: options.hydrate, dehydrate: options.dehydrate, htmlPolicy: options.htmlPolicy }),

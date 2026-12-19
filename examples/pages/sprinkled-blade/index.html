@@ -132,7 +132,8 @@
     bus.on('*', (cmd, result) => {
       const ts = new Date().toTimeString().slice(0, 8);
       lines.unshift(`[${ts}] ${cmd.action} -> ${result.ok ? 'ok' : 'fail: ' + result.error?.message}`);
-      logEl.textContent = lines.slice(0, 8).join('\n');
+      if (lines.length > 8) lines.pop(); // the eight shown, not every line of the page's life
+      logEl.textContent = lines.join('\n');
     });
 
     // The outcome in words. Text, never HTML: a failure's message is the

@@ -8,16 +8,16 @@
  * are in src/store.ts and docs/store.md.
  */
 
-import type { BaseBus, Command, CommandMeta, RegisterOptions } from './command-bus';
-import type { ResultOn } from './shared-bus';
-import { _failures } from './failure';
-import { _isLibraryAction, _registerAsLibrary } from './library-names';
-import { _SEEDED as SEEDED, _hearers, _hotUpdate, _registryEntry, _sendsOn, _storesOf, type RegistryEntry, type StoreFact, type TabHearer } from './applied-remotely';
-import { DEV } from './dev';
-import { _report } from './report';
-import { type FastLane, createFastLane } from './fast-lane';
-import type { PersistHooks, StorePersist, StoreWrite } from './store-persist';
-import type { StateShare, StoreShare, TabSend, WireCommand } from './store-share';
+import type { BaseBus, Command, CommandMeta, RegisterOptions } from './command-bus.js';
+import type { ResultOn } from './shared-bus.js';
+import { _failures } from './failure.js';
+import { _isLibraryAction, _registerAsLibrary } from './library-names.js';
+import { _SEEDED as SEEDED, _hearers, _hotUpdate, _registryEntry, _sendsOn, _storesOf, type RegistryEntry, type StoreFact, type TabHearer } from './applied-remotely.js';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { type FastLane, createFastLane } from './fast-lane.js';
+import type { PersistHooks, StorePersist, StoreWrite } from './store-persist.js';
+import type { StateShare, StoreShare, TabSend, WireCommand } from './store-share.js';
 
 // Coded like every library failure (owner:condition:subject); the owner is the
 // feature name. The core's shape: the message states the fact, every value in
@@ -850,21 +850,27 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
     let pend: ((cmd: { target?: any; payload?: any }, f: StoreReducer<S>) => S) | undefined;
     let land = landed;
     if (options.coalesce) {
-      let pending: S;
+      let pending: S | undefined;
       let waiting = false;
+      // Written, the state is the cell's: `pending` lets go of it, or a state
+      // that replaces it later (a fact, $reset) would leave it held.
+      // tests/store-coalesce.test.ts.
       const flush = (): void => {
         if (!waiting) return;
         waiting = false;
-        state.value = pending;
+        const s = pending as S;
+        pending = undefined;
+        state.value = s;
       };
       land = flush;
       pend = (cmd, f) => {
-        pending = f(waiting ? pending : state.value, cmd.target, cmd.payload);
+        const s = f(waiting ? pending as S : state.value, cmd.target, cmd.payload);
+        pending = s;
         if (!waiting) {
           waiting = true;
           queueMicrotask(flush);
         }
-        return pending;
+        return s;
       };
     }
 

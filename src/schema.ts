@@ -8,12 +8,12 @@
  *   - synthesize(): natural language -> dispatch via LLM tool use
  */
 
-import { createCommandBus, createAsyncCommandBus, _errResult, _failures } from './command-bus';
-import { _report } from './report';
-import { GLYPH_COMMAND, GLYPH_OK, GLYPH_WARN } from './glyphs';
-import { DEV } from './dev';
-import { toolInputSchema, type ToolInputSchema } from './tool-schema';
-import type { Command, CommandBus, AsyncCommandBus, PluginParts, CommandResult, CommandBusOptions, AsyncCommandBusOptions, RetryPolicy, CommandMap, Fail } from './command-bus';
+import { createCommandBus, createAsyncCommandBus, _errResult, _failures } from './command-bus.js';
+import { _report } from './report.js';
+import { GLYPH_COMMAND, GLYPH_OK, GLYPH_WARN } from './glyphs.js';
+import { DEV } from './dev.js';
+import { toolInputSchema, type ToolInputSchema } from './tool-schema.js';
+import type { Command, CommandBus, AsyncCommandBus, PluginParts, CommandResult, CommandBusOptions, AsyncCommandBusOptions, RetryPolicy, CommandMap, Fail } from './command-bus.js';
 
 /** Failures of this module's functions that are not a plugin (synthesize). */
 const schemaFail = _failures('schema');

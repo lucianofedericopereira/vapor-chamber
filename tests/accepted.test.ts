@@ -6,6 +6,8 @@
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Accepted } from '../src/accepted';
 import { createAsyncCommandBus, type BusError, type CommandResult } from '../src/command-bus';
@@ -271,5 +273,57 @@ describe('Accepted in a batch: the result carries its own 202', () => {
     const end = await doneOf(job);
     expect(gets).toHaveLength(1);
     expect(end).toEqual({ ok: true, value: { job: gets[0] }, error: undefined });
+  });
+});
+
+// The start closure holds the command, its payload and signal and the 202's
+// headers. It runs once; after that an Accepted an app keeps must not hold
+// them (the one-shot retention shape Vue 3.6.0-rc.20 fixed in Suspense,
+// #16710; log 36.F63).
+describe('Accepted: start runs once and is then let go', () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc') as () => void;
+  const collected = async (ref: WeakRef<object>) => {
+    for (let i = 0; i < 10 && ref.deref() !== undefined; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      gc();
+    }
+    return ref.deref() === undefined;
+  };
+  const make = (calls: { n: number }, fail = false) => {
+    // Only the start closure holds `held`: the result does not carry it.
+    const held = { payload: new Array(1000).fill(1) };
+    const ref = new WeakRef(held);
+    const accepted = new Accepted(() => {
+      calls.n++;
+      if (fail) throw new Error('start');
+      return Promise.resolve({ ok: true, value: held.payload.length, error: undefined } as CommandResult);
+    });
+    return { accepted, ref };
+  };
+
+  it('what start closed over is collected once done is read, the Accepted still held', async () => {
+    const calls = { n: 0 };
+    const { accepted, ref } = make(calls);
+    const first = accepted.done;
+    expect(accepted.done).toBe(first);
+    await first;
+    expect(calls.n).toBe(1);
+    expect(await collected(ref)).toBe(true);
+    expect(accepted.done).toBe(first);
+  });
+
+  it('control: before done is read, start keeps what it closed over', async () => {
+    const { accepted, ref } = make({ n: 0 });
+    expect(await collected(ref)).toBe(false);
+    expect(accepted).toBeInstanceOf(Accepted);
+  });
+
+  it('a start that throws runs again at the next read, as before', () => {
+    const calls = { n: 0 };
+    const { accepted } = make(calls, true);
+    expect(() => accepted.done).toThrow('start');
+    expect(() => accepted.done).toThrow('start');
+    expect(calls.n).toBe(2);
   });
 });

@@ -15,6 +15,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { configureVue, getCommandBus, setCommandBus, useCommandHistory } from '../src/chamber';
 import { createCommandBus } from '../src/command-bus';
+import { compileVapor } from './compile-vapor';
 
 const WITH_VAPOR = 'vue/dist/vue.runtime-with-vapor.esm-browser.js';
 
@@ -23,6 +24,16 @@ type VaporApi = any;
 
 async function vapor(): Promise<VaporApi> {
   return (await import(/* @vite-ignore */ WITH_VAPOR)) as unknown as VaporApi;
+}
+
+/**
+ * `<KeepAlive>` around a `v-if` / `v-else` pair of registered components, compiled on the installed
+ * Vue: a hand-written `createIf` records one compiler release (Vue 3.6.0-rc.20 #16718 changed its
+ * signature, and the hand-written rc.19 call rendered nothing on the swap).
+ */
+async function keepAliveRoot(v: VaporApi, show: { value: boolean }): Promise<unknown> {
+  const shell = await compileVapor(v, '<KeepAlive><Cached v-if="show" /><Other v-else /></KeepAlive>');
+  return v.defineVaporComponent({ setup: () => shell.render({ get show() { return show.value; } }) });
 }
 
 describe('tryKeepAliveHooks under a real VaporKeepAlive (rc.4)', () => {
@@ -58,22 +69,13 @@ describe('tryKeepAliveHooks under a real VaporKeepAlive (rc.4)', () => {
     });
 
     const show = v.shallowRef(true);
-    const Root = v.defineVaporComponent({
-      setup() {
-        return v.createComponent(v.VaporKeepAlive, null, {
-          default: () =>
-            v.createIf(
-              () => show.value,
-              () => v.createComponent(Cached),
-              () => v.createComponent(Other),
-            ),
-        });
-      },
-    });
+    const Root = await keepAliveRoot(v, show);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
     const app = v.createVaporApp(Root);
+    app.component('Cached', Cached);
+    app.component('Other', Other);
     app.mount(host);
 
     expect(host.textContent).toContain('cached');
@@ -125,26 +127,18 @@ describe('tryKeepAliveHooks under a real VaporKeepAlive (rc.4)', () => {
     });
 
     const show = v.shallowRef(true);
-    const Root = v.defineVaporComponent({
-      setup() {
-        return v.createComponent(v.VaporKeepAlive, null, {
-          default: () =>
-            v.createIf(
-              () => show.value,
-              () => v.createComponent(Cached),
-              () => v.createComponent(Other),
-            ),
-        });
-      },
-    });
+    const Root = await keepAliveRoot(v, show);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
     const app = v.createVaporApp(Root);
+    app.component('Cached', Cached);
+    app.component('Other', Other);
     app.mount(host);
 
     show.value = false;
     await v.nextTick();
+    expect(host.textContent).toBe('other');
     show.value = true;
     await v.nextTick();
 

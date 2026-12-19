@@ -14,14 +14,14 @@
  * 3.6.0-rc.19 writes a component root's class whole, #16603; log 36.F62).
  */
 
-import { type Delay, delayOption } from './bounds';
-import { _report } from './report';
-import { DEV } from './dev';
-import { announce } from './a11y';
-import type { BaseBus, Command, CommandResult } from './command-bus';
-import { _errResult, _failures, conditionOf, ownerOf } from './command-bus';
-import { isThenable } from './settled';
-import { pace, type Paced } from './pace';
+import { type Delay, delayOption } from './bounds.js';
+import { _report } from './report.js';
+import { DEV } from './dev.js';
+import { announce } from './a11y.js';
+import type { BaseBus, Command, CommandResult } from './command-bus.js';
+import { _errResult, _failures, conditionOf, ownerOf } from './command-bus.js';
+import { isThenable } from './settled.js';
+import { pace, type Paced } from './pace.js';
 
 const directiveFail = _failures('directive');
 
@@ -97,6 +97,11 @@ type DirectiveState = {
    *  can be moved between documents, and `ownerDocument` at unmount time is
    *  not necessarily the one it registered with. */
   delegatedDoc?: Document;
+  /** A form control bound with no Vue (`bindCommands`, `data-vc-each`): the
+   *  value the bus last confirmed (`shownOf`) and the send that confirmed it,
+   *  put back when the latest send fails. Null elsewhere: there `v-model`
+   *  owns the value. */
+  confirmed: { value: unknown; at: number } | null;
 };
 
 /**  The element's command state; directives.ts reads it for the Vapor slots. */
@@ -399,6 +404,8 @@ function buildHandler(el: Element, state: DirectiveState): (event: Event) => voi
     // send stays out of the target, so a debounced burst shares one key (`pace`).
     const payload = state.payload ?? parseJson((el as HTMLElement).dataset?.vcPayload) ?? (press ? undefined : controlValue(el));
     const target = parseJson((el as HTMLElement).dataset?.vcTarget) ?? {};
+    // What this send shows, for a control that goes back on a failure.
+    const sent = state.confirmed === null ? undefined : shownOf(el);
 
     let rollback: (() => void) | null = null;
     let resolved: CommandResult;
@@ -462,31 +469,83 @@ function buildHandler(el: Element, state: DirectiveState): (event: Event) => voi
       if (rollback) undo(rollback);
       return;
     }
-    if (!resolved.ok) {
-      state.error = resolved.error;
-      el.classList.add(ERROR_CLASS);
-      // One value: a newer send still in flight keeps `loading`.
-      if (mine === state.seq) el.setAttribute(STATE_ATTR, 'error');
-      // `vc-error` is for styling; a screen reader cannot see a class. A failed
-      // command is a status message (WCAG 4.1.3): announced through the
-      // document's shared live region, focus left where it is, in the failure's
-      // own words (a backend problem's `detail`, localized). An app
-      // that wants other words takes the announcing over (a11y.ts, setAnnouncer).
-      if (resolved.error.message) announce(resolved.error.message, { assertive: true });
-      if (rollback) {
-        if (resolved !== gaveUp) undo(rollback);
-        else {
-          // The directive gave up, and the dispatch may still land: its late
-          // result decides. A failure or a rejection rolls back once, a
-          // success keeps. It touches no element, so after an unmount the
-          // rollback (the app's own state) still runs
-          // (tests/directive-timeout-optimistic.test.ts).
-          const late = rollback;
-          (result as PromiseLike<CommandResult>).then((r) => { if (!r.ok) undo(late); }, () => undo(late));
-        }
-      }
+    if (resolved.ok) return landed(el, state, mine, sent, null, true);
+    state.error = resolved.error;
+    el.classList.add(ERROR_CLASS);
+    // One value: a newer send still in flight keeps `loading`.
+    if (mine === state.seq) el.setAttribute(STATE_ATTR, 'error');
+    // `vc-error` is for styling; a screen reader cannot see a class. A failed
+    // command is a status message (WCAG 4.1.3): announced through the
+    // document's shared live region, focus left where it is, in the failure's
+    // own words (a backend problem's `detail`, localized). An app
+    // that wants other words takes the announcing over (a11y.ts, setAnnouncer).
+    if (resolved.error.message) announce(resolved.error.message, { assertive: true });
+    // A failure leaves everything as if the change never happened: the
+    // optimistic change taken back, and a control bound with no Vue shows
+    // the value the bus last confirmed (tests/bind-commands-refused-value.test.ts).
+    if (resolved !== gaveUp) landed(el, state, mine, sent, rollback, false);
+    else if (rollback || state.confirmed !== null) {
+      // The directive gave up, and the dispatch may still land: its late
+      // result decides. A failure or a rejection goes back once, a success
+      // keeps. The rollback touches no element, so after an unmount it (the
+      // app's own state) still runs (tests/directive-timeout-optimistic.test.ts);
+      // the control is put back only while still bound.
+      const late = rollback;
+      (result as PromiseLike<CommandResult>).then((r) => landed(el, state, mine, sent, late, r.ok), () => landed(el, state, mine, sent, late, false));
     }
   };
+}
+
+/**
+ * The send `mine` landed, at once or late. A failure takes the optimistic
+ * change back, and a control bound with no Vue shows what the bus last
+ * confirmed, unless a newer send is in flight or the control was unbound. A
+ * success is what a later failure goes back to, unless a newer one landed
+ * first; a radio's choice is its group's, so every bound radio of it takes it.
+ */
+function landed(el: Element, state: DirectiveState, mine: number, sent: unknown, rollback: (() => void) | null, ok: boolean): void {
+  if (!ok && rollback) undo(rollback);
+  const c = state.confirmed;
+  if (c === null) return;
+  const input = el as HTMLInputElement;
+  const radio = input.type === 'radio';
+  if (ok) {
+    if (mine < c.at) return;
+    c.at = mine;
+    c.value = sent;
+    // Speed over size: no array for the common control, the group walked only for a radio.
+    if (radio) {
+      for (const r of radioGroup(input)) {
+        const own = _stateMap.get(r)?.confirmed;
+        if (own) own.value = sent;
+      }
+    }
+    return;
+  }
+  if (mine !== state.seq || _stateMap.get(el) !== state) return;
+  const value = c.value;
+  if (input.type === 'checkbox') input.checked = value as boolean;
+  // A radio goes back to the group's confirmed radio, or to none checked.
+  else if (radio) ((value as HTMLInputElement | null) ?? input).checked = value !== null;
+  else input.value = value as string;
+}
+
+/**
+ * What a control shows, as it goes back: `checked` for a checkbox; for a
+ * radio, the checked radio of its group (or null); else `value`.
+ */
+function shownOf(el: Element): unknown {
+  const input = el as HTMLInputElement;
+  if (input.type === 'checkbox') return input.checked;
+  if (input.type === 'radio') return radioGroup(input).find((r) => r.checked) ?? null;
+  return input.value;
+}
+
+/** A radio's group: the radios of its name in its form, else in its root. */
+function radioGroup(radio: HTMLInputElement): HTMLInputElement[] {
+  if (!radio.name) return [radio];
+  const scope = (radio.form ?? radio.getRootNode()) as ParentNode;
+  return Array.from(scope.querySelectorAll<HTMLInputElement>('input[type="radio"]')).filter((r) => r.name === radio.name);
 }
 
 /** An attribute of the bound element, or null for an `el` with no getAttribute (not an Element). */
@@ -558,6 +617,8 @@ export function _mountCommand(
   modifiers: Record<string, boolean | undefined> | undefined,
   actionOf: (() => unknown) | undefined,
   busOf: () => BaseBus,
+  // A control bound with no Vue goes back to its confirmed value on a failure (`confirmed`).
+  restores = false,
 ): void {
   // One v-vc-command per element: the state is keyed by element. A render
   // function can list the directive twice (a template cannot), and a second
@@ -637,6 +698,12 @@ export function _mountCommand(
     optimisticOf: carried?.optimisticOf,
     payload: carried?.payload,
     optimisticFn: carried?.optimisticFn,
+    // Same rule: written by wireKeyboard on a `role="button"` element only.
+    // tests/directive-state-shape.test.ts.
+    keys: undefined,
+    addedTabindex: false,
+    // Same rule: null unless a control bound with no Vue, which keeps its value at bind.
+    confirmed: restores && event !== 'click' ? { value: shownOf(el), at: 0 } : null,
   };
 
   state.handler = buildHandler(el, state);
@@ -737,7 +804,7 @@ function paceOf(el: Element, busOf: () => BaseBus): Paced | null {
  */
 export function _mountAttribute(el: Element, busOf: () => BaseBus): void {
   // The action is read at press time (`actionOf`), so the mount passes none.
-  _mountCommand(el, '', undefined, () => attr(el, 'data-vc-command'), busOf);
+  _mountCommand(el, '', undefined, () => attr(el, 'data-vc-command'), busOf, true);
 }
 
 /**
@@ -747,7 +814,9 @@ export function _mountAttribute(el: Element, busOf: () => BaseBus): void {
  * The action is the attribute's value, read at press time. `data-vc-target`
  * and `data-vc-payload` hold JSON. `data-vc-debounce` or `data-vc-throttle`
  * (ms) pace it at the sender. A form control sends on `input`, or `change`
- * for a select, a checkbox and a radio, with its value as the payload. A
+ * for a select, a checkbox and a radio, with its value as the payload; a send
+ * that fails puts the control back to the value the bus last confirmed, as if
+ * the change never happened (its value at bind, or the last success's). A
  * button is `aria-disabled` and ignores presses while in flight; `vc-loading`
  * and `vc-error` style it; a failure is announced. Returns `unbind()`.
  * Elements added later are bound by calling it on them. The display

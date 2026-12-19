@@ -19,8 +19,8 @@
  * lifecycle hooks) import from `chamber.ts`, which calls into this module.
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
 
 /**
  * A cell: `value`. An interface, so an entry that wires a reactive backing

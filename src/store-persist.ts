@@ -8,10 +8,10 @@
  * over its cell and its write (src/store-base.ts, `opened`).
  * docs/store.md, Saved state; tests/store-persist.test.ts.
  */
-import { DEV } from './dev';
-import { _report } from './report';
-import { isThenable } from './settled';
-import type { StoreReducer } from './store-base';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { isThenable } from './settled.js';
+import type { StoreReducer } from './store-base.js';
 
 /**
  * What a store's `persist` reads and writes: `localStorage`'s two methods. Each
@@ -59,6 +59,32 @@ export type StorePersist<S> = (init: () => S) => {
   /** Wires the store's cell, its lifetime and its write. */
   attach(cell: { value: S }, live: () => boolean, write: StoreWrite<S>, land?: () => void, rebase?: (saved: S) => S | undefined): PersistHooks<S>;
 };
+
+/** A value's kind as plain data: `array`, or its `typeof`. */
+const kindOf = (v: unknown): string => (Array.isArray(v) ? 'array' : typeof v);
+
+/**
+ * Why a saved value does not fit `state()`, or undefined when it does: the
+ * same kind, and in a plain object every key `state()` declares, at every
+ * level of plain objects (as a hot update's `carry` matches). A `null` or
+ * `undefined` on either side fits anything (a field declared empty, or one
+ * emptied), a field declared `{}` is a dictionary, and a key `state()` does not
+ * declare is kept: none of these fail an action. `at` is the path so far.
+ */
+function misfit(saved: unknown, fresh: unknown, at: string): string | undefined {
+  if (saved == null || fresh == null) return undefined;
+  const was = kindOf(saved);
+  const is = kindOf(fresh);
+  if (was !== is) return at === '' ? `is of kind ${was} and state() of kind ${is}` : `has ${at} of kind ${was} where state() has ${is}`;
+  if (is !== 'object') return undefined;
+  for (const k of Object.keys(fresh as object)) {
+    const there = `${at}.${k}`;
+    if (!Object.hasOwn(saved as object, k)) return `has no ${there}, which state() declares`;
+    const why = misfit((saved as Record<string, unknown>)[k], (fresh as Record<string, unknown>)[k], there);
+    if (why !== undefined) return why;
+  }
+  return undefined;
+}
 
 /**
  * saveTo - a store's saved state, the value of its `persist` option: read when
@@ -131,7 +157,19 @@ export function saveTo<S>(options: SaveToOptions<S>): StorePersist<S> {
   return (init) => {
     const got = read();
     const loading = got !== null && isThenable(got) ? (got as Promise<S | null>) : null;
-    const first = got === null || loading !== null ? init() : (got as S);
+    // `state()` once: the start when nothing is kept, and the shape a saved
+    // value must fit (`misfit`). With no `validate`, a `5`, a `[]` or an older
+    // release's object under the key became the state, and every reducer then
+    // threw until `$reset`, with nothing said (the Pinia 4.1.1 harvest, L1). No
+    // retro-compatibility until 3.6 is stable (owner): it starts fresh.
+    const fresh = init();
+    const fits = (saved: S): boolean => {
+      const why = misfit(saved, fresh, '');
+      if (why === undefined) return true;
+      _report('warn', 'persist:invalid:state', `the saved value for key "${key}" ${why}, so the store starts fresh`, undefined, { key });
+      return false;
+    };
+    const first = got === null || loading !== null || !fits(got as S) ? fresh : (got as S);
     return {
       first,
       attach(cell, live, write, land, rebase) {
@@ -160,7 +198,7 @@ export function saveTo<S>(options: SaveToOptions<S>): StorePersist<S> {
             const writes = early as unknown[];
             early = null;
             if (!live()) return;
-            if (saved === null) {
+            if (saved === null || !fits(saved)) {
               if (writes.length !== 0) save();
               return;
             }

@@ -5,7 +5,7 @@
  * See: log s35.104, s35.125.
  */
 import { describe, expect, it } from 'vitest';
-import { effectScope, watchEffect } from 'vue';
+import { type Ref, effectScope, ref, watchEffect } from 'vue';
 import { createCommandBus } from '../src/command-bus';
 import { defineChamberStore, fieldRef } from '../src/store';
 import { history } from '../src/plugins-core';
@@ -90,6 +90,28 @@ describe('fieldRef', () => {
     expect(fieldRef(store, 'a').value).toBe(3);
     expect(fieldRef(store, 'a')).toBe(fieldRef(store, 'a')); // one binding per field
     scope.stop();
+    store.$dispose();
+  });
+
+  // `shallowRef(r)` returns `r` when `r` is a ref, so a field holding the
+  // app's own ref was adopted as the binding and later written into. Vue
+  // 3.6.0-rc.20 added the internal createShallowRef for the same case in its
+  // v-for rows (log 36.F63, the store reading).
+  it('a field that holds a ref is bound as that ref, never adopted or written into', () => {
+    const bus = createCommandBus();
+    type R = { sel: Ref<number> };
+    const own = ref(1);
+    const other = ref(2);
+    const useR = defineChamberStore('fieldsRef', {
+      state: (): R => ({ sel: own }),
+      reducers: { pick: (_s: R, sel: Ref<number>) => ({ sel }) },
+    });
+    const store = useR(bus);
+    const f = fieldRef(store, 'sel');
+    // Object.is: identity of the refs themselves is what is asserted.
+    expect([Object.is(f, own), Object.is(f.value, own)]).toEqual([false, true]);
+    store.pick(other);
+    expect([Object.is(f.value, other), own.value]).toEqual([true, 1]);
     store.$dispose();
   });
 });

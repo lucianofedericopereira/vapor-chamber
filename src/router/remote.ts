@@ -28,9 +28,9 @@
  * policy, as the blade row inserts through it (log 36.F62).
  */
 
-import { _withDefaults, createHttpClient } from '../http';
-import type { HttpClient, HttpRequestConfig } from '../http';
-import type { HtmlPolicy } from './blade';
+import { _withDefaults, createHttpClient } from '../http.js';
+import type { HttpClient, HttpRequestConfig } from '../http.js';
+import type { HtmlPolicy } from './blade.js';
 
 export type RouterHttpOptions = Partial<HttpRequestConfig> & {
   /** The app's client: the result sends through it, one cache and one set of interceptors. Default: a fresh client. */

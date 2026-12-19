@@ -12,8 +12,8 @@
  * the formatter adds the docs link, whose section lists the code's fix.
  * tests/report.test.ts.
  */
-import { DEV } from './dev';
-import { ERRORS_PAGE } from './error-registry';
+import { DEV } from './dev.js';
+import { ERRORS_PAGE } from './error-registry.js';
 
 /** One warning or error the library detected. `code` is `owner:condition:subject`. */
 export type Report = {

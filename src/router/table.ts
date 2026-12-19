@@ -12,10 +12,10 @@
  * valid migration.
  */
 
-import { DEV } from '../dev';
-import { freezeDeep } from '../freeze';
-import { routerError } from './errors';
-import type { ParamType, RouteParams, RouteRecord, Segment, TableRecord } from './types';
+import { DEV } from '../dev.js';
+import { freezeDeep } from '../freeze.js';
+import { routerError } from './errors.js';
+import type { ParamType, RouteParams, RouteRecord, Segment, TableRecord } from './types.js';
 
 export type RouteTable = {
   records: readonly TableRecord[];

@@ -5,8 +5,8 @@
  * library-names.ts is (log s35.184). The bus's stores and their lane live
  * here for the same reason.
  */
-import { type FastLane, createFastLane } from './fast-lane';
-import { _report } from './report';
+import { type FastLane, createFastLane } from './fast-lane.js';
+import { _report } from './report.js';
 
 /**
  * @internal The commands a transport carried out, each with the store states its

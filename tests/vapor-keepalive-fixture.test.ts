@@ -343,16 +343,15 @@ describe('the KeepAlive guard on a page wrapped in defineVaporAsyncComponent', (
       const Cached = wrapped ? v.defineVaporAsyncComponent(() => Promise.resolve(Page)) : Page;
       const Other = v.defineVaporComponent({ setup: () => v.template('<div>other</div>', true)() });
       const show = v.shallowRef(true);
+      // Compiled on the installed Vue, as the tests above are: a hand-written `createIf` records one compiler release (rc.20 #16718 changed its signature).
+      const shell = await compileVapor(v, '<KeepAlive><Cached v-if="show" /><Other v-else /></KeepAlive>');
       const host = document.createElement('div');
       document.body.appendChild(host);
       const app = v.createVaporApp(
-        v.defineVaporComponent({
-          setup: () =>
-            v.createComponent(v.VaporKeepAlive, null, {
-              default: () => v.createIf(() => show.value, () => v.createComponent(Cached), () => v.createComponent(Other)),
-            }),
-        }),
+        v.defineVaporComponent({ setup: () => shell.render({ get show() { return show.value; } }) }),
       );
+      app.component('Cached', Cached);
+      app.component('Other', Other);
       app.mount(host);
       for (let i = 0; i < 5 && host.textContent !== 'page'; i++) await settle();
       expect(host.textContent).toBe('page');
@@ -360,6 +359,7 @@ describe('the KeepAlive guard on a page wrapped in defineVaporAsyncComponent', (
       bus.dispatch('cartAdd', 'a');
       show.value = false;
       await v.nextTick();
+      expect(host.textContent).toBe('other');
       bus.dispatch('cartAdd', 'b');
       show.value = true;
       await v.nextTick();

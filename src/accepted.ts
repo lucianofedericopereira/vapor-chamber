@@ -14,10 +14,10 @@
  *   const end = await r.value.done; // { ok, value } or { ok: false, error }
  * }
  */
-import type { CommandResult } from './command-bus';
+import type { CommandResult } from './command-bus.js';
 
 export class Accepted {
-  #start: () => Promise<CommandResult>;
+  #start: (() => Promise<CommandResult>) | undefined;
   #done: Promise<CommandResult> | undefined;
 
   /** `start` runs once, at the first read of `done`. */
@@ -28,6 +28,14 @@ export class Accepted {
 
   /** The final result. It never rejects: a failure is `{ ok: false, error }`. */
   get done(): Promise<CommandResult> {
-    return (this.#done ??= this.#start());
+    // `#start` is the latch. Run once: what it closed over (the command, the
+    // 202's headers) is not kept for as long as the app keeps this answer. It
+    // is cleared after it returns, so a start that throws runs again at the
+    // next read. tests/accepted.test.ts.
+    if (this.#start) {
+      this.#done = this.#start();
+      this.#start = undefined;
+    }
+    return this.#done!;
   }
 }

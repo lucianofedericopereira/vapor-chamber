@@ -9,7 +9,7 @@ in the log (36.F58).
 
 | Package name | Version | Used by |
 |---|---|---|
-| `typescript7` (`npm:typescript@^7.0.2`) | 7.0.2 | `build`, `build:types`, `dev`, `typecheck`, by path: `node node_modules/typescript7/bin/tsc`; the API reference, the SFC check and the type rules, by `import.meta.resolve('typescript7/package.json')` |
+| `typescript7` (`npm:typescript@^<!-- vc:tsVersion -->7.1.2<!-- /vc:tsVersion -->`) | <!-- vc:tsVersion -->7.1.2<!-- /vc:tsVersion --> | `build`, `build:types`, `dev`, `typecheck`, by path: `node node_modules/typescript7/bin/tsc`; the API reference, the SFC check and the type rules, by `import.meta.resolve('typescript7/package.json')` |
 
 No package is named `typescript`. A tool that loads TypeScript as a library (`require('typescript')`)
 expects the JavaScript compiler API that TypeScript 7 does not have; with no such package installed it
@@ -20,9 +20,9 @@ examples declare no props, and their SFC check stops on a compiler macro.
 
 ## What TypeScript 7 changed for the tools
 
-TypeScript 7's package exports no compiler API: its main export is `lib/version.cjs`, and the API
-exists only under `typescript/unstable/*`, which may change in any release. Run on 7.0.2, everything
-that read TypeScript as a library failed:
+TypeScript 7.0's package exported no compiler API: its main export was `lib/version.cjs`, and the
+API existed only under `typescript/unstable/*`. Run on 7.0.2, everything that read TypeScript as a
+library failed:
 
 | Use | Failure on 7.0.2 | Now |
 |---|---|---|
@@ -110,9 +110,29 @@ launcher that finds the native binary for the platform among the optional
 
 - **Watch mode** (`npm run dev`) runs on TypeScript 7.
 
+## Every relative import names its `.js`
+
+The package is ESM (`"type": "module"`), and `tsc` copies each import specifier into the `.d.ts` as
+written. A project on `moduleResolution: nodenext` or `node16`, TypeScript's setting for Node,
+follows a relative import in a declaration file only when it names its file: `'./accepted.js'`,
+not `'./accepted'`. Until 2026-12-18 none did. Such a project got every export of every entry as
+`any`, and with `skipLibCheck` (most projects) no message said so; `bundler` resolution, which this
+repository and Vite projects use, accepts both, so nothing here showed it. Found by the vael-ui
+harvest (its 25c443b fixed the same thing), probed, and fixed in `src`: 444 specifiers in 81 files,
+`./x` to `./x.js` and a folder to `./x/index.js`. The JavaScript that ships is byte-identical
+(all 65 files, against a build of the commit before); only the declaration files change.
+
+`tests/types-nodenext.test.ts` holds it: a project outside the repository with the package
+installed as npm installs it checks that no export of any entry in `package.json`'s `exports` is
+`any` under nodenext, the same under bundler as a control, that the check names an export that is
+`any`, and that `dist` has no TS2834/TS2835 with `skipLibCheck` off. A new relative import without
+its `.js` fails it. `src` itself still compiles under `bundler`.
+
 ## When to revisit
 
 A TypeScript bump is one bump, `typescript7`, read in the lockfile. Two things move with it and are
 the first to check: the API reference (its output is diffed on every run of `npm run docs`) and the
-type rules' helpers (their tests plant each violation). When TypeScript 7's checker API leaves
-`unstable/*`, the type rules could ask it directly; nothing here waits on that.
+type rules' helpers (their tests plant each violation). TypeScript 7.1 (installed 2026-12-18)
+exports an API with no `unstable/*` path (`.`, `./sync`, `./async`, `./ast`); the tools here still
+call `bin/tsc` and do not use it. Whether the type rules could ask it directly is an open lead,
+not measured.

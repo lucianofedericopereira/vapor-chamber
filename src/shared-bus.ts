@@ -8,10 +8,10 @@
  * `getCommandBus`, `setCommandBus` and `resetCommandBus`.
  */
 
-import { createCommandBus, type AsyncCommandBus, type BaseBus, type CommandBus, type CommandMap, type CommandResult } from './command-bus';
-import { _report } from './report';
-import type { SharedCommandMap } from './chamber';
-import { DEV } from './dev';
+import { createCommandBus, type AsyncCommandBus, type BaseBus, type CommandBus, type CommandMap, type CommandResult } from './command-bus.js';
+import { _report } from './report.js';
+import type { SharedCommandMap } from './chamber.js';
+import { DEV } from './dev.js';
 
 let sharedBus: CommandBus | null = null;
 // The bus getCommandBus() created and handed out, until something replaces it.

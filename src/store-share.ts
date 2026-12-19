@@ -16,8 +16,8 @@
  * this (src/store-base.ts, `out`). docs/store.md, Across tabs;
  * tests/store-share-converge.test.ts, tests/store-propagate-undo.test.ts.
  */
-import { DEV } from './dev';
-import { _report } from './report';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
 
 /** @internal A command as it crosses: what a tab needs to apply it, and its id. */
 export type WireCommand = { action: string; target: unknown; payload: unknown; id: string; causationId: string | undefined; ts: number };

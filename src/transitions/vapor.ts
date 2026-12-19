@@ -14,12 +14,12 @@
  */
 
 import { createIf, defineVaporComponent, effect, nextTick, onScopeDispose, shallowRef } from 'vue';
-import { _report } from '../report';
+import { _report } from '../report.js';
 import type { PropType } from 'vue';
-import { delayOption } from '../bounds';
-import { resolveBus } from '../shared-bus';
-import type { BaseBus } from '../command-bus';
-import { DEV } from '../dev';
+import { delayOption } from '../bounds.js';
+import { resolveBus } from '../shared-bus.js';
+import type { BaseBus } from '../command-bus.js';
+import { DEV } from '../dev.js';
 
 /**
  * The first element of a Vapor block, or null.
@@ -124,7 +124,9 @@ export const VcTransition = defineVaporComponent({
     let content: unknown;
     let token = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let waiting: () => void;
+    // Set while a step waits; `stop()` drops it, so a finished step does not
+    // keep the element it closed over (tests/vapor/vc-transition-retention.test.ts).
+    let waiting: (() => void) | undefined;
 
     const send = (action: string, el: Element | null): any => {
       try {
@@ -167,6 +169,7 @@ export const VcTransition = defineVaporComponent({
     const stop = (): void => {
       clearTimeout(timer);
       timer = undefined;
+      waiting = undefined;
     };
 
     // After the flush that inserts the content, so the handlers get the element.
@@ -195,7 +198,7 @@ export const VcTransition = defineVaporComponent({
       const on = watcher.effect.run();
       if (on === shown) return;
       shown = on;
-      if (timer) waiting();
+      if (timer) waiting!();
       stop();
       const mine = ++token;
       if (on) {
@@ -206,6 +209,9 @@ export const VcTransition = defineVaporComponent({
         send(aBeforeLeave, el);
         step(aLeave, 'LeaveCancelled', el, () => {
           present.value = false;
+          // The next show renders new content; until then the left block is
+          // nothing to keep.
+          content = undefined;
           // After the flush that removes it.
           nextTick().then(() => {
             if (mine === token) send(aAfterLeave, el);

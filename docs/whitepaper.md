@@ -3,7 +3,7 @@
 *Luciano Federico Pereira - ORCID 0009-0002-4591-6568 - luciano-pereira.pages.dev*
 
 This paper describes the library as it stands, aligned with Vue
-<!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
+<!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
 carry the reasons, the evidence and the history. The appendix, Notes and
 history, keeps the original header and abstract, the per-release Vue alignment
 log, this paper's corrections to itself and the performance findings.
@@ -100,8 +100,8 @@ plugin.
 - **Out of scope:** React, Svelte, Angular and other frontend frameworks. Any
   TypeScript project can still use the core.
 
-Vue is an optional peer. The composables need `>=3.5.45`. The full Vapor
-surface needs <!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
+Vue is an optional peer. The composables need `>=3.5.48`. The full Vapor
+surface needs <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
 in `package.json`). The core bus runs with no Vue at all.
 
 ### 2.2 Against Vue's own router and store
@@ -231,7 +231,7 @@ none.[^stateless-history]
 every mutation of it arrives as a dispatch. So the plugin catalogue (undo,
 optimistic updates, per-key ordering) applies to state with no code of the
 store's own. Undo takes one option, `undo: true`, and saving takes one,
-`persist`. The store is <!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB.[^store-options]
+`persist`. The store is <!-- vc:sizeStore -->6.3<!-- /vc:sizeStore --> KB.[^store-options]
 
 [^store-options]: An inverse belongs to the action, and only the store knows the state it replaced, so undo is the store's option. Only the store sees all its writes, so saving is too. Appendix A.3 says which half of the original "no state" argument this reversed, and why.
 
@@ -760,7 +760,7 @@ static entry that hands Vue to the library at build time.
   API: `createVaporChamberApp` or a `defineVapor*` component wrapper. It is
   `/vue` plus static wiring of `createVaporApp`, `defineVaporComponent` and
   `defineVaporAsyncComponent`, for
-  +<!-- vc:sizeVaporEntryRaw -->4.2<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
+  +<!-- vc:sizeVaporEntryRaw -->4.5<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
   that uses only Vue's own Vapor APIs takes `/vue`.[^vapor-entry]
 - **`vaporChamberWire()`**, a Vite plugin, makes the root import correct
   instead. In a build it resolves the bare `vapor-chamber` specifier to the
@@ -771,7 +771,7 @@ static entry that hands Vue to the library at build time.
 
 [^root-only]: The root can only look for Vue at runtime, through a bare `import('vue')`. That resolves under a dev server and fails in a production bundle. Composables imported from the root then get plain `{ value }` state with no reactivity, arm no automatic cleanup and skip the KeepAlive guard (`tests/root-only-prod-fixture.test.ts`). The library warns once, in production too, when it sees Vue running with nothing wired.
 
-[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->6.9<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
+[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->7.3<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
 
 [^wire]: `tests/vite-wire-plugin.test.ts`. On esbuild or webpack an app imports from the subpath and adds `define: { __VC_WIRED_BUILD__: 'true' }` (`tests/root-probe-builds.test.ts`).
 
@@ -844,7 +844,7 @@ that gates on it does nothing in a `<script setup vapor>` block, and says
 nothing. `hasInjectionContext()` answers correctly in both modes, with
 `getCurrentScope()` for cleanup.[^gci]
 
-[^gci]: By design, per a Vue core maintainer's statement (appendix B, rc.5). `getCurrentInstance()` remains only as the fallback for a partially supplied Vue namespace that lacks `hasInjectionContext()` (`tryKeepAliveHooks`). `useCommand()` reaches it only through that fallback, and `defineVaporCommand()` never.
+[^gci]: By design, per a Vue core maintainer's statement (appendix B, rc.5). The library no longer reads `getCurrentInstance()` at all: its fallback in `tryKeepAliveHooks`, for a Vue namespace without `hasInjectionContext()`, was removed in the rc.20 cycle, since every Vue the peer range admits (>=3.5.48) has it (decisions 2026-12-18).
 
 - `tryAutoCleanup()` registers with `onScopeDispose` only.
 - In development a warning fires when no scope is found: the composable ran
@@ -1006,12 +1006,15 @@ renderers a binding beats `data-vc-payload`, and `v-vc-payload` and
 template skips. On a Vapor app it does nothing, and in DEV it says so: "On a
 Vapor app use vcCommandVapor."
 
-**Known limit:** do not put `:class` or `:aria-disabled` on the same element as
-`v-vc-command` unless that element is a component root. The binding's next
-update overwrites what the directive wrote, and the control stops showing that
-it is working. A static `class="..."` is fine.[^class-limit]
+**Known limit:** a bound `:class` on the same element as `v-vc-command`, its
+own or a component root's fallthrough from the parent, overwrites `vc-loading`
+and `vc-error` at its next update, on both renderers. Style that element
+through `[data-vc-state]`, which no binding touches. Do not put
+`:aria-disabled` on it: the binding's next update overwrites what the directive
+wrote, and the control stops showing that it is working. A static
+`class="..."` is fine.[^class-limit]
 
-[^class-limit]: The directive writes both attributes directly, and Vue diffs a binding against its own previous value. Measured on both renderers (appendix B, rc.9 and rc.10, "Still watching").
+[^class-limit]: The directive writes both attributes directly, and Vue diffs a binding against its own previous value. Measured on both renderers (appendix B, rc.9 and rc.10, "Still watching"); on a component root since Vue 3.6.0-rc.19 (vuejs/core#16603, appendix B, rc.19, `tests/command-state-attr.test.ts`).
 
 ### 7.8 Vite plugins, and Rolldown
 
@@ -1057,7 +1060,7 @@ module. **The bus owns writes (commands), and the router owns reads
 
 A pure-Vapor app renders routes through `vapor-chamber/router/vapor`, built from
 Vapor's own helpers, with no `vaporInteropPlugin`. Its startup chunk is
-<!-- vc:outletSaving -->20.27<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
+<!-- vc:outletSaving -->20.29<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
 plus interop.[^outlet] There, a non-Vapor route component throws
 `router:invalid:component`, and blade rows still need the vDOM outlet. The full
 guide is [docs/router.md](./router.md).
@@ -1225,9 +1228,9 @@ shape**:
 
 | Variant   | Audience                                                  | Brotli |
 |-----------|-----------------------------------------------------------|--------|
-| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->22.0<!-- /vc:sizeIifeCore --> KB |
-| elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> KB |
-| full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> KB |
+| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->22.1<!-- /vc:sizeIifeCore --> KB |
+| elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> KB |
+| full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> KB |
 
 _(Generated, always-current per-export sizes: [BUNDLE-SIZES.md](./BUNDLE-SIZES.md).)_
 
@@ -1748,8 +1751,9 @@ yet rules:
 - **`request()` on the sync bus returns a `Promise`** from an otherwise
   synchronous primitive (`CommandBus.request` in `src/command-bus.ts`, 4.5).
 - **A loop through the user's own `await` escapes the depth guard** (4.3).
-- **`:class` or `:aria-disabled` beside `v-vc-command`** on an element that is
-  not a component root is overwritten on the binding's next update (7.7).
+- **`:class` or `:aria-disabled` beside `v-vc-command`**, a component root's
+  fallthrough `:class` included, is overwritten on the binding's next update.
+  The state stays readable through `[data-vc-state]` (7.7).
 - **Composables imported from the package root** lose reactivity, cleanup and
   the KeepAlive guard in a production bundle (7.2).
 - **`untracked()` is absent on a page with no build step**, so a composable's
@@ -1888,7 +1892,7 @@ src/
   iife-elements.ts  - CDN entry, elements variant
   index.ts          - public ESM barrel
 
-tests/                           (<!-- vc:testFiles -->510+<!-- /vc:testFiles --> files, <!-- vc:tests -->5100+<!-- /vc:tests --> tests)
+tests/                           (<!-- vc:testFiles -->510+<!-- /vc:testFiles --> files, <!-- vc:tests -->5200+<!-- /vc:tests --> tests)
 ```
 
 | current numbers | where |
@@ -1968,7 +1972,7 @@ lines inside itself (4.0.3, read 2026-10-06: `action()` 44 lines, its
 `$onAction` subscriptions 15). It gives actions the observability that
 plugins, undo, cross-tab sync and a devtools timeline need, because no bus
 existed underneath it. Here one does, so the store is
-<!-- vc:sizeStore -->6.1<!-- /vc:sizeStore --> KB rather than a competitor. It is the existing plugin
+<!-- vc:sizeStore -->6.3<!-- /vc:sizeStore --> KB rather than a competitor. It is the existing plugin
 catalogue applied to state, with every capability in it already written and
 tested. A fourth source of truth would be a store that rebuilds persistence,
 history and sync. This one cannot, because it has none of its own.
@@ -1998,7 +2002,7 @@ the bus, normalized entity storage. The wall held every time.
 That wall still holds with `vapor-chamber/store` shipped: the store owns state,
 the bus does not, and a store's actions reach it only as dispatches.
 
-### B. The Vue 3.6 alignment log, beta.8 to rc.18 (was section 9.2)
+### B. The Vue 3.6 alignment log, beta.8 to rc.20 (was section 9.2)
 
 
 Every Vue 3.6 release gets an alignment cycle. Read each commit at source and
@@ -2050,7 +2054,8 @@ assumptions is what surfaced them.
 | rc.16 (Nov 20) | 73 commits, 73 in full | no code change; every app root loses its parent instance, component `@vue:xxx` hooks arrive, four behaviours pinned by tests red on rc.15 | 4966 + 55 | 30.0 / 21.9 / 22.5 |
 | rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | 5000+ + 50+ | 30.1 / 21.9 / 22.7 |
 | rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | 5100+ + 50+ | 30.1 / 21.9 / 22.7 |
-| rc.19 (Dec 11) | 66 commits, 66 in full | a component root loses `v-vc-command`'s classes under a bound `:class` (#16603), answered with `data-vc-state`; `watch` dropped from `VcTransition` and `routerFacts` once Vue's `KeepAlive` dropped it, 1.0 and 3.4 KB brotli less, `routerFacts` 46 ns faster per navigation; blade rows under Trusted Types; the component transform pinned | <!-- vc:testsAll -->5100+ + 50+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.1<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->22.0<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.7<!-- /vc:sizeIifeElements --> |
+| rc.19 (Dec 11) | 66 commits, 66 in full | a component root loses `v-vc-command`'s classes under a bound `:class` (#16603), answered with `data-vc-state`; `watch` dropped from `VcTransition` and `routerFacts` once Vue's `KeepAlive` dropped it, 1.0 and 3.4 KB brotli less, `routerFacts` 46 ns faster per navigation; blade rows under Trusted Types; the component transform pinned | 5100+ + 50+ | 30.1 / 22.0 / 22.7 |
+| rc.20 (Dec 18) | 91 commits, 91 in full | `createIf`'s new signature and slot props behind `createSlotProps` broke the Vapor outlet, which now writes what rc.20 compiles; an `on*` root prop is the listener itself, so `createVaporChamberApp`'s callbacks pass bare; both peer floors to the newest release; eleven of Vue's fixed shapes found in our code and fixed, six of them values kept alive | <!-- vc:testsAll -->5200+ + 60+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->22.1<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
@@ -2973,10 +2978,10 @@ unchanged.
 cycle:
 
 - the saving stays >= <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB
-  (today <!-- vc:outletSaving -->20.27<!-- /vc:outletSaving -->)
+  (today <!-- vc:outletSaving -->20.29<!-- /vc:outletSaving -->)
 - the Vapor outlet's own machinery over the router-without-outlet floor stays <=
   <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (today
-  <!-- vc:outletOwnArm -->4.01<!-- /vc:outletOwnArm -->)
+  <!-- vc:outletOwnArm -->4.07<!-- /vc:outletOwnArm -->)
 
 It is deliberately written to fail when a later RC erodes either. Growth in
 `DynamicFragment` or `SlotFragment` lands in the second, and that failure is a
@@ -4582,6 +4587,80 @@ The cycle record is docs/rc-alignment-log.md, section 36.F62.
 
 ---
 
+#### rc.20 (Dec 18): the outlet rewritten to what rc.20 compiles
+
+**Landed.** 91 commits in `v3.6.0-rc.19..v3.6.0-rc.20`, every diff read,
+the merge's lockfile included. The weight is tree-shaking in runtime-vapor
+(slot fragments, dynamic slots, scope ids, `Transition` mode sequencing,
+`KeepAlive` filters, each behind a flag a compiled call switches on),
+`createIf` flattened to a selector and one render function with lazily
+created anchors (`#16718`), slot props evaluated by the outlet and resolved
+only once `createSlotProps` has run (`#16669`, `#16697`), an `on*` root prop
+passed as the listener itself (`#16703`), and a smaller `shallowRef`. The
+peer range moves both floors to the newest release of their line,
+`>=3.5.48 || >=3.6.0-rc.20`.
+
+**Broken: the Vapor `RouterOutlet`.** It hand-writes the calls compiler-vapor
+emits, and two of those calls changed shape. The rc.19 `createIf` put the
+fallback where rc.20 reads `flags`, so a no-match rendered nothing; and a
+`view` slot given a plain object received an empty one in an app that had
+no other slot props. The outlet now writes what rc.20 compiles for its two
+templates, and a test compares its `createIf` flags with a fresh compile.
+Removing `createSlotProps` turns six of seven view-slot tests red.
+
+**Decided: root props pass to Vue as they are.** `createVaporChamberApp`'s
+note had taught `{ onSave: () => onSave }`, a callback wrapped as a getter.
+Since `#16703` the wrapper reaches the component. The note teaches
+`{ onSave }`, and no unwrapping was added: it would guess, on every `on*`
+function, what the caller meant.
+
+**Expected, then found.** `VcTransition` also calls `createIf`, and was
+expected to break with the outlet. It did not: rc.20 still compiles a lone
+`<slot v-if>` to the two-argument call it makes. A `persisted` note in the
+transition bridge rested on a runtime marker rc.20 removed; run, `onLeave`
+still fires as it says, for the reason rc.20 gives. The KeepAlive fixtures
+with a hand-written `createIf` rendered nothing on the swap: they are now
+compiled templates, as the rule says they should have been.
+
+**Contacts that are pass-through.** Scope ids: compiled scoped components
+stamp as before. An app root mounted inside a stopped scope stays mounted,
+and an invalid route component under the `view` slot still reports its
+coded error; nothing here promised otherwise.
+
+**Measured.** `ab:vue` against rc.19, Node 24: a `shallowRef` write 0.846x
+in every run, -0.18 ns, under the action band; a scope's create and dispose
+the same within its floor. `dist/router/vapor.js` +28 B brotli; every other
+consumer bundle and the IIFEs unchanged by our source, the IIFEs 89 to
+171 B brotli smaller from the toolchain. The suites and the shapes test passed on
+Node 24 and Node 26.
+
+**Read beside Vue, then fixed.** Each of Vue's fixes and speed-ups was
+read beside our code of the same shape. Eleven of its defect shapes were
+ours too, each fixed red test first: six kept a value alive past its use
+(a coalesced store's written state, `Accepted`'s start, `idempotent()`'s
+last command, `VcTransition`'s left element, the widget's watched
+elements, the router's preheat list), `use()` installed a plugin part
+that was not a function, `revalidateRoutes` re-wrote unchanged data, a
+store's `fieldRef` adopted a ref, `end()` accepted a cut-off JSON value,
+and an example's widget outlived its removal. Found with them, and Vue's:
+3.6's `shallowRef` keeps the replaced value until its next read. Of the
+speed shapes, the outlet tests a slot without building its wrapper and
+`validateSchemasAsync` drops an async frame (three microtask turns);
+the two that `npm run ab` timed read no result, one reverted. And a
+control bound with no Vue whose send fails now goes back to the value the
+bus last confirmed: Vue's rc.20 select fix, in the shape the bus promises,
+a failed attempt leaving things as before. Removed with the floor: the
+KeepAlive guard's `getCurrentInstance()` fallback, which no admitted Vue
+can reach. The IIFE budgets are set to measured, 31,025 / 22,658 /
+23,445 B brotli.
+
+**Still watching.** `.delegate`'s `composedPath()` on every document click
+(browser only, untimed).
+
+The cycle record is docs/rc-alignment-log.md, section 36.F63.
+
+---
+
 
 ### C. Corrections this document recorded about itself
 
@@ -5127,6 +5206,22 @@ Three of its sentences, each as it stood:
 > sync bus. `Plugin` is generic in what `next()` returns, so reading `.ok`
 > straight off `next()` does not compile. `SyncPlugin` and `AsyncPlugin` are the
 > one-bus shapes.
+
+#### From 7.7 and 15 (the component-root exception, wrong since rc.19, corrected in the rc.20 cycle)
+
+Since Vue 3.6.0-rc.19 (vuejs/core#16603) a component root's class is written
+whole, as vDOM writes it, so a parent's `:class` on the root drops the
+directive's classes too (appendix B, rc.19; `tests/command-state-attr.test.ts`).
+The rc.19 cycle corrected the manual and the rc.19 entry, and left these two.
+As they stood:
+
+> **Known limit:** do not put `:class` or `:aria-disabled` on the same element as
+> `v-vc-command` unless that element is a component root. The binding's next
+> update overwrites what the directive wrote, and the control stops showing that
+> it is working. A static `class="..."` is fine.
+>
+> - **`:class` or `:aria-disabled` beside `v-vc-command`** on an element that is
+>   not a component root is overwritten on the binding's next update (7.7).
 
 ### D. Performance findings (was section 14.3 and 14.4)
 

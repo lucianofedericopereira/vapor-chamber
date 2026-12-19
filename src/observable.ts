@@ -22,7 +22,7 @@
  *   .subscribe(({ cmd }) => console.log('debounced cart event:', cmd.action));
  */
 
-import type { BaseBus, Command, CommandResult } from './command-bus';
+import type { BaseBus, Command, CommandResult } from './command-bus.js';
 
 /**
  * The shape an observable produces - matches the listener signature of

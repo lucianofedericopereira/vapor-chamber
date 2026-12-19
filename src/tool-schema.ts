@@ -9,7 +9,7 @@
  * A typed field is required; an `'any'` field is `{}` (no constraint) and
  * optional. `target` and `payload` are required when the action declares them.
  */
-import type { ActionSchema, FieldMap } from './schema';
+import type { ActionSchema, FieldMap } from './schema.js';
 
 /** A FieldMap as a JSON Schema object. */
 export type ToolObjectSchema = { type: 'object'; properties: Record<string, { type?: string }>; required?: string[] };

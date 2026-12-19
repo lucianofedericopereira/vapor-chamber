@@ -4,7 +4,7 @@
  * state, so it sits in the foundation beside failure.ts, where the reporter
  * reads a code's fix in development.
  */
-import type { BusSeverity } from './command-bus';
+import type { BusSeverity } from './command-bus.js';
 
 /** The errors page: a failure's RFC 9457 `type` and a report's docs link end in its condition. */
 export const ERRORS_PAGE = 'https://github.com/lucianofedericopereira/vapor-chamber/blob/main/docs/errors.md#';
@@ -68,7 +68,7 @@ export const ERROR_CODE_REGISTRY: readonly ErrorCodeEntry[] = /* @__PURE__ */ Ob
   { code: 'core:invalid:handler', severity: 'error', retryable: false, category: 'validation', message: 'A handler that could never run: a transport sends its action, or null where no transport does, or not a function', fix: 'For a sent action register null to declare its options, add optimistic: true to show the change at once, or declare localFallback on a transport whose send calls local(). Otherwise register a function.' },
   { code: 'core:invalid:name', severity: 'warn',  retryable: false, category: 'validation', message: 'Action name does not match the naming pattern, or carries a "$" (the library\'s names)',     fix: 'Rename the action: match the pattern, or adjust naming config in createCommandBus(); names with $ are the library\'s.' },
   { code: 'core:invalid:filter', severity: 'error', retryable: false, category: 'validation', message: 'An action filter is not a valid CloudEvents filter expression', fix: 'Use one dialect per expression (exact, prefix, suffix, all, any, not), the action attribute only, a non-empty string, and at least one expression in all or any.' },
-  { code: 'core:invalid:plugin', severity: 'error', retryable: false, category: 'validation', message: 'use() was given something other than an object with a part the bus places (a function, a transport), or a plugin already installed on this bus', fix: 'Pass an object with a part the bus places: started, settled, authorize, validate, reuse, admit, begin or attach. Install a plugin once, or a new instance. Declare a transport at the bus: createAsyncCommandBus({ transport }).' },
+  { code: 'core:invalid:plugin', severity: 'error', retryable: false, category: 'validation', message: 'use() was given something other than an object with a part the bus places (a function, a transport), a part that is not a function, or a plugin already installed on this bus', fix: 'Pass an object with a part the bus places: started, settled, authorize, validate, reuse, admit, begin or attach; every part given is a function. Install a plugin once, or a new instance. Declare a transport at the bus: createAsyncCommandBus({ transport }).' },
   { code: 'core:invalid:bus', severity: 'error', retryable: false, category: 'validation', message: 'commandState() was given a bus this library did not make', fix: 'Pass a bus from createCommandBus(), createAsyncCommandBus() or createTestBus(): a bus you build yourself has no internal facts observer.' },
   { code: 'core:timeout:request',   severity: 'error', retryable: true,  category: 'network',    message: 'request() timed out waiting for a response',        fix: 'Increase the timeout option or check that respond() is registered for this action.' },
   { code: 'core:aborted:dispatch',           severity: 'warn',  retryable: false, category: 'general',    message: 'Dispatch aborted via its AbortSignal before completion', fix: 'Intentional cancellation (ac.abort()). Re-dispatch explicitly if the abort was premature.' },

@@ -1,7 +1,7 @@
 /**
  * `vaporChamberWire` (src/vite-hmr.ts) against Vite's real production build and a real dev server, plus the plugin object's own hooks.
  * Why: a production bundle of a root-only consumer imports nothing from `vue` without wiring, so composables would ship as plain `{ value }` objects; under the dev server a redirect would put two chamber modules in the page, so wiring would land on a registry the app never reads.
- * Shows: built with the plugin, the same entry imports the `@vue/reactivity` tracking pair and the eight `configureVue()` names (Vapor names only for `entry: 'vapor'`); the plugin redirects in builds only, defines `__VC_WIRED__` under serve, and the DEV probe-path hint stays quiet once it is defined.
+ * Shows: built with the plugin, the same entry imports the `@vue/reactivity` tracking pair and the seven `configureVue()` names (Vapor names only for `entry: 'vapor'`); the plugin redirects in builds only, defines `__VC_WIRED__` under serve, and the DEV probe-path hint stays quiet once it is defined.
  * See: log s16.7, log s18.1, tests/vapor-async-wire.test.ts, tests/root-probe-builds.test.ts, tests/isloading-profile.test.ts, tests/root-only-prod-fixture.test.ts
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,6 @@ const VUE_NAMES = [
   'ref',
   'shallowRef',
   'getCurrentScope',
-  'getCurrentInstance',
   'hasInjectionContext',
   'onScopeDispose',
   'onActivated',
@@ -106,7 +105,7 @@ describe('vaporChamberWire in a real Vite production build', () => {
     expect(importsFrom(code, '@vue/reactivity')).toEqual([]);
   });
 
-  it('wires the tracking pair and the eight configureVue names from the root, no import changed', async () => {
+  it('wires the tracking pair and the seven configureVue names from the root, no import changed', async () => {
     const [control, wired] = await Promise.all([bundle([]), bundle([vaporChamberWire()])]);
     expect(wired).toContain('function useCommand(');
     expect(importsFrom(wired, '@vue/reactivity')).toEqual(expect.arrayContaining(TRACKING));

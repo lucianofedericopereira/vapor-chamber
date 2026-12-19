@@ -144,7 +144,8 @@ export function generate({ cwd = process.cwd(), outDir }) {
       const stars = [];
       const own = new Set([...m.named.keys(), ...m.exported]);
       for (const spec of m.stars) {
-        const target = join(dirname(entry.file), `${spec}.ts`);
+        // `./index.js` names `./index.ts`, as graph.mjs's resolveSpecifier reads it.
+        const target = join(dirname(entry.file), `${spec.replace(/\.[mc]?js$/, '')}.ts`);
         const other = entryPoints.find((e) => e.file === target);
         if (other) stars.push(other);
       }

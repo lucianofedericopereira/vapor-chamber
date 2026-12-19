@@ -15,19 +15,19 @@
 // Structured error codes - machine-readable, LLM-friendly, i18n-ready
 // ---------------------------------------------------------------------------
 
-import { DEV } from './dev';
-import { _report } from './report';
-import { Accepted } from './accepted';
-import { keyTextFor } from './canonical';
-import { MAX_TIMEOUT_MS, countOption, delayOption, isDelay } from './bounds';
-import { createLanes, createSleeper, type Lanes } from './scheduler';
-import { onSettled } from './settled';
-import { _asLibrary, _isLibraryAction, _isLibraryRegister, _registersLocal } from './library-names';
-import { _appliedRemotely, _busStores, _hotUpdate, _sendsOn, type BusStores } from './applied-remotely';
-import { _combineSignals, type GroupHub } from './http';
-import type { ActionFilter } from './action-filter';
-import { BusError, _RETRY_ATTEMPTS, _RETRY_BASE_MS, _RETRY_MAX_MS, _backoff, _failures, _heldBack, _isBug, _isCancel, conditionOf, conditionOfStatus, ownerOf, retryClass, type BusErrorCode, type Condition, type Fail, type FailCode, type FailOptions } from './failure';
-import { _patternPrefix, matchesPattern } from './pattern';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { Accepted } from './accepted.js';
+import { keyTextFor } from './canonical.js';
+import { MAX_TIMEOUT_MS, countOption, delayOption, isDelay } from './bounds.js';
+import { createLanes, createSleeper, type Lanes } from './scheduler.js';
+import { onSettled } from './settled.js';
+import { _asLibrary, _isLibraryAction, _isLibraryRegister, _registersLocal } from './library-names.js';
+import { _appliedRemotely, _busStores, _hotUpdate, _sendsOn, type BusStores } from './applied-remotely.js';
+import { _combineSignals, type GroupHub } from './http.js';
+import type { ActionFilter } from './action-filter.js';
+import { BusError, _RETRY_ATTEMPTS, _RETRY_BASE_MS, _RETRY_MAX_MS, _backoff, _failures, _heldBack, _isBug, _isCancel, conditionOf, conditionOfStatus, ownerOf, retryClass, type BusErrorCode, type Condition, type Fail, type FailCode, type FailOptions } from './failure.js';
+import { _patternPrefix, matchesPattern } from './pattern.js';
 export { BusError, _failures, _isBug, conditionOf, conditionOfStatus, ownerOf, type BusErrorCode, type Condition, type Fail, type FailCode, type FailOptions };
 /**
  * Severity level for bus diagnostics.
@@ -2526,6 +2526,15 @@ export function _syncBatch(
 
 
 /**
+ * The parts of a plugin the bus calls; the first eight are the ones it
+ * places. Each one present must be a function: the bus calls them later with
+ * no check, and a plain-JS `dispose: 1` made bus.dispose() throw half-way,
+ * before the other plugins, transports and requests were cleaned up (the
+ * rc.18 #16557 shape; tests/plugin-attach-return.test.ts).
+ */
+const PLUGIN_PARTS = ['started', 'settled', 'authorize', 'validate', 'reuse', 'admit', 'begin', 'attach', 'dispose', 'forget'] as const;
+
+/**
  * A transport is the work, declared at the bus, never a plugin. The test bus's rule too
  * (tests/transport-is-the-work.test.ts). The one rule: an object with a part
  * the bus places (`started`, `settled`, `authorize`, `validate`, `reuse`,
@@ -2537,12 +2546,21 @@ export function _syncBatch(
  * (tests/plugin-install-once.test.ts).
  */
 function assertPlugin(plugin: unknown, installed: readonly PluginParts[]): void {
-  const p = plugin as PluginParts | null;
-  const placed = typeof plugin === 'object' && p !== null && typeof (p as Partial<Transport>).send !== 'function' && (typeof p.started === 'function' || typeof p.settled === 'function' || typeof p.authorize === 'function' || typeof p.validate === 'function' || typeof p.reuse === 'function' || typeof p.admit === 'function' || typeof p.begin === 'function' || typeof p.attach === 'function');
+  // PluginParts for its declared `id`, a record to read any part by name.
+  const p = plugin as (PluginParts & Record<string, unknown>) | null;
+  let placed = false;
+  if (typeof plugin === 'object' && p !== null && typeof p.send !== 'function') {
+    for (let i = 0; i < 10; i++) {
+      const v = p[PLUGIN_PARTS[i]];
+      if (v === undefined) continue;
+      if (typeof v !== 'function') throw fail('invalid:plugin', `use() takes a plugin whose "${PLUGIN_PARTS[i]}" is a function.`, { context: { id: p.id, part: PLUGIN_PARTS[i] } });
+      if (i < 8) placed = true;
+    }
+  }
   if (!placed) {
     throw fail('invalid:plugin', `use() takes a plugin's parts: an object with a part the bus places.${DEV ? ' A function plugin holding next() is gone: declare its parts (started, settled, authorize, validate, reuse, admit, begin). A transport is declared at the bus: createAsyncCommandBus({ transport }).' : ''}`, { context: { plugin: typeof plugin } });
   }
-  if (installed.includes(p!)) throw fail('invalid:plugin', `use() installs a plugin once, and this one is installed.${DEV ? ' Take it out with the function use() returned first, or install a new instance.' : ''}`, { context: { id: p!.id } });
+  if (installed.includes(p as PluginParts)) throw fail('invalid:plugin', `use() installs a plugin once, and this one is installed.${DEV ? ' Take it out with the function use() returned first, or install a new instance.' : ''}`, { context: { id: p!.id } });
   if (DEV && p!.id !== undefined && installed.some((q) => q.id === p!.id)) _report('warn', 'core:already:plugin', `Two plugins share the id "${p!.id}": their failures carry one owner. Give each its own id if they differ.`, undefined, { plugin: p!.id });
 }
 

@@ -38,11 +38,11 @@
  */
 
 import { shallowRef } from 'vue';
-import { routerError } from './errors';
-import { _report } from '../report';
-import { type LoaderHandlers, _routerClients, runLoaders } from './loaders';
-import type { Router } from './router-type';
-import type { TableRecord } from './types';
+import { routerError } from './errors.js';
+import { _report } from '../report.js';
+import { type LoaderHandlers, _routerClients, runLoaders } from './loaders.js';
+import type { Router } from './router-type.js';
+import type { TableRecord } from './types.js';
 
 /**
  * The bus's plugin and listener shapes, declared here rather than imported.
@@ -188,8 +188,12 @@ export function revalidateRoutes(
         if (own.signal.aborted) return;
         // Superseded by a navigation while we were fetching: the data belongs
         // to a page nobody is looking at.
-        if (router.currentRoute.value.location.fullPath !== at.fullPath) return;
-        for (const [name, value] of fresh) router.setRouteData(name, value);
+        const current = router.currentRoute.value;
+        if (current.location.fullPath !== at.fullPath) return;
+        // The same object (a cached loader's 304 keeps its copy) is no new
+        // snapshot, so nothing re-renders, as the engine's own background
+        // refresh does. tests/revalidate-routes.test.ts.
+        for (const [name, value] of fresh) if (current.data.get(name) !== value) router.setRouteData(name, value);
       })
       .catch((error) => {
         // Stale data stays on screen - the command itself succeeded.

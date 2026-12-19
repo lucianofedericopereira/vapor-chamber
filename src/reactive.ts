@@ -26,9 +26,9 @@
  * form.value.address.city = 'Lisbon'; // triggers reactivity (deep)
  */
 
-import type { Signal } from './signal';
-import { signal as shallowSignal } from './signal';
-import { getVueDeepRefFn } from './chamber';
+import type { Signal } from './signal.js';
+import { signal as shallowSignal } from './signal.js';
+import { getVueDeepRefFn } from './chamber.js';
 
 /**
  * deepSignal - a deeply-reactive `Signal<T>` backed by Vue's `ref()`.

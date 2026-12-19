@@ -10,16 +10,16 @@
  * Only an action with no handler, no responder and no transport is held, and
  * a query never is. tests/buffer-on-bus.test.ts.
  */
-import { Accepted } from './accepted';
-import { _report } from './report';
-import { countOption } from './bounds';
-import type { BaseBus, BusBuffer, Command, CommandResult } from './command-bus';
-import { _BUFFER, _errResult, _failures, _okResult } from './command-bus';
-import { DEV } from './dev';
-import { isThenable } from './settled';
-import { signal, type Signal } from './signal';
-import { _stateHalf, type StateHalf } from './store-base';
-import { _plainRuntime } from './store/core';
+import { Accepted } from './accepted.js';
+import { _report } from './report.js';
+import { countOption } from './bounds.js';
+import type { BaseBus, BusBuffer, Command, CommandResult } from './command-bus.js';
+import { _BUFFER, _errResult, _failures, _okResult } from './command-bus.js';
+import { DEV } from './dev.js';
+import { isThenable } from './settled.js';
+import { signal, type Signal } from './signal.js';
+import { _stateHalf, type StateHalf } from './store-base.js';
+import { _plainRuntime } from './store/core.js';
 
 export type BufferOptions = {
   /**

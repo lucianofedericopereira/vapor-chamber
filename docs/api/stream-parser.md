@@ -19,7 +19,7 @@ import { ... } from 'vapor-chamber/stream-parser';
 
 ### createStreamParser
 
-**Function** - [src/stream-parser.ts:556](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/stream-parser.ts#L556)
+**Function** - [src/stream-parser.ts:561](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/stream-parser.ts#L561)
 
 ```ts
 createStreamParser(callbacks?: StreamParserCallbacks, options?: StreamParserOptions) => StreamParser

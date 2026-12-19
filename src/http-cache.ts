@@ -21,7 +21,7 @@
  * factory-closure shape the bus-level `cache()` plugin uses.
  */
 
-import { freezeCached } from './freeze';
+import { freezeCached } from './freeze.js';
 
 // ---------------------------------------------------------------------------
 // LRU Response Cache

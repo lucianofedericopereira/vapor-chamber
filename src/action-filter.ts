@@ -22,7 +22,7 @@
  * costs +31 (log s35.152). The bus calls the predicate once per action, when
  * it builds that action's chain, never per dispatch (V8-RULES 3).
  */
-import { _failures } from './failure';
+import { _failures } from './failure.js';
 
 /** A CloudEvents filter expression (Subscriptions API 3.2.4) over a command's `action`. */
 export type ActionFilterExpression =

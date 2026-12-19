@@ -27,14 +27,14 @@ cd demo-app && php artisan serve
 - It also adds this repo's Composer package from the checkout (`composer require`). Its provider leaves the
   command routes' input as the client sent it (docs/integrations/laravel.md, "Input as the client
   sent it"). An older scaffold's `bootstrap/app.php` lines for the same are removed.
-- It needs PHP 8.3 or later and Laravel 13.45.0 or later (the package's floors; 13.45.0 itself asks PHP 8.3) and Composer. `setup.sh` also builds the vapor-chamber
+- It needs PHP <!-- vc:phpFloor -->8.3<!-- /vc:phpFloor --> or later and Laravel <!-- vc:laravelFloor -->13.48.0<!-- /vc:laravelFloor --> or later (the package's floors, from its `composer.json`; that Laravel asks the same PHP) and Composer. `setup.sh` also builds the vapor-chamber
   `dist/` on demand for the IIFE copy.
 
 `composer create-project` always pulls the **current** Laravel skeleton.[^verified] Nothing
 here pins a major: the wiring is one route, one controller and two action classes, a shape
 unchanged since Laravel 11.
 
-[^verified]: Last verified end to end on **Laravel 13.45.0** with PHP 8.5.13, 2026-12-05: both pages in headless Chromium, `/widget` on Vue 3.6.0-rc.18 from the CDN. The old-page flow and the contract check were not run that day (log 36.F61).
+[^verified]: Last verified end to end on **Laravel 13.48.0** with PHP 8.6.0, 2026-12-18: both pages in headless Chromium, `/widget` on Vue 3.6.0-rc.20 from the CDN. The old-page flow and the contract check were not run that day (log 36.F63).
 
 ## Two pages, because there are two stories
 

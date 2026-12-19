@@ -45,7 +45,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { type BusSchema, createAsyncSchemaCommandBus } from 'vapor-chamber';
 import { serveMcpStdio } from 'vapor-chamber/mcp';
 import type { TestModule, Vitest } from 'vitest/node';
-import { VcTestError } from './vitest-pure';
+import { VcTestError } from './vitest-pure.js';
 
 /** The tools, as a bus schema: `tools/list` is derived from it. */
 export const VITEST_MCP_SCHEMA: BusSchema = {

@@ -10,20 +10,20 @@
  * directly; it awaits nothing of its own (V8-RULES rule 20; log 36.F59).
  */
 
-import type { Command, CommandResult, BaseBus, BusError, FailCode, MetaResponse, SendAt, Transport } from './command-bus';
-import { _report } from './report';
-import { type Delay, countOption, delayOption, isDelay } from './bounds';
-import { Accepted } from './accepted';
-import { DEV } from './dev';
-import { abortedResult, BusError as BusErrorClass, _failures, _groupsAt, _setHub, _okResult, _errResult, _OUTBOX, _opened, _outboxOn, _replayOf, type BusGroups } from './command-bus';
-import { createOutbox, type Outbox } from './outbox';
-import { _appliedRemotely, _pushed } from './applied-remotely';
-import { _answered, _combineSignals, _declaredWait, _encodeJson, _getJson, _headerOf, _headersOf, _postJson, _remoteProblem, _sleepMs } from './http';
-import { conditionOf, retryClass } from './failure';
-import type { CombinedSignal, GroupHub, HttpClient, HttpResponse } from './http';
-import type { ProblemDetails } from './http-errors';
-import { signal } from './signal';
-import type { Signal } from './signal';
+import type { Command, CommandResult, BaseBus, BusError, FailCode, MetaResponse, SendAt, Transport } from './command-bus.js';
+import { _report } from './report.js';
+import { type Delay, countOption, delayOption, isDelay } from './bounds.js';
+import { Accepted } from './accepted.js';
+import { DEV } from './dev.js';
+import { abortedResult, BusError as BusErrorClass, _failures, _groupsAt, _setHub, _okResult, _errResult, _OUTBOX, _opened, _outboxOn, _replayOf, type BusGroups } from './command-bus.js';
+import { createOutbox, type Outbox } from './outbox.js';
+import { _appliedRemotely, _pushed } from './applied-remotely.js';
+import { _answered, _combineSignals, _declaredWait, _encodeJson, _getJson, _headerOf, _headersOf, _postJson, _remoteProblem, _sleepMs } from './http.js';
+import { conditionOf, retryClass } from './failure.js';
+import type { CombinedSignal, GroupHub, HttpClient, HttpResponse } from './http.js';
+import type { ProblemDetails } from './http-errors.js';
+import { signal } from './signal.js';
+import type { Signal } from './signal.js';
 
 // The answer a 202 gets, for `instanceof` from this entry too.
 export { Accepted };

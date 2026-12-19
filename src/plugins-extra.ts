@@ -27,13 +27,13 @@
  * the one entry that ships this code.
  */
 
-import { MAX_TIMEOUT_MS, countOption } from './bounds';
-import type { ActionScope, BaseBus, Command, CommandResult, Fail, PluginParts, WorkTicket } from './command-bus';
-import type { ActionFilter } from './action-filter';
-import { abortedResult, commandKey, _groupsAt, _isBug, _isSyncBus, _setHub, _errResult, _isLibraryAction, _keyed } from './command-bus';
-import { _failures, _isCancel } from './failure';
-import { freezeCached } from './freeze';
-import { _combineSignals, _groupHub } from './http';
+import { MAX_TIMEOUT_MS, countOption } from './bounds.js';
+import type { ActionScope, BaseBus, Command, CommandResult, Fail, PluginParts, WorkTicket } from './command-bus.js';
+import type { ActionFilter } from './action-filter.js';
+import { abortedResult, commandKey, _groupsAt, _isBug, _isSyncBus, _setHub, _errResult, _isLibraryAction, _keyed } from './command-bus.js';
+import { _failures, _isCancel } from './failure.js';
+import { freezeCached } from './freeze.js';
+import { _combineSignals, _groupHub } from './http.js';
 
 
 // ---------------------------------------------------------------------------
@@ -638,11 +638,14 @@ export function idempotent(options: IdempotentOptions = {}): PluginParts {
       // The wire key: an app's own key as given, else the dispatch's id. The
       // content key stays local (tests/idempotency-key.test.ts).
       if (stampMeta) _keyed(cmd.meta, key && !_isLibraryAction(cmd.action) ? k : undefined);
+      // An answer here is the end of this command's steps: no `begin` comes
+      // to let go of it, so the answer paths do, as cache()'s hit does
+      // (tests/idempotent.test.ts).
       const pending = inflight.get(k);
-      if (pending) return hold(pending, cmd); // collapse concurrent duplicates
+      if (pending) { lastCmd = undefined; return hold(pending, cmd); } // collapse concurrent duplicates
       const cached = done.get(k);
       if (cached) {
-        if (Date.now() - cached.at < ttl) return cached.result; // collapse repeats within TTL
+        if (Date.now() - cached.at < ttl) { lastCmd = undefined; return cached.result; } // collapse repeats within TTL
         done.delete(k); // expired - drop so the map doesn't retain stale results
       }
       return undefined;

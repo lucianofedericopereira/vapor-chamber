@@ -317,6 +317,8 @@ async function withTimeout(promise, ms, what) {
 
 async function runTest(t, results, filepath) {
   const fullName = [...ancestors(t), t.name].join(' ');
+  // A Crucible worker's --filter (crucible.mjs): a test it leaves out has no record.
+  if (host.accepts && !host.accepts(ancestors(t), t.name)) return;
   const record = { ancestorTitles: ancestors(t), fullName, title: t.name, status: 'skipped', duration: 0, failureMessages: [] };
   results.push(record);
   if (t.mode === 'skip') return;
@@ -341,6 +343,8 @@ async function runTest(t, results, filepath) {
       throw new Skip(note ?? 'skipped');
     },
   };
+  // A Crucible worker writes the test's start, and takes coverage, here (crucible.mjs).
+  await host.onTestStart?.(record);
   const started = host.real.now();
   const cleanups = [];
   host.beforeEachTry();
@@ -449,6 +453,7 @@ async function runTest(t, results, filepath) {
   flushConsole(record.status !== 'failed');
   running = undefined;
   host.currentTest = undefined;
+  await host.onTestEnd?.(record, errors, expectState.assertionCalls);
 }
 
 async function runSuite(suite, results, filepath, fileErrors) {

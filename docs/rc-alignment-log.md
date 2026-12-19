@@ -22155,6 +22155,422 @@ As 36.F60.1, against rc.19 as installed and its source. The status column is as 
 | U17 | Directive on a component root under KeepAlive (row 62) | - | rc.19: cleanup runs on deactivation, directive re-runs on re-entry | NEW behaviour. TO-VERIFY by probe (step 6) |
 | U18 | V8 14.6 tickets lead; #16400 under a deep store watch (watch rc.18) | V8 / measurement | node 24/26 flags: re-read in step 3 | TO-VERIFY |
 
+### 36.F63 Vue 3.6.0-rc.20 alignment cycle (2026-12-18, branch `rc20`)
+
+Read first, in full: docs/rc-alignment.md, docs/TESTING_PROCEDURE.md,
+docs/V8-RULES.md, 36.F62, the top of CHANGELOG.md, ROADMAP.md's RC lines,
+the whitepaper's appendix B. The tree was the v1.40.1 download, committed as
+the baseline (9afc204), `rc20` cut from it. Two docs commits on the
+baseline (ba82254, e246f58) regenerated files the download carried stale; a
+third such file, docs/COVERAGE.md (its header still v1.40.0), surfaced only
+at the closing gate's `coverage doc` step and was regenerated there.
+A third (f37abca) edited the whitepaper and a script before their rows were
+closed. It was reverted (1e926b5) and redone in its place in the cycle, file
+read in full before each edit.
+
+- **What rc.20 is.** Published 2026-12-18. `v3.6.0-rc.19..v3.6.0-rc.20`
+  holds 91 commits: 38 perf, 29 fix, 18 refactor, 4 chore, 2 release
+  (subject prefixes, `.probes/rc20/commits.txt`). The weight is
+  tree-shaking in runtime-vapor behind flags a compiled call turns on
+  (slot fragments and dynamic slots #56, scope ids #89, `Transition` mode
+  sequencing #69, `KeepAlive` filters #72), `createIf` flattened to a
+  selector and one render function with anchors made on the first change
+  (#70, vuejs/core#16718), slot props evaluated by one effect of the outlet
+  (#33, #16669) and resolved only after a `createSlotProps` call (#57,
+  #16697), an `on*` raw prop that is the listener itself (#63, #16703), a
+  `persisted` taken only from the compile-time prop (#13), and in
+  reactivity a split `ShallowRefImpl` (#37) and `EffectScope` hot paths
+  (#36). Every row is V: 36.F63.1.
+- **Step 2.** On the owner's "pin to last new", "3.5.48" and "each version
+  moves to the last": `vue`, `@vue/*` `^3.6.0-rc.20`; peers
+  `>=3.5.48 || >=3.6.0-rc.20`, both floors the newest release of their
+  line; `vue35` `npm:vue@^3.5.48`; Biome 2.6.11, `@types/react` 19.3.4,
+  `@vitejs/plugin-vue` 6.1.2, jsdom 31.3.0, Playwright 1.66.1, rolldown
+  1.5.1, Vite 8.4.4, TypeScript 7.1.2, Astro 7.5.2; `laravel/framework
+  ^13.48.0`. `npm outdated` empty after, but for `vue`'s `latest` tag.
+  Decision rows 2026-12-18. Node 24.23.0 and Node 26.13.0: build,
+  `docs:stamp`, the examples rebuilt, `check:example` 0.
+- **Step 3.** Before any change on rc.20, the outlet's no-match fallback
+  rendered nothing and the KeepAlive fixtures with a hand-written
+  `createIf` rendered nothing on the swap. After the changes below, Node
+  24.23.0 (V8 13.6.233.17) and Node 26.13.0 (V8 14.6.202.34): build 0,
+  `test:run` 517 files, 5138 passed, 9 skipped, 0 failed; `test:vapor` 56;
+  the same on both. Node 26.13.0 is one patch below 36.F62's 26.14.0, on
+  the V8 build 36.F62 recorded, so the V8 facts read there stand. An
+  `ExperimentalWarning` for `localStorage` from scripts/vc-test/dom.mjs:148
+  on Node 26: the runner and Node are as at the baseline, so it predates
+  the cycle, left as rc.10 left its own.
+- **Changed in src**, each with its decision row:
+  - src/router/vapor.ts: the outlet writes the calls rc.20 compiles,
+    `createIf(() => (entryAt() ? 0 : 1), (i) => (i === 0 ? matched() :
+    createSlot('default')), IF_ELSE_SLOT)` with `IF_ELSE_SLOT = 10`, the
+    CHAIN form of `<component :is v-if /><slot v-else />`, and the `view`
+    slot's props through `createSlotProps({ Component })`.
+    tests/vapor/vapor-outlet-helpers.test.ts compares the flags with a
+    fresh compile. Mutation: without `createSlotProps`, 6 of the 7
+    vapor-outlet-view-slot tests fail; restored, 7/7.
+  - src/chamber-vapor.ts: the `rootProps` note teaches `{ onSave }`, not
+    `{ onSave: () => onSave }`; no unwrapping added.
+  - src/transitions.ts: the `persisted` note names the compile-time prop.
+  - src/vite-hmr.ts, scripts/ab-vue.mjs (the dist-diff recipe read
+    `#region` markers rc.19 and rc.20 dists lack; it reads the `//
+    packages/` headers now), scripts/type-rules.mjs,
+    scripts/generate-api-docs.mjs, docs/typescript.md: facts for the new
+    versions.
+  - src/transitions/vapor.ts unchanged: rc.20 compiles `<slot v-if>` to
+    the same two-argument `createIf` it calls (`.probes/rc20/cmp3.mjs`).
+- **Tests changed**: every hand-written `createIf` in a KeepAlive fixture
+  is now a compiled template, and each asserts the other component shows
+  after the swap; outlet fixtures follow the compiler; the fallback at
+  mount is the slot content alone (no anchor until the first change, #70);
+  a `void 0` dynamic slot entry cast with its reason
+  (tests/vapor/vapor-outlet-fixture.ts).
+- **Step 4**, Node 24.23.0: typecheck 0 (after the cast above), Biome 0,
+  size:check 0, coverage 100 x4. `lint:check` first failed on stamps
+  taken before `test:vapor` re-measured the outlet; restamped in step 7.
+- **Step 5.** `ab:vue -- 3.6.0-rc.19`, Node 24.23.0, 5 runs: effect scope
+  create + dispose median 1.035x [1.011, 1.080], under the 4.0% floor,
+  the same; `shallowRef` 100 writes 0.846x [0.834, 0.851] in every run,
+  1.17 -> 0.98 ns a write, -0.18 ns: real, under the action band.
+  The reactivity dist diff is #36 and #37 only.
+- **Bytes** (bdd6670 against e246f58, both built on the rc.20 toolchain;
+  e246f58 does not pass rc.20's tsc, so its JS was built with `build:js`):
+  `dist/router/vapor.js` 1,574 -> 1,637 raw, 655 -> 683 brotli. The min
+  IIFEs identical between the arms; every `consumer-bytes` row +0, the
+  Blade consumer 42,373 / 13,633. The outlet guard's own arm 4.01 -> 4.07
+  KB, saving 20.27 KB (Vue bundled, its change and ours together). Against
+  the rc.19 cycle's numbers the IIFEs read 89 to 171 B brotli less from
+  the toolchain alone; the budgets are lowered to measured (decision row).
+- **Step 6, probes** (`.probes/rc20/`, logs beside them):
+  - `persisted`: on rc.20 the bridge's `onLeave` fires after a `v-show`
+    branch under `v-if`; no `persisted` prop in the compiled output.
+  - slot props: a bare `createSlot('x', { a })` delivers `undefined` until
+    any `createSlotProps` call has run in the realm, then the value.
+  - scoped ids (#89): compiled scoped components stamp as on rc.19; a
+    hand-set `__scopeId` on a plain template stamps on rc.19, not on rc.20.
+    Nothing here reads or sets scope ids (searched).
+  - an invalid route component under the `view` slot: the coded
+    `router:invalid:component` reaches `app.config.errorHandler`, instance
+    `RouterOutlet`, info "component update"; the next valid route renders.
+  - an app root mounted inside a stopped scope (#52): stays mounted until
+    `app.unmount()`.
+- **Step 7.** `npm run docs`, `size:doc`, `docs:stamp` (39 markers, 10
+  files). `MCP_SERVER_VERSION` stays 1.40.1: the package version did not
+  move.
+- **Step 9.** tests/vue-bundler-vapor-exports.test.ts passes on rc.20 (in
+  the suite, 2 tests): the `vue36` answer is unchanged.
+- **Docs corrected.** Whitepaper 7.7 and 15 still kept the component-root
+  exception that rc.19's own row removed from the manual; corrected, the
+  old text in appendix C.
+- **Left open, and why.** As first written these were leads; the owner
+  then ruled that a cycle is the side-by-side reading, not a green run
+  ("is not make it green only is learn improve performance verify shape
+  and bug fixes"), so each was taken up in 36.F63.2:
+  - L1 (#44): `.delegate` calls `composedPath()` on every click reaching
+    the document; Vue now calls it only for a shadow-root target. Still a
+    lead: a browser-only path the Node A/B cannot time (36.F63.2).
+  - L2 (#28): the outlet's existence reads, landed as `in` (147b6ea).
+  - #66's shape: `VcTransition`'s `waiting` and `content`, landed
+    (5fd5305).
+  - #76: a refused optimistic command from a form control restored state
+    but not the control's DOM value on the no-Vue path. Fixed (7df8ef8,
+    36.F63.2): the records already settled it, it was never a question.
+  - The Laravel demo was run after all, on 13.48.0 (36.F63.2, examples).
+  - U6, Vapor outlet hydration: row 18 reads rc.20's hydrating `createIf`
+    path with the same claim-or-replace rule; not probed. U1, U2, U5, U16:
+    not re-checked against rc.20 this cycle; as 36.F62.2.
+
+#### 36.F63.1 The 91 commits
+
+The rows as the six readers wrote them, before steps 3 to 6 ran; where a
+row says TO-VERIFY, the outcome is in 36.F63 above.
+
+| # | commit | subject | read | contact | verdict |
+| --- | --- | --- | --- | --- | --- |
+| 01 | a077f3af4 | fix(compat): optionsCache parent/propsData | V | none: all hunks under __COMPAT__ / PRIVATE_APIS; grep src tests examples package.json: no @vue/compat, no $options, no propsData | no contact VERIFIED |
+| 02 | d2a06f563 | fix(types): IfAny<B> RawBindings on ComponentPublicInstance | V | none: grep src for DefineComponent / `setup(): any` / RawBindings: none; outlet.ts and blade.ts setups return render fns | no contact VERIFIED |
+| 03 | fc6940a2c | fix(runtime-core): hydrate flushes pre/post jobs scoped to the hydrating app (flushOnAppMount(minUid)) | V | src never hydrates vDOM (src/ssr.ts docs only); tests/form-ids-ssr.test.ts vDOM arm hydrates createSSRApp | CONTACT (test only) pass-through: flush order of the one hydrating app unchanged by reading; TO-VERIFY form-ids-ssr on rc.20 |
+| 04 | 597cc5461 | compiler-core cacheStatic: single-space text gets CACHED | V | none: library vDOM renders via h() (src/router/outlet.ts:29, src/router/blade.ts h('div',{ref})); no compiled vDOM templates in src/tests/examples (all example .vue are vapor) | no contact VERIFIED |
+| 05 | bfec01b9a | runtime-core traverseStaticChildren clones Static vnodes in keyed fragments | V | none: same check as 04, no compiled vDOM `<template v-for>` | no contact VERIFIED |
+| 06 | a403872bf | vDOM hydration clones cached vnodes in optimized children | V | none: same check as 04; vDOM hydration only in form-ids-ssr via h() | no contact VERIFIED |
+| 07 | 2fec7d53e | fix(compat): updateProps listener leak | V | none: changes inside __COMPAT__, non-compat path `!__COMPAT__ \|\|` unchanged | no contact VERIFIED |
+| 08 | 374a046fd | createVNode(existing vnode) clone tracked when source outside block | V | none: outlet.ts:29 passes a component to h(), no openBlock/cloned vnode; blade.ts h('div') | no contact VERIFIED |
+| 09 | c38f697f1 | compiler-core v-pre directive attr names | V | none: grep v-pre src tests examples: none | no contact VERIFIED |
+| 10 | c4e5a7ffa | compiler-vapor compile() runs transformTransition unconditionally | V | node_modules/@vue/compiler-vapor/dist/compiler-vapor.cjs.js:5907 already spreads transformTransition unconditionally (cjs resolved __DEV__); tests/compile-vapor.ts compiles through compiler-sfc | contact: pass-through (no change for Node/compiler-sfc consumers; pairs with 13, persisted now compile-time only) VERIFIED |
+| 11 | e5f067dc1 | getAsyncWrapperInner moved to asyncComponentState (tree-shaking) | V | src/vapor.ts re-exports defineVaporAsyncComponent; apiTemplateRef no longer imports apiDefineAsyncComponent | contact: pass-through, behaviour same; bundle bytes may drop: vapor-outlet-size / BUNDLE-SIZES rows TO-VERIFY |
+| 12 | 032f60696 | Vapor Transition: drop sibling v-if root coordination (siblingLeave/Enter/Dirty, deferSlotRootFlip, KeyContext.siblings) | V | none in src/tests: VcTransition (src/transitions/vapor.ts) uses createIf+effect, not Vue Transition; fixtures use one v-if/v-else chain or KeepAlive, never sibling v-if roots | no contact VERIFIED; consumer shape `<Transition><slot/>` with sibling v-if roots changes (Vue's, not ours) |
+| 13 | 5a39f6b43 | Vapor Transition rework: syncProps/state.props, persisted only from compile-time prop (VShowFlags.TARGET, isPersistedRoot, resolveOutletLeave removed), relayed hooks for component children, MOUNT_HIDDEN, in-out delayedLeave on rendered incoming root, out-in awaitLeave, hydrate unwraps `<template>` and skips appear when hidden | V | bridge hooks bound by `<Transition v-bind="t">` (src/transitions.ts createTransitionBridge/assembleBridge); fixtures tests/transition-keepalive-in-out-fixture (in-out KeepAlive path rewritten), transition-done-timing-fixture (default + out-in), transition-vshow-hydrate-fixture (hydrate appear; direct child keeps compile-time persisted), transition-bind-merge-fixture, transition-vapor-slot-fixture; stale doc src/transitions.ts:76-78 | CONTACT (test only): hook order/count paths rewritten, expectations unchanged by reading; TO-VERIFY run those fixtures on rc.20. Not U2/U16/U17 moving |
+| 14 | 1b32d69d9 | Vapor TransitionGroup: reactive tag, no anchor for static tag+slot, applyGroup(block), __vapor decorate | V | none: no TransitionGroup in src/tests (only name list in root-probe-builds and onMove test tests/transitions.test.ts:205); no onMove added to Vue (tests/vue-no-move-hook.test.ts stays valid) | no contact VERIFIED |
+| 15 | 8987bee49 | v-show hydration display registration (registerVShowStyleHydration) + setClassName prod hydration fast path | V | src/command-binding.ts:253-262 forbids `:class` on directive elements, classList writes (389-467) so fast path adds no conflict; tests/transition-vshow-hydrate-fixture covers v-show display + :style + literal style on hydrate | CONTACT (test only) TO-VERIFY fixture on rc.20; possible size drop TO-VERIFY |
+| 16 | 9bc6a738c | child() hydration fast path; isHydratingEnabled moved to hydrationState | V | none: internal, no exported symbol we use (src/vapor.ts re-exports checked) | no contact VERIFIED; possible size drop TO-VERIFY |
+| 17 | 88426a0b8 | hydrateTextChild simplified, collectUnitNodes, rootEls via hydrationStart, cleanupHydrationTail warns only on non-anchor | V | useInstanceInfo used only as `info() !== null` (src/chamber.ts:195-197); tests/vapor-hydration-fixture text-mismatch control, vapor-hydration-recovery-fixture | CONTACT (test only) pass-through; TO-VERIFY both hydration fixtures on rc.20 |
+| 18 | e7b3ca82a | runtime-vapor: simplify hydration cursors, adoption, lazy fragment anchors | V | src/router/vapor.ts:168-170 createIf(entryAt, matched, slot, IF_ELSE_SLOT=261 at :108): hydrating chain path rc.19 hydrateChainBranch -> rc.20 hydrateIfBranch, same rule (matching `<!--[i-->` claimed, other `<!--[j-->` warned+removed+renderOtherBranch); DynamicFragment anchors no longer inserted on clean hydration, materialized on first update via findBlockBoundary (fragment.ts update); IF/NATIVE_CHILDREN flags removed, SLOT_RESOLVER renumbered (internal); createPlainElement drops `<!--nce-->` seed; tests vapor-hydration-fixture, vapor-hydration-recovery-fixture (`<!--[0-->` chain), form-ids-ssr Vapor arm, transition-vshow-hydrate | CONTACT: behaviour change (hydrated outlet has no `<!--if-->` anchor until first route switch); U6 not moved by reading (same chain-marker rule); TO-VERIFY by U6 probe + fixtures |
+| 19 | 44245766d | fix(runtime-vapor) unwind hydration cursor stack on uncaught errors | V | hydration.ts: ComponentRange.stackLen; restoreCursorStack() on throw in hydrateElementChildren / hydrateBlock / hydrateBlockWithErrorHandling and in exitComponentRange; an error thrown while hydrating no longer leaves the cursor in a nested element (siblings stay put, later updates land). Meets: Vapor hydration fixtures (tests/vapor-hydration-fixture, vapor-hydration-recovery-fixture, transition-vshow-hydrate-fixture); the outlet does not hydrate (src/router/vapor.ts:50-51, U6) | contact: pass-through (robustness of a path we only reach in fixtures). VERIFIED. U6 not moved: createIf still reads a route range as its branch, nothing here touches createIf. VERIFIED |
+| 20 | f6dceaf66 | fix(runtime-vapor) hydrate native slot and fallback in SSR custom elements | V | createSlot custom-element branch: under hydration adopts the server `<slot>` (adoptElement), stamps scope ids only on a recreated node, hydrates the fallback inside the slot (hydrateElementChildren), mounts it without hydration when the slot was recreated. Tests use defineVaporSSRCustomElement over a pre-filled shadow root | contact: U5 moves (Vue side): an SSR custom element with a native `<slot>` now hydrates in place. src/widget.ts:117 uses defineVaporCustomElement only, never the SSR variant, and nothing here emits a declarative shadow root, so the blocker stays ours. VERIFIED |
+| 21 | a2ad7858e | fix(runtime-vapor) null hydration cursor; Teleport hydration parent | V | ensureDeferredHydrationNode appends an empty text node when an async component / async setup hydrates at end-of-container; defineVaporAsyncComponent hydrate sets the parent too; Teleport sets node+parent after its anchor; interop slot hosts fall back to currentHydrationParent; documented 5 cursor invariants | contact: pass-through. defineVaporAsyncComponent is re-exported by src/vapor.ts; we hydrate no async component outside fixtures. VERIFIED |
+| 22 | 470348f71 | perf(runtime-vapor) no quadratic boundary walk for nested lazy hydration fragments | V | hydrateDynamicFragmentAnchor: new HYDRATED_ATTACHED flag (1<<12) and hasHydratedNode() replace findLastChild (now module-private in block.ts) | no contact: hydration perf only; findLastChild used nowhere in src/tests (grep). VERIFIED |
+| 23 | 7deb6c1fb | fix(runtime-vapor) keep component start anchor ahead of leading block nodes | V | interop setVNodeEl: a Vapor component whose root element is not its block's first node gets a start anchor; mountComponent clears pendingBlock after async hydration | contact: interop only (getVaporInteropPlugin pass-through, src/chamber-vapor.ts); no src code path. VERIFIED |
+| 24 | c5245689a | fix(runtime-vapor) move interop end anchor before block across containers | V | KeepAlive deactivate(instance, container, suspense, anchor=null) gains an anchor; interop move/activate/deactivate place vnode.anchor first, then the block before it | contact: interop under vDOM KeepAlive / Teleport; tests/keepalive-*-fixture use Vapor KeepAlive (default anchor null, unchanged). VERIFIED |
+| 25 | fc8b0393f | fix(runtime-dom) sample TransitionGroup children by element | V | vDOM TransitionGroup positionMap keyed by Element (was VNode); VaporInVdomInterface.forEachGroupChild(vnode, cb(el, child?)) also follows a component chain to a Vapor root | no contact: src renders no TransitionGroup (grep src); bridge in src/transitions.ts drives Transition only. VERIFIED |
+| 26 | 4130b30d7 | refactor(runtime-vapor) tree-shake custom element native slot rendering | V | native `<slot>` renderer moved to apiDefineCustomElement.ts (createCustomElementSlot), registered by VaporElement._createComponent via registerCustomElementSlot; createSlot calls it only when registered | contact: bytes. A Vapor bundle without defineVaporCustomElement (the outlet, VcTransition, vapor-sfc) loses that code; widgets register it at element creation, so U5/widget behaviour unchanged. Moves tests/vapor/vapor-outlet-size.test.ts and docs/BUNDLE-SIZES.md Vapor rows. TO-VERIFY (size test) |
+| 27 | 0832489fb | perf(runtime-vapor) Map in createForSlots, keyed rename like vDOM | V | createForSlots returns Map<name, record>; DynamicSlotFn = () => DynamicSlot or Map (was array); `$slots` ownKeys/resolveSlot read the Map; dynamic slot name String()-ed; last declaration wins | contact (shape we read): src/router/vapor.ts:168 reads `rawSlots.$` for presence only, never its entries. VERIFIED. tests/vapor/vapor-outlet-helpers.test.ts:114 asserts `rawSlots.$` on a compiled conditional slot: shape of `$` items changed, presence did not. VERIFIED |
+| 28 | a25164487 | refactor(runtime-vapor) lazily allocate instance.slots | V | VaporComponentInstance.slots is a prototype getter allocating the proxy on first read (EMPTY_OBJ when no slots, never undefined); initSlots removed, isolateSlotSources in the constructor; `$slots` wrappers cached in a WeakMap keyed by slot entry (released with the record); createSlot static outlets: no SlotFragment unless fallback reachable, `outlet.update(render, key, isStatic)` renders static outlets WITHOUT their own EffectScope (effects land in the enclosing scope), key short-circuit `key === outlet.current` | CONTACT: src/router/vapor.ts:113 `const { slots } = ctx` runs the getter (defined, an object), :134 `slots.view`, :168 `slots.default` read through the proxy: no undefined. VERIFIED by reading rc.20 component.ts getter. Static `createSlot('default')` (:169, inside a createIf branch) and `createSlot('view', ...)` (:135) now render scope-less: their effects belong to the createIf branch scope or the component scope, which is what the comment at :138-147 relies on. Behaviour same by reading; TO-VERIFY by tests/vapor/vapor-outlet.test.ts and vapor-outlet-view-slot.test.ts on rc.20. tests/vapor/vapor-outlet-helpers.test.ts:108 (`secondArg.slots` typeof object) still holds. VERIFIED |
+| 29 | 7138821bf | fix(runtime-vapor) evaluate slot prop getters under outlet instance and scope | V | slot props proxy target {r, i, s}: getters run under the OUTLET instance (inject sees the outlet's provides) and cache their computed in the outlet's scope, not the first reader's (a reader unmounting no longer kills a sibling's reactivity); v-once snapshot under the outlet | CONTACT: src/router/vapor.ts:135 `createSlot('view', { Component: component })`: `component()` now runs with currentInstance = RouterOutlet (it calls no inject; vaporComponentOf can throw), cached in the scope active at createSlot. Superseded by #33 in the same rc. VERIFIED |
+| 30 | 2dcab1b18 | refactor(runtime-vapor) simplify slot boundary and fallback resolution | V | SlotBoundaryContext loses getParent/getFallback/adoptFallback; SlotResolutionState: fallback field, getFallback(depth) only for interop, fallbackDirty, isUpdating/disposed fields; fallback scope is now a CHILD of the outlet's owner scope (was detached `new EffectScope(true)`), so pause/resume/stop cascade; dynamic slot name change remounts the fallback (vDOM parity, out-in leave first) | contact: the outlet passes no fallback to createSlot (:135, :169): its outlets take the DynamicFragment path, no SlotFragment. VERIFIED. VcTransition calls `slots.default?.()` (src/transitions/vapor.ts:231), no createSlot. VERIFIED. No behaviour change for us |
+| 31 | 370102ccd | refactor(runtime-vapor) cache vDOM slot adapters on slot wrappers | V | interop vaporSlotsProxyHandler: adapter cached as `slot.vdom` on getSlot's wrapper, `has` added, descriptors return the adapter; patchVdomSlot folded into runVdomOwnerContent | contact: interop only (vDOM parent with Vapor child slots); no src call site. VERIFIED |
+| 32 | 05e1cb94d | fix(compiler-vapor) avoid shadowing setup bindings in v-model setters (#16672) | V | inline mode: v-model setter param `_value` renamed when a setup binding `_value` exists | no contact: examples/apps/vapor-sfc/src/CartPanel.vue:112 `v-model.number="qty"`, no `_value` binding in examples (grep `_value\b` examples/apps: none). VERIFIED |
+| 33 | 8cc3d86e2 | fix(runtime-vapor) deliver evaluated slot props (#16669) | V | createSlotProps: slot props are evaluated by ONE RenderEffect created at createSlot (in the current scope, under the outlet instance), stored, and pushed per key through Deps (atomic delivery, guarded reads not re-run, key order of the latest v-bind); no getter left behind; static-key fast path compares by hasChanged; resolveSource/resolveFunctionSource/snapshotRawProps/getAttrFromRawProps/rawPropsProxyHandlers/resolveDynamicProps removed (readSource, collectProps instead); interop mountVNode extra props via collectProps | CONTACT: behaviour change for src/router/vapor.ts:135. `component()` (route read + vaporComponentOf) is evaluated EAGERLY at createSlot, inside an outlet-owned effect, before the slot content renders; the consumer's `<Component />` reads a stored value tracked by a per-key Dep. On navigation the slot-props effect runs first and pushes; an invalid:component throw on navigation now surfaces from the slot-props effect (owner RouterOutlet), not from the consumer's dynamic component (owner = consumer). TO-VERIFY. tests/vapor/vc-transition-slot-props.test.ts:21-31 asserts normalized class/style on `<slot :class :style>`: this commit's collectSlotProps does not normalize; rc.20 final uses collectProps(..., isSlotProps) (later commit, not this batch). TO-VERIFY by that test. tests/vapor-slot-prop-component-fixture.test.ts (`<slot :comp>`, prop swap releases old listener) answers the swap path. CROSS-BATCH, read in rc.20 source: commit 85f210494 (#57) gates all of this behind `createSlotProps()`: rc.20 createSlot uses `resolveSlotPropsImpl && rawProps ? resolveSlotPropsImpl(...) : EMPTY_OBJ` (componentSlots.ts:632-635), registered only by `createSlotProps`/`createDynamicSlotProps` (exported, index.ts:40,44). Our hand-written call passes a plain object, so on rc.20 the view slot receives NO `Component` unless some compiled `<slot :x>` in the same realm registered it first. VERIFIED by reading; TO-VERIFY by probe P1 |
+| 34 | 285ed6ba3 | perf(runtime-vapor) component props mount/update hot paths (#16670) | V | instance.attrs a lazy getter; props proxy isProp no longer camelizes (hasOwn(propsOptions, key)); prop keys array cached; initInputs skips collectInputs for static rawProps without class/style; updateProps reads values from propsToUpdate pairs; needCastKeys length guard | no contact: src reads props by camelCase only (VcTransition props.show/appear/namespace/bus/timeout, src/transitions/vapor.ts:112-123; widget props by Vue); src reads no `attrs` (grep `.attrs` in src: none). VERIFIED |
+| 35 | dcf3e89b1 | perf(shared) toDisplayString fast paths (#16673) | V | string / number / nullish checked first; `'' + n` for numbers (same string as String(n), -0 -> "0" both); objects as before | no contact: src does not call toDisplayString (grep); compiled templates in examples get identical output. VERIFIED |
+| 36 | 3d0b2de27 | perf(reactivity) EffectScope and ReactiveEffect hot paths (#16675) | V | ReactiveEffect.run/stop: `flags & STOP` instead of the `active` getter, cleanup() only when cleanupsLength; EffectScope.pause/resume/reset dispatch on `!(dep.flags & SCOPED)` instead of `'pause'/'resume'/'stop' in dep` (any non-computed dep is treated as a scope or effect); resume() snapshots only those; stop() skips the reset (and the activeEffectScope swap) when the scope has no deps and no cleanups; setCurrentScope/setActiveSub drop try/finally; fixes resume() throwing when an effect stops the scope while it holds a computed | contact: pass-through, no public behaviour or type moved. effect(): same semantics (run on a stopped effect calls fn; stop idempotent). effectScope(): same. onScopeDispose: unchanged code; a scope WITH a cleanup still takes the reset path, so the ab:vue row "effectScope + onScopeDispose" (tests/vue-version-ab.test.ts:32-37) gains only the cheaper run()/stop() bookkeeping. getCurrentScope: unchanged. pauseTracking/resetTracking: effect.ts changed only in run/stop (rc.19 vs rc.20 file read; git log rc.19..rc.20 -- packages/reactivity/src lists only #36 and #37). Uses here: src/transitions/vapor.ts:216-222 effect + scheduler, :195 `watcher.effect.run()`, :224 onScopeDispose; src/router/facts.ts:65, router/index.ts:611, composables.ts:166, store.ts:90 (getCurrentScope truthiness + onScopeDispose). VERIFIED. Timing: decides step 5 (ab:vue effectScope row). TO-VERIFY (timing) |
+| 37 | ab43710a6 | perf(reactivity) split ShallowRefImpl, internal createShallowRef | V | ShallowRefImpl (no _wrap/_rawValue fields) is the base; RefImpl extends it; `__v_isRef` / `__v_isShallow` become PROTOTYPE getters (were own fields: `readonly __v_isRef = true`, `this[IS_SHALLOW] = !wrap`); shallowRef setter compares with `_value`; notify extracted to notifyRef(); createShallowRef (no ref unwrapping) exported @internal from @vue/reactivity | contact: pass-through for shallowRef/ref semantics (isRef reads `r[IS_REF] === true`, a getter satisfies it). Observable change: `__v_isRef`/`__v_isShallow` are no longer own enumerable properties (Object.keys / spread / hasOwnProperty / assignment to them in strict mode now differ). src and tests never read or write `__v_*` (grep src tests examples/apps: none). VERIFIED. Uses: src/signal.ts (signal() is a shallowRef), store.ts, transitions/vapor.ts:123, router/*. The ab:vue row "shallowRef create + 100 writes" (tests/vue-version-ab.test.ts:39-44) exercises exactly create (smaller instance) and write (notifyRef). TO-VERIFY (timing, step 5) |
+| 38 | a18e18cef | perf(runtime-vapor) createShallowRef for v-for item/key/index refs | V | v-for rows use createShallowRef; createItemRef (the ref-item workaround) deleted, same result | no contact beyond v-for over our signals: an item that is itself a shallowRef is wrapped, not unwrapped, as before. VERIFIED |
+| 39 | 581c56ff2 | perf(runtime-vapor) inline DOM traversal in txt/child/next (#16677) | V | firstChild / nextSibling inlined outside hydration | no contact. VERIFIED |
+| 40 | 6a812233e | perf(runtime-vapor) fast cloneNode path in template (#16678) | V | template(): after the first parse, outside hydration, with no insertion parent and no slot scope ids, returns node.cloneNode(true) directly | no contact: src builds no template() (widget setup returns DOM, src/widget.ts:96-98); compiled examples get the same nodes. VERIFIED |
+| 41 | 3041fb179 | perf(runtime-vapor) Text.data and hydrateText in setText (#16679) | V | setText writes `el.data` (was nodeValue), hydration check extracted | no contact: src calls no setText; we write no Vapor-owned text node. VERIFIED |
+| 42 | 1a663f2ea | perf(vapor) setTextOnce for v-for key-only text bindings (#16681) | V | compiler emits setTextOnce for key-only text in v-for; new runtime export setTextOnce (no $txt cache) | contact: compiled examples only (tests/compile-vapor.ts compiles on the installed Vue); vapor-outlet-helpers enumerates only the outlet's imports. VERIFIED |
+| 43 | dd68e022b | perf(runtime-vapor) RenderEffect.fn fast path (#16682) | V | RenderEffect.fn: scope falls back to instance.scope; prod fast path skips set/restore when scope and instance are already current and no update hooks; simpleSetCurrentInstance + setCurrentScope instead of the setCurrentInstance pair; update job closure moved to createUpdateJob() "so runs without hooks need no closure context" | no contact: src creates no RenderEffect (VcTransition uses reactivity effect()). V8 lead recorded below. VERIFIED |
+| 44 | 8c4e0b073 | perf(runtime-vapor) delegatedEventHandler hot path (#16683) | V | composedPath() only when e.target has a shadowRoot; currentTarget defineProperty only on the first node with handlers; disabled checked once per node; host hop only from a ShadowRoot (nodeType 11): fixes an `<a href>` whose `.host` (URL host string) was taken as a shadow host | contact (design comparison): src/command-binding.ts:178-193 keeps its own document click listener, calls event.composedPath() on EVERY click and stops at the first delegated node; ours never walks `.host`, so the `<a>.host` bug never applied. src/command-binding.ts:349-351 (Vue skips disabled delegated nodes) still true. VERIFIED. Lead below |
+| 45 | ca578217b | perf(vapor) no createInvoker wrapper for simple delegated events (#16684) | V | compiled `@x.delegate` without modifiers: `n.$evtx = handler; n.$evti = _evtOwner` (one getEventOwner() per render, or per slot block call); runtime calls it via callWithAsyncErrorHandling with node.$evti; delegate() marks its own arrays `__v_evt` so a user handler array is not mutated; new export getEventOwner; Element.prototype.$evti | no contact: src never sets `$evt*` / uses Vue's delegate (own listener, src/command-binding.ts:176-215); examples use plain `@click` (not .delegate). VERIFIED. Bytes of compiled templates move slightly |
+| 46 | 7e0f617ae | perf(runtime-vapor) ForBlock extends EffectScope | V | each v-for row IS its EffectScope (detached); `block.scope` getter returns itself; TransitionGroup skips ForBlocks for the vnode branch | contact: getCurrentScope() inside a v-for row render now returns the ForBlock (still an EffectScope, detached, active). src checks only truthiness then onScopeDispose (store.ts:90, router/facts.ts:65, router/index.ts:611, router/composables.ts:166). VERIFIED |
+| 47 | 811d2e9ef | perf(runtime-vapor) createFor updateAt/getItemValue/getArrayKeys | V | updateAt compares against the ref's internal `_value` (needs #37's field), keyed arrays get keys in one tight loop; `newKey !== undefined` guard dropped | no contact. VERIFIED |
+| 48 | 1ee5eee61 | perf(runtime-vapor) unmountAll fast path, release newKeys | V | clear-all path extracted (stop scopes only when fast remove and no interop); newKeys set to undefined after each renderList and on dispose | no contact. Lead (retention) recorded below. VERIFIED |
+| 49 | a31f486be | perf(runtime-vapor) fewer allocations for keyed v-for | V | patchKeyed/syncFromEnd/findAnchor/mountRange: key Map only on first mismatch, `sources` array only on first reuse, contiguous inserts mounted in source order; tests pin ref callback order and that a custom element's connectedCallback onScopeDispose lands in the OUTER scope, not the row's | no contact: src custom elements (widgets) are not created inside v-for rows in our examples. VERIFIED |
+| 50 | 6e8c645cf | perf(compiler-vapor) clone empty class, setClass for single class toggles in v-for (#16688) | V | in a v-for, a lone `:class` toggle compiles to template `<li class>` plus setClass(el, cond ? "x" : "", false, true): inactive rows now carry an EMPTY `class` attribute (was absent) | contact: examples/snippets/vue-vapor-component.vue:122 `<li v-for ... :class="{ done: todo.done }">` will render `class=""` on undone rows (snippet, not built by tests). setClass and setClassName both write the whole className (rc.20 prop.ts:249-357), so a foreign class (our vc-loading / vc-error) on such an element is overwritten exactly as before. VERIFIED |
+| 51 | 8c8cfbe9e | fix(runtime-vapor) unwrap setup refs in separate prod render functions (#16690) | V | prod: `component.setup ? proxyRefs(setupResult) : setupResult` passed to a separate render | no contact: src components return a block from setup (RouterOutlet, VcTransition); tests/compile-vapor.ts:54-56 wraps render in setup returning the block. VERIFIED |
+| 52 | ac9846733 | fix(runtime-vapor) skip scope unmount registration for managed mounts (#16692, closes #16691) | V | createComponent with managedMount (app root, interop, custom element, HMR) no longer calls registerUnmount (an onScopeDispose on the ambient scope that unmounted the instance and retained it) nor sets unmountScope | contact: app roots of src/chamber-vapor.ts:84-97 createVaporChamberApp (apiCreateApp passes managedMount=true, rc.20 apiCreateApp.ts:59-67) and widget roots (VaporElement). Our mounts run at module level (examples/apps/vapor-sfc/src/main.ts:20, vapor-island-cart main.ts:22), so no ambient scope existed to register on. A root mounted inside an active scope is no longer unmounted by that scope's stop (app.unmount still does). TO-VERIFY low (no test of ours mounts an app inside a scope: grep tests) |
+| 53 | 0021d1b99 | fix(hydration) skip fragment mismatch error under data-allow-mismatch (#16363) | V | vDOM hydrateFragment: missing `]` logs the mismatch error only when not allowed; isMismatchAllowed returns false for a ShadowRoot container | contact: src/ssr.ts is createSSRApp guidance; src writes no data-allow-mismatch. pass-through. VERIFIED |
+| 54 | 741da943b | fix(build) polyfill dependencies outside project root (#16707) | V | rollup polyfillNode include `**/node_modules/**/*.js`, skipped for CJS builds (isCJSBuild) | no contact: build of non-browser-branch packages; we consume the published dist. VERIFIED |
+| 55 | 9223e2c4d | perf(vapor) setStaticTemplateRef lightweight and tree-shakable (#16694) | V | setStaticTemplateRef(el, ref, refKey?) (refFor parameter removed: signature change); fragment ref handling behind isFragmentRefEnabled, enabled by createDynamicComponent and the new createRefSlot (compiler uses it for `<slot ref>`); SlotFragment.refUpdates run after syncNodes; createRefWriter shared | contact: src/router/vapor.ts:136 createDynamicComponent now also calls enableFragmentRef() (bytes, no behaviour for us). src/tests never call setStaticTemplateRef / createRefSlot (grep). Bytes move for the outlet size guard. TO-VERIFY (size test) |
+| 56 | be1081a1a | perf(vapor) tree-shake SlotFragment and dynamic slot runtime when unused | V (3176/3176) | two new module flags in runtime-vapor slotState.ts. `isSlotFragmentEnabled` is set by `enableSlotFragment()`, whose callers are `markNonStableSlot`, `createDynamicSlot`, `createRefSlot` (dynamic name + fallback) and `enableDynamicSlots`. `isDynamicSlotsEnabled` is set by `registerDynamicSlots`, whose callers are `createDynamicSlots`, `createForSlots` and `vaporInteropPlugin`. The compiler now wraps a component's `$` slot array as `$: _createDynamicSlots([...])`. New exports: `markNonStableSlot`, `createDynamicSlots`, `createDynamicSlot`. verify-treeshaking asserts that the interop-only bundle has no `new SlotFragment(` | CONTACT. Our hand calls in src/router/vapor.ts are createSlot('view', props) at :135, createSlot('default') at :169, and createIf(..., IF_ELSE_SLOT) at :168-170. They pass no fallback and no flag, so they needed no SlotFragment on rc.19 either. The `rawSlots.$` truthiness read at vapor.ts:168 still holds when the consumer is compiled, because `createDynamicSlots` returns the same array and enables the flag. BREAKS (TO-VERIFY): (1) tests/vapor/vapor-outlet-helpers.test.ts:128 `toMatch(/\$: \[/)` fails against `$: _createDynamicSlots([`, which is now upstream's vSlot.spec expectation (VERIFIED in the diff). (2) Fixture arm (h) in tests/vapor/vapor-outlet-fixture.ts:368-382 hand-writes `$: [ ... ]` with no createDynamicSlots and no interop plugin (header line 3). On rc.20 `isDynamicSlotsEnabled` stays false and createSlot ignores `$`, so lateSlot at tests/vapor/vapor-outlet.test.ts:87-91 likely renders '' instead of 'late fallback'. No U item moves |
+| 57 | 85f210494 | refactor(vapor) share reactive store primitives across props and slot props | V (1406/1406) | createSlot's slot props now go through `resolveSlotPropsImpl`. That impl is registered only by the new exports `createSlotProps` / `createDynamicSlotProps`; without it, the slot gets `EMPTY_OBJ`. The compiler emits `_createSlotProps({...})` or `_createDynamicSlotProps(() => ...)` for every `<slot :x>`. `collectProps` gained `target` and `isSlotProps` parameters | CONTACT, BEHAVIOUR CHANGE. src/router/vapor.ts:135 `createSlot('view', { Component: component })` passes a raw object with no createSlotProps. On rc.20 the `view` slot receives `Component` only if some other compiled `<slot :prop>` in the app has already registered the impl. In a production bundle with none, the code is shaken out and `v-slot:view="{ Component }"` silently gets undefined. VERIFIED in the diff; runtime effect TO-VERIFY (probe a). Fix shape: wrap as `createSlotProps({ Component: component })`, but that export exists only from rc.20, so it needs a floor or a feature check. The outlet's own size arm grows by the import. tests/vapor/vapor-outlet-view-slot.test.ts is the existing pin. VcTransition (src/transitions/vapor.ts:229-232) calls `slots.default?.()` with no props: no contact. No U item moves |
+| 58 | 4c447a9e8 | refactor(vapor) tree-shake custom element prop handling and slim dom helpers | V (1322/1322) | `isCustomElementPropEnabled` is set by `createCustomElement` (now emitted for `isCustomElement` tags), by `createComponentWithFallback` for hyphenated tags, and by `vaporInteropPlugin`. `isCustomElementDefined` is set in the VueElementBase constructor. `setListener` was refactored, the `$attrCache`/`$propCache` caches were renamed to `$ac`/`$pc`, and `patchAttr` is reused | checked src/widget.ts (read in full). defineWidget defines elements through defineVaporCustomElement, and function props are assigned on the element itself (`el.onSave = fn`, doc :81-84), not through Vue prop patching, so the element-side flag is set by the constructor. Grep found no use of `$attrCache`, `$propCache` or `$vei` in src or tests. Pass-through. VERIFIED (diff + src read). U4/U5 unchanged |
+| 59 | 91901603f | refactor(runtime-vapor) pack internal flags and extract helper functions | V (2150/2150) | the internal `vf` instance bitmask and new `__vf` bits (KEYED, EVER_UPDATED, LEAVING, WAS_VALID, UNCACHED, 1<<13..1<<17) replace booleans. The `RenderContextFragment.slotBoundary` getter is removed in favour of `frag.ctx.slotBoundary`. The public `VaporIfFlags` / `VaporBlockShape` are unchanged | no numeric flag changed. `IF_ELSE_SLOT = 261` (src/router/vapor.ts:108) decodes as TRUE_SINGLE_ROOT 1 + FALSE_SINGLE_ROOT 4 + KEYED_INDEX_0 256, and 62's vFor snapshot still prints `261 /* TRUE_SINGLE_ROOT, FALSE_SINGLE_ROOT, KEYED_INDEX_0 */`. Fragment `nodes` and component `block` are kept, so `elementOf` (src/transitions/vapor.ts:43) is safe. Grep found no use of hasDynamicProps, isUpdating, asyncDepRegistered, hasVNodeHooks, setupBoundaryMarked, `.leaving`/`.uncached`/`.keyed`/`.slotBoundary`/`.wasValid`/`.everUpdated` or `__vf` (the only `leaving` hit is Echo presence at src/transports.ts:1259, which is unrelated). Pass-through. VERIFIED |
+| 60 | b536e5a11 | perf(vapor) tree-shake dynamic TransitionGroup path and single-Transition guards | V (2353/2353) | new gates: `isSingleTransitionEnabled`, `hasSlotFallbackBlock`, `hasTagNs` and `mountDynamicGroup` (the last set only in VaporTransitionGroup.setup). `applyGroup` is renamed to `g`. New export `VaporStaticTransitionGroup`, emitted only for a non-root group with a static tag, static slots and no v-bind spread | no contact. src uses neither VaporTransition nor VaporTransitionGroup: VcTransition (src/transitions/vapor.ts) is our own createIf + effect, with imports at :16. The transition bridge is spread with `v-bind`, which keeps the full group variant (tests/transitions.test.ts:205 onMove). The hand calls in src/router/vapor.ts carry no transition. Pass-through. VERIFIED. Size: Vapor wiring rows may shrink a little (TO-VERIFY) |
+| 61 | 9370fb077 | perf(compiler-vapor) omit end tags for standalone template roots and reset block close state | V (387/387) | `_template("...")` strings drop the closing tag of standalone roots, and `parseTemplate` no longer appends the svg/math closing tag | grep found no test of ours that asserts a `_template("` string, a `</` inside compiled output, or `template(` HTML. Hand `v.template('<i>root</i>', true)` calls (e.g. tests/vapor/vapor-subpath-wiring.test.ts:61) are runtime input and parse the same way. Pass-through. VERIFIED. Size: compiled examples shrink slightly (TO-VERIFY) |
+| 62 | b4c2210f6 | perf(compiler-vapor) pass bare template factory for pure static blocks | V (1860/1860) | a bare `tN` factory replaces `() => tN()` only when `!sourceMap \|\| isProd`. compileTemplate always sets sourceMap true, so dev SFC compiles keep the wrapper. New `isProd` CodegenOption | tests/compile-vapor.ts compiles dev by default; only tests/vapor/vc-transition.test.ts:44 passes isProd. The regex at tests/vapor/vapor-outlet-helpers.test.ts:70 (`}, 261 /*...*/)`) is fed a template whose branches are a dynamic component and a createSlot, which are not pure static, so the closing `},` should stay. TO-VERIFY (probe d). Pass-through. Size: production example builds shrink (TO-VERIFY) |
+| 63 | dbd8f697f | perf(vapor) pass static component listeners directly on rawProps | V (3997/3997) | a raw-props `on*` key whose value is a function is now the listener itself, not a getter, unless its group carries the new exported symbol `[listenerGetters]: true`. Runtime `isPropGetter(props, key, val)` = `isFunction(val) && (!isOn(key) \|\| !!props[listenerGetters])`, used in collectProps, collectPropsToUpdate, hasDynamicPropsSource, getStaticBindingKeys and getFallthroughKind (rc.20 componentProps.ts:87-92, VERIFIED from the clone). The compiler drops the hoisted `_on_*` consts and inlines v-model setters, and slot outlets with listeners route through createSlotProps. The `@vue:xxx` dev warning in createPlainElement moves into the effect and scans collected props | CONTACT, BEHAVIOUR CHANGE. Our createVaporChamberApp (src/chamber-vapor.ts:83-98) passes `rootProps` straight to createVaporApp, which hands them as RawProps to createComponent (rc.20 apiCreateApp.ts:59-61, VERIFIED). The documented form `{ onSave: () => onSave }` (src/chamber-vapor.ts:64-69, :81) now delivers the wrapper, not onSave. tests/vapor/vapor-subpath-wiring.test.ts:70/:76 `expect(seen.onSave).toBe(onSave)` should fail on rc.20 (TO-VERIFY, probe g); `label: () => ...` (not on*) stays a getter. src/router/vapor.ts passes no on* keys (createDynamicComponent(component) at :136 has no props): no contact. tests/transition-bind-merge-fixture.test.ts:46-48 should still see `onEnter:` and `$: [` (`@enter="onEnterMine"` is a member expression, so the group is marked `[_listenerGetters]: true, onEnter: () => _ctx.onEnterMine`; TO-VERIFY, probe e). widget-shape is unaffected (element property). U3 status unchanged (still unsupported); the warning now also catches `onVnode*` reaching a plain element through v-bind |
+| 64 | 598e7afdc | perf(compiler-vapor) setClass ternary fast path (#16704) | V | compiler: a single-dynamic-key `:class` (with static prefix/suffix, two-branch string ternary, static booleans, SVG) emits `_setClass(el, c ? "a b" : "b", false, true)` instead of `_setClassName`; template clones `<x class>` when the binding can toggle to empty, now outside v-for too; runtime: setClass gains `skipInitialEmpty`, `proto.$cls` default '' to undefined, setClassName delegates to setClass. Visible: an initially inactive binding renders `class=""` (vDOM parity). Ours: examples/snippets/vue-vapor-component.vue:122 `:class="{ done: todo.done }"`, examples/apps/vapor-island-cart/src/islands/Cart.vue:13 `class="cart" :class="{...}"`; tests with a class binding: tests/command-state-attr.test.ts:50-51 (`:class="s.c"`), tests/vapor/vc-transition-slot-props.test.ts:21/43/46 | contact: pass-through. No test or doc asserts class markup or compiled setClass/setClassName (searched tests for `:class`, `setClassName`, `class=""`; tests/example-vue-vapor-component.test.ts asserts text only, read :42-95) VERIFIED. The setClass internals (`$cls` default) sit under row-21-of-36.F62 behaviour that tests/command-state-attr.test.ts pins: TO-VERIFY that test on rc.20 |
+| 65 | c9e30e649 | perf(compiler-vapor) omit markNonStableSlot for built-in component slots (#16705) | V | compiler only: direct slots of Transition, TransitionGroup, KeepAlive, Teleport, Suspense no longer wrapped in markNonStableSlot | no contact: `markNonStableSlot` / `NonStable` in src, tests, examples: 0 hits; the only compiled-code assertions here are vapor-outlet-helpers.test.ts:68-70 (createDynamicComponent, createSlot, createIf) and transition-bind-merge-fixture.test.ts:46 (`_VaporTransition`), neither touched VERIFIED |
+| 66 | ede97e29f | fix(suspense) release the out-in afterLeave hook once run (#16710, fix #16709) | V | runtime-core Suspense.ts: the `afterLeave` that out-in sets on the leaving branch's transition hooks deletes itself after running (retention chain); test reads `branches[i].transition.afterLeave` undefined | no contact: src reads no `.transition.afterLeave` (only hit is our own action name, src/transitions.ts:145); tests/suspense-discard-keepalive-fixture.test.ts:18-22 has no Transition around its Suspense; no other test pairs Suspense with out-in (searched) VERIFIED. Shape noted as a lead (VcTransition `waiting`) |
+| 67 | 2ea906d87 | perf(compiler-vapor) literal-array v-for (#16712) | V | compileScript records `__literalArrays` (script-local const arrays of literals used only by the template); genFor sets ONCE and skips row effects | no contact: needs compileScript and a script-local literal const. Example v-for sources are not literals: vapor-island-cart Products.vue:27 `products` (imported, :3), vapor-sfc SearchPanel.vue:53 `results` (signal, :17), StatusBar.vue:38 `errors` (composable, :13), snippet vue-vapor-component.vue:122 `visible` (computed, :65). Test v-fors go through compileVapor (template only, no bindingMetadata): vapor-performance-config-fixture :21, directives-vapor-fixture :109 VERIFIED |
+| 68 | 3ceff79ff | fix(runtime-vapor) avoid unnecessary select updates (#16706) | V | compiler: `setSelectValue`, `queueSelectUpdate`, `applySelectModel(.., local)`, `syncSelectValue`, `_withOnce` dropped for select value; runtime: select model re-syncs only when options/model/props change, post-flush id -2; createPlainElement enables select sync for SELECT; runtime-core queueSuspenseEffects restores order -2 for interop | no contact: src never compiles or binds a `<select>`; our reads are at event time: src/command-binding.ts:712 (`change` for SELECT), :717 (`.checked` / `.value` read in the handler), src/directives.ts reads binding values only (:322-377). No `<select>` in examples (searched); the one Vapor v-model is `<input type="number" v-model.number>` (vapor-sfc CartPanel.vue:112), not a select. tests/command-binding-edges.test.ts:121 is a plain HTML select, no Vue v-model VERIFIED |
+| 69 | 53a5c68e9 | perf(runtime-vapor) tree-shake Transition mode sequencing (#16716) | V | new `VaporDefaultTransition`, emitted for a non-root `<Transition>` with no mode (or ""/"default"), no v-bind spread, no dynamic arg; full VaporTransition registers mode hooks (`isTransitionModeEnabled`, renamed from isSingleTransitionEnabled); new `isVShowEnabled` (set by applyVShow) and `isSlotOutletEnabled` (set by createSlot) gate v-show and slot-key paths; createTransitionState replaces useTransitionState; fallbackDirty swap without mode clears the old fallback first | contact: pass-through. VcTransition imports nothing of Vue's transition (src/transitions/vapor.ts:16) and its createIf fragment carries no `$transition`, so no gated path is on its route VERIFIED. The bridge imports nothing from vue (src/transitions.ts:25-31); it is spread on the user's Transition. Our compiled Transitions with a mode or a spread stay full VaporTransition: transition-keepalive-in-out-fixture :27, vapor-keepalive-out-in-fixture :39, transition-done-timing-fixture :23-24, transition-bind-merge-fixture :29-30 VERIFIED (reading the rule). One candidate for the default variant: tests/vapor/vapor-outlet-view-slot.test.ts:83 `<Transition :css="false" @enter @leave>` in a slot, no mode: TO-VERIFY which is emitted and that `leave:A` / `enter:B` (:89-90) still hold |
+| 70 | 70b1fdd25 | perf(runtime-vapor) flatten v-if chains and defer DOM anchor creation (#16718) | V | createIf signature, arg order and flag encoding all change. rc.19 apiCreateIf.ts:39-45 `createIf(condition, b1, b2?, flags = SINGLE_ROOT)`; rc.20 apiCreateIf.ts:29-35 `createIf(select, render, flags = 0, noScopeMask?, multiRootMask?)`, chain only when `flags & CHAIN` (:42), branch index `inChain ? raw : raw ? 0 : -1` (:46, :132), noScope from mask bit (:135), `!ok` renders nothing (:175). Flags: rc.19 vaporFlags.ts:70 (261 = 1 \| 1<<2 \| 1<<8), :90 TRUE_NO_SCOPE 1<<5, :105 INDEX_SHIFT 8; rc.20 vaporFlags.ts:59 ONCE 1, :65 CHAIN 2, :70 SLOT_ROOT 4, :75 INDEX_SHIFT 3; VaporBlockShape deleted. createIfChain deleted (rc.20 index.ts:79 exports createIf only). `vue` re-exports runtime-vapor (installed vue.d.ts:5), so the name is unchanged. Ours: src/router/vapor.ts:108 `IF_ELSE_SLOT = 261`, :169 `createIf(entryAt, matched, () => createSlot('default'), IF_ELSE_SLOT)`; src/transitions/vapor.ts:229-232 `createIf(() => present.value, () => (content = slots.default?.()))`; old-shape test calls: tests/vue-subpath-wiring-fixture.test.ts:72, :139; tests/keepalive-input-scope-fixture.test.ts:65, :132; tests/vapor-keepalive-fixture.test.ts:352; tests/vapor/vapor-subpath-wiring.test.ts:111. Deferred anchor: DynamicFragment no longer creates its anchor in the constructor (fragment.ts hunk), `update()` materializes it on the first update after mount (`wasMounted`, ensureLazyAnchor), insertFragment adds it at once only when the initial content is empty (block.ts ensureLazyAnchor) | CONTACT: silent runtime break of the outlet. On rc.20 the outlet's call passes the fallback function as `flags` (a function in `&` / `>>` is 0: not CHAIN, not keyed) and 261 as `noScopeMask` (bit 0 set: the matched branch renders with no EffectScope). `entryAt()` falsy then gives index -1, which renders nothing, so the default-slot fallback never renders, and the matched branch's effects are owned by the outer scope (leak on unmatch) VERIFIED by reading rc.20 apiCreateIf.ts:29-46, :122-175; runtime outcome TO-VERIFY. Loud only in tests and types: vapor-outlet.test.ts:48 (fallback text), :78-91 (live/late slot), vapor-outlet-view-slot.test.ts:122, vapor-outlet-helpers.test.ts:76 (261 vs new value); `tsc` on rc.20 types should reject a function for `flags: number` at src/router/vapor.ts:169 (TO-VERIFY). Fix shape: `createIf(() => (entryAt() ? 0 : 1), (i) => (i === 0 ? matched() : createSlot('default')), IF_ELSE_SLOT)` with IF_ELSE_SLOT = 10 (CHAIN \| KEYED_INDEX_0; compiler snapshot for the rc.19 261-shaped case is `10 /* CHAIN, KEYED_INDEX_0 */` with no masks, diff lines 655-663 and 756-763); keys stay 0/1 (rc.19 keyBase (1-1)*2 + (ok?0:1), rc.20 keyBase 0 + i) VERIFIED by reading; the exact compile TO-VERIFY. VcTransition: pass-through for the call (no flags; rc.19 default SINGLE_ROOT = non-chain, unkeyed, scoped; rc.20 default 0 the same) VERIFIED; its anchor is deferred when `show` is true at mount, and no VcTransition test asserts nodes (searched vc-transition*.ts for childNodes/innerHTML/anchor: 0) VERIFIED. CONTACT (test only): the six old-shape test calls lose their v-else branch; vue-subpath-wiring-fixture :91 and keepalive-input-scope-fixture :87 (`toContain('other')`) should fail, the others may stay green while no longer swapping to `Other` (TO-VERIFY). Outlet anchor assertions move once the call is fixed: vapor-outlet.test.ts:51-53 expect 2 nodes (EM + createIf anchor), but the Layout mounts on the push to /app with the fallback as its first branch, so on rc.20 no anchor yet: 1 node (TO-VERIFY); :44-45 nullBranch residual 1 should hold (empty first content inserts the anchor at once) TO-VERIFY |
+| 71 | 60c220894 | perf(runtime-vapor) trim setListener allocations (#16715) | V | dom/event.ts `setListener`: `Invoker.remove` -> `listener` field, handler list `own.filter(Boolean)` or `[own]`, remove re-parses the name. Checked: src has no `setListener`, `$vei`, `setHtml`, `setClass`, `patchAttr` (grep of src empty); our directives add native listeners themselves (src/command-binding.ts:704-712 `eventOf`) | no contact, VERIFIED |
+| 72 | c5459ea0a | perf(vapor) tree-shake KeepAlive filter matching (#16719) | V | compiler emits `VaporSimpleKeepAlive` (props `{max}`, no filter, no watch) only when the KeepAlive is NOT the template root, its props are all static arrays (no spread, no `:[k]`) and it has no include/exclude (static, bound or `v-model:include`); a direct slot root (`<Comp><KeepAlive>`) and `<Transition><KeepAlive>` get the full `VaporKeepAlive`, which sets the module-global `keepAliveFilter`. Hooks: src/chamber.ts:813-820 `tryKeepAliveHooks` (`_vueOnActivated`/`_vueOnDeactivated` under `hasInjectionContext`) is filter-independent and Vue's test shows the simple variant fires activated/deactivated, VERIFIED. src renders no KeepAlive, VERIFIED. Our fixtures would compile to SIMPLE: tests/vapor-keepalive-fixture.test.ts:205 (`<div>..<KeepAlive :max="1">`), :226 (`<div v-if><KeepAlive>`), tests/keepalive-uncached-discard-fixture.test.ts:18; to FULL: vapor-keepalive-fixture.test.ts:100, :185 (`:include`), :270, tests/usecommand-keepalive.test.ts:32, tests/register-ownership.test.ts:172 (root), tests/suspense-discard-keepalive-fixture.test.ts:18, tests/vapor-keepalive-out-in-fixture.test.ts:40 and tests/transition-keepalive-in-out-fixture.test.ts:27 (under Transition), TO-VERIFY by compile. docs/router.md:492-494 shape (`<RouterOutlet v-slot:view><KeepAlive>` as slot root) -> full, TO-VERIFY. U16 unchanged | CONTACT (test fixtures): both variants run on rc.20; probe (a), sizes probe (b) |
+| 73 | c81601f36 | perf(vapor) tree-shake dynamic Teleport (#16721) | V | `VaporStaticTeleport` (non-root, one static props array, no listener, no `disabled`/`defer`); Teleport.ts -> free functions, `initTeleportProps` global set by full Teleport, `waitingTeleports`/`earlyHost` moved, block.ts `connectTeleports`, useCssVars `applyCssVars(nodes, outlet?)`, `registerCssVarOutlet` removed. Checked: grep `teleport` (case-insensitive) over src and examples empty; text-only mentions docs/router.md:553 (still true), tests/root-probe-builds.test.ts:24 (ALL_OF_VUE name list, string still exported) | no contact, VERIFIED; bytes may move (probe b) |
+| 74 | 7a497f3d6 | fix(runtime-vapor) wait for async loaders in a hydrating Suspense (#16674) | V | `__asyncHydrate`: when suspensible under a Suspense and not yet resolved, registers `suspense.registerDep(instance, () => getResolvedComp() && doHydrate())`, loader errors to shared `onLoaderError`. Ours: src/vapor.ts:223 `defineVaporAsyncComponent` pass-through; src/chamber-vapor.ts:185-200 doc still true; docs/api/vapor.md:169 still true. No test hydrates an async component (grep tests for createSSRApp/hydrat AND AsyncComponent empty) | contact (re-exported API, pass-through): SSR-hydrate-under-Suspense only, VERIFIED; optional probe (d) |
+| 75 | a76fff8ec | fix(runtime-vapor) setHtml compares plain html (#16728) | V | dom/prop.ts `setHtml` caches the raw string, `unsafeToTrustedHTML` only at the `innerHTML` write. Checked: no `v-html` in src, examples, tests; src/router/blade.ts:50 writes innerHTML itself via `hooks.htmlPolicy` once in `onMounted` (vDOM component), :56 clears with `replaceChildren()`; src/router/remote.ts:84-90 policy for DOMParser; docs/router.md:407-412 says nothing about Vue's own setHtml | no contact, VERIFIED; U10 unchanged, no doc change |
+| 76 | 28cd5c873 | fix(runtime-vapor) restore select value after a v-model rollback | V | `applySelectModel` local: setter wrapper calls `requestSelectSync(el)` (sync on owner's next update, `bu` hook for a vDOM owner, immediate if owner updating); `cancelSelectSync`. Ours: no `<select` in any Vapor template in src/examples/docs/tests; only tests/command-binding-edges.test.ts:121 (no-Vue `data-vc-command` select). src/command-binding.ts:704-712 SELECT -> `change`, payload `controlValue(el)`; rollback `undo(rollback)` at src/command-binding.ts:403-488 runs synchronously in the same event on a sync-dispatch failure. So `<select v-model="x" v-vc-command v-vc-optimistic>` whose failure rolls `x` back in the same change is exactly Vue's bug shape: unfixed on rc.19, fixed on rc.20, undocumented and untested here, TO-VERIFY | no contact with a documented or tested shape; LEAD (see Leads); probe (c) |
+| 77 | 43384a345 | perf keep select updates off component instances | V | `selectUpdatesMap` WeakMap + `VaporInstanceFlags.HAS_SELECT_UPDATES` (1<<5); `instance.selectUpdates`/`selectUpdateJob` removed, `addSelectUpdate`/`deleteSelectUpdate`. Checked: src reads no instance select fields (grep `selectUpdate` in src empty) | no contact, VERIFIED (same shape as 76) |
+| 78 | 5c15df234 | refactor feature-flag tree-shaking across base runtime | V | `hasInstanceInfo` set by `useInstanceInfo()` gates `rootEls`/`hydrating`; we call `useInstanceInfo` only for null/non-null (src/chamber.ts:195, src/vapor.ts:74, :162). `isDynamicFragmentEnabled` moved; `runWithOnce` indirection; lazy scopeId visitor; `removeFragment` leaveHooks gated; DynamicFragment empty branch `if (isKeepAliveEnabled && removePrevious)`: rc.20 fragment.ts:530-583 sets `removePrevious` only under KeepAlive `shouldDeferRemoval`, so our createIf at src/router/vapor.ts:169 and src/transitions/vapor.ts:229 is unaffected; unmount `pendingAsyncSetup` gated on `isSuspenseEnabled` | contact (pass-through), refactor, VERIFIED by reading |
+| 79 | 4bcb512ba | refactor fallthrough, props updates, effect paths | V | `invokeArrayFns` for bu/u/bm; attrs dev proxy; shared non-reentrant `fallthroughVisitor`; updateProps: absent prop w/o cast -> `undefined` directly, ATTR_KEYS/ATTRS trigger once, `stabilizeDynamicSourceValue` uses `hasChanged`; `runRender`. Ours: src/router/vapor.ts:134-136 `createSlot('view', {Component})` (slot props) and `createDynamicComponent(component)` with no props | contact (pass-through), VERIFIED |
+| 80 | b16c8ca04 | refactor dedupe DOM prop/event helpers | V | runtime-dom `patchAttr(el, key, value, isSVG, isBoolean)` drops `instance`/`skipCompat`, new `compatPatchAttr`; setListener restructure; setClass root `mergeClassLayers` moved before hydration check (same effect); `doPatchDynamicProps` skips `value` earlier; setDynamicProp class `omit`. Checked: src never calls `patchAttr` (grep empty); our class writes use `classList` (src/command-binding.ts:388-390); U12 unchanged | no contact, VERIFIED |
+| 81 | 0ec215611 | refactor scope v-once to slot content and fallback | V | createSlot wraps fallback with `withOnce` once for all outlets; CE slot no longer wraps; renderVDOMSlot `once = isSlotOutletEnabled && flags & ONCE`. Ours: createSlot at src/router/vapor.ts:135, :169 passes no ONCE flag | contact (pass-through), VERIFIED |
+| 82 | cf5c9e9a4 | fix enable dynamic fragment flag for dynamic TransitionGroup (#16732) | V | `mountDynamicTransitionGroup` calls `enableDynamicFragment()`. Checked: no TransitionGroup in src (only the ALL_OF_VUE name string, tests/root-probe-builds.test.ts:24) | no contact, VERIFIED |
+| 83 | 55482292b | fix(runtime-core) avoid destructuring directive tuples, Safari JIT (#16731, closes #16666) | V | `withDirectives` reads `directive[0..3]` by index, `modifiers` = `EMPTY_OBJ` when undefined; WebKit 309204, Safari 17.0-26.6, fixed 27.0. Ours: vDOM directive plugin src/directives.ts:362-377 (`app.directive('vc-optimistic', ...)` etc.) is applied by compiled `withDirectives`, so Safari users of our vDOM directives get the fix on rc.20 (and on 3.5.48). Lead search: src/directives.ts, command-binding.ts, command-bus.ts, chamber.ts have no array destructuring; the 28 array destructurings in src are for-of over Map/Object.entries without defaults, plus src/router/engine.ts:444 (`await Promise.all`) and src/router/dom.ts:247-248 (`intent(true)`), none a default-in-tuple in a hot loop, VERIFIED. The exact JIT trigger is TO-VERIFY (WebKit bug not read) | contact (pass-through, benefit), VERIFIED; V8 lead weak |
+| 84 | 7393cdaee | chore(deps) non-major | V | their .github setup-node 7.2.0; pnpm 12.29.0; root devDeps (@types/node, conventional-changelog-angular, playwright 1.66.0, rimraf 6.1.5); compiler-sfc devDependencies only (minimatch ~11.0.13, sass ^1.109.0); lockfile glob/path-scurry/minipass/lru-cache | no contact: no runtime dependency of a published package changed, VERIFIED |
+| 85 | 566bc4599 | chore(deps) lint | V | eslint 10.17.0, import-x 4.20.3, lint-staged 17.7.0, prettier 3.10.3, typescript-eslint 8.76.0, unrs-resolver 1.13.0 (root devDeps) | no contact, VERIFIED |
+| 86 | 7a9a46adc | chore(deps) build | V | rollup 4.71.1 + plugins, @swc/core 1.16.31; catalog vite ^8.4.4, @vitejs/plugin-vue ^6.1.1 (peer `vue ^3.2.25 \|\| ^3.6.0-rc.15`); rolldown 1.5.1; vite's postcss 8.5.35 (compiler-sfc's 8.5.32 unchanged); catalog babel/parser, entities, estree-walker, magic-string, source-map-js unchanged | no contact: no runtime dependency of a published package changed, VERIFIED |
+| 87 | 66fe123e2 | release v3.5.48 | V | all packages 3.5.47 -> 3.5.48; changelog (hydration, Safari tuple fix 5548229, suspense out-in afterLeave drop, compat props, v-pre colon, cached single-space text). Ours: package.json:327 `"vue35": "npm:vue@^3.5.47"`, package-lock.json:7438-7450 resolves 3.5.47, node_modules/vue35 is 3.5.47; peer floor `>=3.5.45` (package.json:272, :276) still admits it | contact (test copy one release behind): the 3.5 arm tests 3.5.47, not 3.5.48, VERIFIED; probe (e) |
+| 88 | 585e399b3 | chore merge 'origin/main' into minor (`--cc`) | V (pnpm-lock.yaml part read in full 2026-12-18, diff lines 1864-6527: Vue's monorepo toolchain moves to vite-plus 1.9.0 / oxc 0.161 / rolldown 1.4.0 / oxlint / oxfmt, dropping rollup, esbuild, eslint, typescript-eslint, swc, prettier, lint-staged, simple-git-hooks; vitest 4.1.12 -> 5.1.2, playwright 1.65.2/1.66.0 -> 1.66.0, @types/node 26.6.11 -> 26.6.12, sass 1.108.2 -> 1.109.0; new private workspaces benchmark, local-playground, vapor-e2e-test; benchmark's published vue snapshot rc.17 -> rc.19; catalog @babel/parser 7.29.12 -> 7.29.13. Published rc.20 compiler-core and compiler-sfc declare `@babel/parser ^7.29.12`, and this repo installs 7.29.14, so no consumer-facing dependency moves) | Read: header + stat; CHANGELOG-3.5.md hunk (3.5.48 entry added, rest context; read with URLs stripped); package.json resolution (minor's scripts/vite-plus kept, main's dep bumps taken: pnpm 12.29.0, @types/node, conventional-changelog-angular, playwright 1.66.0, rimraf 6.1.5); parse.spec.ts and hydration.spec.ts import resolutions (test only); componentProps.ts (compat-only `hasCompatNativeAttr`, guarded by `__COMPAT__`); Suspense.ts (out-in `afterLeave` deletes itself after it runs, #16710; minor's `enterDeferred(suspense, ..)`, `parentComponent` move arg, `queueSuspenseEffects` kept); hydration.ts (vDOM root `hydrate` now inside `flushOnAppMount(fn, minUid)` instead of `flushPostFlushCbs()`, optimized children `cloneIfMounted`, fragment end-anchor mismatch respects `data-allow-mismatch`, `isMismatchAllowed` false for a ShadowRoot); vue-compat test imports. Also read (read-only `git diff 585e399b3^1 585e399b3`, 430 lines) the cleanly merged src from main: parser.ts v-pre attr names, cacheStatic single-space text, compat/props + componentOptions, componentPublicInstance types (`IfAny<B>`), directives.ts (Safari fix, same as 83), renderer.ts `traverseStaticChildren` clones Static, vnode.ts clone tracking. UNREAD line by line: the pnpm-lock.yaml hunk (lines 1864-6527); only lines that differ from the minor parent were read (devDeps, vue rc.17->rc.19 for the playground, a published @vue/compiler-sfc@rc.19 snapshot postcss 8.5.32->8.5.34; no workspace package's runtime dependency), the ~1179 context and main-only lines were not. Ours: src calls no `createVNode`/`cloneVNode`, uses no `v-pre`, compat or `data-allow-mismatch` (grep of src empty). vDOM hydration is reached by tests/form-ids-ssr.test.ts:49 and tests/ssr-store-states-components.test.ts:60 (`createSSRApp().mount`, synchronous asserts); rc.20 `flushOnAppMount` (scheduler.ts:344) still runs synchronously but flushes only post jobs queued during the hydrate, TO-VERIFY that nothing of ours queues a post job before mount and expects hydrate to flush it | contact (pass-through): vDOM `createSSRApp` hydration flush scoping and Suspense out-in afterLeave; TO-VERIFY run of the two SSR tests |
+| 89 | bc5e4d51c | refactor(vapor) tree-shake scopeId handling when scoped CSS is unused | V | new runtime-vapor module flag `isScopeIdEnabled` (scopeIdState.ts), set only by a new export `enableScopeId()`; compiler-vapor's `generate()` emits `_enableScopeId()` in the preamble when `options.scopeId` is set; `vaporInteropPlugin` also calls it. Every scope-id stamp is now behind it: createComponent's rootScopeIds, createPlainElement, handleSetupResult, createSlot's slotted ids (`isScopeIdEnabled && ...`), template()'s slot-id clone path, DynamicFragment, SlotFragment beforeExpose, TransitionGroup, custom element slots, hydration replaceMismatch, hmrRerender. A component that carries `__scopeId` while no compiled module called `enableScopeId()` gets no ids | contact checked: no `__scopeId` / `scopeId` anywhere in src, tests or examples (searched, 0 files); the outlet (src/router/vapor.ts) and VcTransition (src/transitions/vapor.ts) set none, so their createSlot/createIf calls take the unscoped path on rc.19 and rc.20 alike. The one scoped SFC here, examples/snippets/vue-vapor-component.vue, is compiled, so a Vapor build of it emits `enableScopeId()`. Pass-through. VERIFIED (diff + search). CONSUMER NOTE: compiler-vapor rc.20 output imports `enableScopeId` from `vue`, which runtime-vapor rc.19 does not export, so compiler and runtime must be the same RC (as rc.19 row 64); a page component scoped through our outlet keeps its ids only because its own module enables them. TO-VERIFY by the existing rc.19 probe shape if the owner wants it: a scoped Vapor page in VcRouterView keeps its root ids across a navigation on rc.20 |
+| 90 | 065cc7504 | refactor(runtime-core) tree-shake queueEffectWithSuspense when Suspense is unused | V | vDOM `queuePostRenderEffect` moves to Suspense.ts as a `let` that is `queuePostFlushCb` until the `Suspense` export runs `withSuspenseEnabled`, then `queueEffectWithSuspense`; hydration uses it too; `Suspense` is `null` without `__FEATURE_SUSPENSE__` | contact: every vDOM post-render job (the vDOM outlet src/router/outlet.ts, blade rows src/router/blade.ts onMounted, the vDOM directive plugin's `mounted` in src/directives.ts) is queued through it. With no pending boundary `queueEffectWithSuspense` already called `queuePostFlushCb`, so an app without `<Suspense>` gets the same order; one that renders `<Suspense>` imports the export, which enables the boundary path. tests/suspense-discard-keepalive-fixture.test.ts imports Suspense. Pass-through. VERIFIED (diff read with Suspense.ts context); re-run in step 3 |
+| 91 | b127dfe51 | release: v3.6.0-rc.20 | V | CHANGELOG (16 fixes, 38 perf: 54 of the 91 commits are named) + 14 package.json `version` fields rc.19 -> rc.20, nothing else (every +/- line outside CHANGELOG is a version field) | step 2: bump `vue` and every `@vue/*` together (row 89: compiler and runtime on one RC) |
+
+#### 36.F63.2 Side-by-side readings and what they changed
+
+Six readers (core, transports, bindings, router, store, examples) read
+rc.20's fixes and speed-ups beside our code of the same shape, asking of
+each: does our code have Vue's bug, does Vue's speed-up apply, does a new
+fix or floor make code of ours unneeded. Their reports and every probe are
+in `.probes/rc20/` (side-*.md, notes.md). Each change below is one commit,
+its test red before it; a retention test holds a WeakRef and has a held
+control that stays alive.
+
+- **Defects fixed** (Vue's shape, ours):
+  - stream-parser `end()` inside a string, escape or keyword accepted the
+    partial value (75e0cf6; 6 red).
+  - store `fieldRef` adopted a field that held a ref, `shallowRef(r)`
+    being `r`, and wrote into it (1303686, `ownShallowRef`). `signal()`
+    has the same call but only ever holds the library's own values.
+  - `VcTransition` kept a left element through `waiting` and `content`
+    (5fd5305; each clear alone red, #66's shape).
+  - `Accepted` kept its start closure, and everything it closed over,
+    after `done` was read (c45635e, then 0b95712 with `#start` as the
+    latch; a throwing start still re-runs).
+  - `use()` installed a plugin part that was not a function; a `dispose`
+    then broke `bus.dispose()` half-way and a `forget` broke undo
+    (408fd0c: one loop over the ten parts refuses `core:invalid:plugin`;
+    30 red, 3 buses x 10 parts).
+  - `revalidateRoutes` wrote a new route snapshot for the same object, a
+    cached 304 (619969f, the engine's own rule); `setRouteData` unchanged,
+    as it promises one snapshot per call.
+  - a coalesced store's `pending` kept the last written state (31c0e12).
+    Found with it, and Vue's: 3.6's `ShallowRefImpl` keeps `_oldValue`,
+    the replaced value, until the ref's next read (#13274, in rc.19 too,
+    absent in 3.5.48), so the test reads once before gc
+    (`.probes/rc20/shallowref-old.probe.test.ts`). One value per ref,
+    released by any read: ours to know, not to fix.
+  - `idempotent` kept the last command on its answer paths (82b7518).
+  - the widget's `onVisible` held every element it watched (c62ba14, a
+    WeakMap; browser test with a real IntersectionObserver green).
+  - the router's idle preheat kept its factory list after running
+    (78528b8; V8's one context per function, the test builds the factory
+    in a sync helper).
+  - examples: the Laravel widget view kept its bindings and listener past
+    removal (`.probes/rc20/widget-dispose.probe.test.ts`), now
+    `Vue.onScopeDispose`; three page logs capped at 8 lines (e7697b4).
+- **Shape and speed:**
+  - DirectiveState gets `keys` and `addedTabindex` in its literal
+    (2a643b1, `%HaveSameMap` red [false, false, true]).
+  - the outlet tests a slot with `in`, which on rc.20 goes through
+    `resolveSlot` and builds no wrapper (147b6ea; the header floor reads
+    rc.20).
+  - `setQuery` computes `changedKeys` only when a loader reads the query
+    (610fbef). `npm run ab` c22c4a9 vs 610fbef, Node 24.23.0, K 10:
+    `set_query` 0.759 (-412.2 ns, control 3.5% wide, no result) and 0.753
+    (-439.1 ns, faster); verdict NO RESULT, `nav_row` control 1.002 /
+    0.998. Kept as work removed, no speed claim, not re-run.
+  - the schema walk's loop (03a5f1b): `schema_valid` NO RESULT (+1.7 ns,
+    control 3.6% wide; +2.6 ns 1.032), reverted (c22c4a9); its per-type
+    message test stays.
+  - `validateSchemasAsync` answers a sync schema at once and hands off
+    only a thenable (9e08227): 5 turns to 2 on a valid command, 4 to 1 on
+    an invalid one, a control of one handler `await` = one turn; a
+    throwing `validate` answers the same (probe). No example installs it:
+    turn counts, no timing claim, as 36.F59.
+- **Removed or raised by the new floors:** the `@vitejs/plugin-vue`
+  override (e5d9117; plugin-vue 6.1 admits rc.20), exo-astro's README on
+  Astro 7.5 (b892460), the Laravel README and setup.sh floors at 13.48.0
+  (c559115).
+- **Examples run:** Laravel 13.48.0 with PHP 8.6.0, the changed views and a
+  dist rebuilt from HEAD: the same results as the first run; the old-page
+  flow and the contract check not run.
+- **Bytes** (`ab:dists` per commit, `consumer-bytes.mjs`): IIFEs end at
+  99,466 / 30,766, 72,175 / 22,464, 74,616 / 23,185, the ledger per commit
+  in scripts/check-size.mjs. Consumer bundles: the Blade consumer +105 /
+  +57, `createCommandBus` alone +104 / +42, bindDisplay pages +136 to
+  +174 / +63 to +120, `createFormBus` +141 to +145 / +44 to +65; most of
+  it `use()`'s check (+120 / +45 alone). Subpaths: `router.js` +69 / +6
+  (revalidate), +57 / +18 (preheat), -5 / -2 (setQuery);
+  `router/vapor.js` +10 / +5; `plugins-schema.js` +117 / +6.
+- **Leads, recorded, not changed:** `.delegate`'s and the router's
+  `composedPath()` per click (browser only); `bindings` closures per
+  element; a store's deep reactive read per access and its core setter;
+  `WorkTicket` shapes; an HTTP interceptor closure per request; the
+  router's `aria-current` writes; transports' `QueuedBatchEntry.leave` and
+  four smaller ones; `request()`'s responder frame; async frames for cached
+  router components; the Products example's `.delegate` advice (needs a
+  bench). Each needs an example shape or an A/B before a change.
+- **A failed control goes back** (7df8ef8). First listed here as a question
+  for the owner, wrongly: the 2026-11-13 and 2026-11-27 decision rows
+  already say a failed attempt leaves things as before, and the owner said
+  so again ("as if something not happened"). On the no-Vue path the
+  control's value is the change shown, so a `bindCommands` select, text
+  input, checkbox or radio group whose send fails goes back to the value
+  the bus last confirmed. Red first: 5 of the first 8 cases were red. The
+  other 3 were green before the fix: the two controls, and the in-flight
+  case, which only guards the fix (before it, nothing was put back). 14
+  cases in all. No array is built on a success (speed over size). Bytes: pages with
+  the bindings +757 / +193 to +256, other rows +0, IIFEs +770 / +219 full
+  after the squeeze (-128 / -54).
+- **The other two "owner questions" were not either.** Checked against the
+  records afterwards; they should have been checked before being listed.
+  - Bindings F10, the KeepAlive guard's `getCurrentInstance()` fallback for
+    a namespace without `hasInjectionContext()`. No admitted Vue lacks it
+    (>=3.5.48; it is 3.3+). Decisions 2026-11-12 removes what a floor makes
+    unneeded rather than version-binding it, and the owner asked this cycle
+    for code the new floors make unneeded to go. Removed (a9b74e8). Red
+    first: the test that pinned the fallback, flipped. `vue.ts` no longer
+    wires the name. Bytes: a Vue app's bundle -122 / -42, a Vapor app's
+    -110 / -32, other rows +0; full IIFE -83 raw / +40 brotli, elements
+    -62 / +6, core +0: code only left, the brotli rise is the compressor's.
+  - Store F8, a ref inside saved or shared state. The store's contract is
+    plain data, so no code. Vue changed how a ref serialises, not our
+    contract; docs/store.md now says so where it says what persists.
+
+#### 36.F63.3 Two harvests, and the types under nodenext
+
+After the cycle, the owner asked for harvests: Pinia (newest, pre-releases
+included) and vael-ui. The readings are in `.probes/pinia-4.1.1-harvest.md`
+and `.probes/vael-ui-harvest-2026-12-18.md`.
+
+- **Pinia.** The newest is 4.1.1 (2026-12-16); npm's `next` and `beta` are
+  old lines, its unreleased branches one to five years old. Eleven commits
+  since 4.1.0 (the 36.75 harvest), seven with source, each diff read. No
+  contact for six: our store replaces its state whole (no array merged by
+  index, #3179), has no getters (#3203), reads ambient context only at setup
+  (#3253), reads no Vue private field (#3201), has no matching API (#3205,
+  #3209). #3207's `__proto__` half was already held (`carry`, ssr.ts). Two
+  leads: L1, `saveTo` without `validate` takes a saved value of another kind
+  (a number, a string, `[]`) as the state; L2, typescript-eslint's
+  `unbound-method` on destructured actions. Owner agreed: probe L1, drop L2
+  (this repository lints with Biome; types only).
+- **vael-ui.** 342 commits since 36.F42 (2026-10-23) to 0.6.0. Filtered on
+  Vapor, SSR, speed, retention, listeners, a11y, size and types; the Vapor and
+  types ones read as diffs. Our Vapor directives already have the shape of
+  31edd9c (no getter read in a teardown) and inject nothing (15a318a); the
+  component render costs have no counterpart here. One bug: 25c443b's.
+- **The types under nodenext.** Every relative specifier in our `.d.ts` had
+  no extension. A consumer outside the repository, `skipLibCheck: true`,
+  assigning `createCommandBus()` to a `number`: under `bundler` TS2322 (typed),
+  under `nodenext` exit 0 (every export `any`). Red first:
+  tests/types-nodenext.test.ts, 2 of 5 failing (18 entries `any`, TS2834/2835
+  across `dist`), its two controls green. Fixed in `src` by a script, 444
+  specifiers in 81 files (`./x.js`, a folder `./x/index.js`); a doc example's
+  `./bus` (user code) left. The build's DEV resolver matched `./dev` only and
+  stopped the build (its own guard, src/dev.ts bundled); it accepts `./dev.js`.
+  The API generator matched a star re-export to an entry as `${spec}.ts`
+  (`./index.js.ts`), so `npm run docs` counted 969 exports, not 490; it drops
+  the `.js` as graph.mjs's resolver does, and docs/api is identical again.
+  Five A/B harnesses rewrote `./x` imports and two tests pinned extensionless
+  specifiers: updated. JavaScript byte-identical to a build of b3f9859, 65 of
+  65 files (a worktree). Node 24.23.0 and 26.14.0: `test:run` 521 files, 5226
+  passed, 9 skipped; `test:vapor` 62; typecheck, `lint:check`, `size:check`
+  0 on 24.23.0. docs/typescript.md has the rule and the test.
+- **Pinia L1, the saved value's kind.** Probe (`.probes/pinia-l1/`), both
+  runtimes, no `validate`: a saved `5`, `"x"`, `[]`, `[1,2]`, `true` became
+  the state, `add(1)` failed `s.items is not iterable`, and nothing warned; so
+  did `{"other":1}` (another shape, same kind). Control: `{"items":[7]}`
+  restored. Red first: tests/store-persist.test.ts, 4 failing (2 per runtime),
+  the array-state control green. Fixed in src/store-persist.ts: `state()` once
+  per creation, a saved value of another kind (`array`, or its `typeof`)
+  refused with `persist:invalid:state`, the async read too (its early writes
+  stay, and are saved). A `null` branch in the kind was unreachable (decode
+  reads a saved `null` as nothing saved), found by coverage, removed. Left to
+  `validate`: a plain object of another shape. Node 24.23.0 and 26.14.0:
+  `test:run` 5232 passed, `test:vapor` 62; coverage 100 x4; typecheck 0.
+- **The shape too** (owner: "there are 0 retro comp", "til stable we are
+  following rc", "any shape change is now the moment"). The kind check left
+  `{"other":1}` to `validate`; an older release's state is that case. Now a
+  plain object must hold every key `state()` declares, of the same kind, at
+  every level of plain objects; a `null` on either side, a field declared
+  `{}` and an undeclared saved key fit. Red first: 2 (one per runtime, four
+  shapes each: a missing key, a key of another kind, both nested), the
+  fits control (extra key, dictionary, null both ways) green before and after.
+  Coverage found the replay's catch unreached: its test threw through a saved
+  `{"items":"not a list"}`, which is now refused before any replay. It saves
+  a state that fits and a reducer that throws on it. Node 24.23.0 and
+  26.14.0: `test:run` 5236 passed, `test:vapor` 62; coverage 100 x4.
+- **vc-test as a Crucible worker** (owner: yes to it). Crucible, the same
+  author's runner, gained a JavaScript side whose warm workers speak a line
+  protocol (files on stdin, its event stream on stdout). `cli.mjs
+  --crucible-worker` is that worker over vc-test's own `runFile`
+  (scripts/vc-test/crucible.mjs, three hooks in runtime.mjs). Two faults found
+  by the whole suite: tests/mcp*.test.ts drive `process.stdin`, which is the
+  protocol's, and the worker stalled after them, so each file gets a stand-in
+  stdin; a happy-dom file and node files in one process failed 553 tests
+  (`shallowRef is not a function`), so a file of another environment runs on a
+  worker of its own, vc-test's pool rule. Red first: both, in
+  tests/vc-test-crucible-worker.test.ts (6). Through Crucible on this
+  repository's root, config and cache outside it: 521 files, 5227 passed, 9
+  skipped, 9 risky (no `expect` ran; Crucible counts those, vc-test passes
+  them), 96 s; with `--coverage`, every file our coverage measures at 100%,
+  as our istanbul report has it. Node 24.23.0 and 26.14.0: `test:run` 5242
+  passed, `test:vapor` 62; typecheck, `lint:check` 0.
+
 ## 37. Release notes as first written, v0.1.0 to v1.26.0 (moved from CHANGELOG.md, 2026-10-28)
 
 Each release note below is the text CHANGELOG.md carried until 2026-10-28, moved here verbatim, with its headings one level down. CHANGELOG.md now keeps one line per change for these releases, in the shape of v1.27.0 and later, and points here for the rest: the mechanism, the measurements, the tests and the story of each fix. A stamp marker in this text is pinned to its own release (`vc:name@1.18`), so it keeps the number that was true then.
@@ -25171,7 +25587,7 @@ rule it enforces had failed three times before this.
 A testing entry for Vitest 5 users, built from Vitest's own mechanisms
 (`expect.extend`, setup files, `test.extend`, `provide`, `configureVitest`)
 and named in Vitest's vocabulary. The guide is
-[docs/integrations/vitest.md](docs/integrations/vitest.md); every code block
+[docs/integrations/vitest.md](../docs/integrations/vitest.md); every code block
 in it runs in a test. No library module changed: outside the two new entries
 and the Vite plugin file, `src/` is as v1.20.0 left it, and the IIFEs are
 byte-identical.
@@ -29379,7 +29795,7 @@ Adds `createBatchingHttpBridge`, declarative per-action authorization, the
   a loader SPI: the in-box `router-fetch` subpath is the plain-JSON preset, and
   any other backend convention is a preset returning `LoaderHandlers`.
   Subpath-only - adds nothing to the core or the IIFE bundles.
-  See [`docs/router.md`](docs/router.md) and the pattern below.
+  See [`docs/router.md`](../docs/router.md) and the pattern below.
 - **`examples/pattern-6-vapor-router.ts`** - the family-stack pattern: reads
   through `vapor-chamber/router` (URL-addressed data, abort-on-supersede
   loaders, `?page=2` as state not navigation) alongside writes through
@@ -29543,7 +29959,7 @@ defect a reader would have hit.
   does not symlink when the root package has a `prepare` script: npm packs the
   library and installs a frozen *copy*, so an example kept running whatever
   `dist/` looked like at install time - a fixed bug reproduced indefinitely in
-  the browser. New shared [`examples/ensure-lib.mjs`](examples/ensure-lib.mjs),
+  the browser. New shared [`examples/ensure-lib.mjs`](../examples/shared/ensure-lib.mjs),
   wired into all three apps' `predev`/`prebuild`, mirrors the built `dist/`
   into the installed copy and drops Vite's pre-bundle cache (keyed on
   manifests, not contents - it would serve the stale bundle otherwise).
@@ -31353,12 +31769,12 @@ Net size increase over v1.2.0 is from new features (`useCommandState` coalesce,
 
 #### Infrastructure
 
-- **CI/CD pipeline** added at [.github/workflows/ci.yml](./.github/workflows/ci.yml).
+- **CI/CD pipeline** added at [.github/workflows/ci.yml](../.github/workflows/ci.yml).
   Test matrix runs typecheck, lint, full test suite (559 tests), build, and
   size budget guard on Node 20.19 + Node 22, on Linux + macOS. A separate
   `bench smoke` job runs `vitest bench` and uploads the result as an artifact
   for trend tracking.
-- **Biome config** ([biome.json](./biome.json)) replaces the absence of a
+- **Biome config** ([biome.json](../biome.json)) replaces the absence of a
   linter. Tuned to match the project's existing style (no auto-format
   pass - formatter disabled to avoid touching every file). Three new
   scripts: `npm run lint` (auto-fix), `npm run lint:check` (CI), and
@@ -31375,10 +31791,10 @@ Net size increase over v1.2.0 is from new features (`useCommandState` coalesce,
   `defineVaporComponent`, `waitForVueDetection`, or `_vueOnScopeDispose`.
   Locks the v1.2.0 signal-extraction win - if a future side-effect import
   drags chamber.ts back into transports/plugins consumers, this test fires.
-- **[CONTRIBUTING.md](./CONTRIBUTING.md)** - dev setup, project layout,
+- **[CONTRIBUTING.md](../CONTRIBUTING.md)** - dev setup, project layout,
   workflow, performance-work expectations ("only ship perf changes that
   benches confirm"), release process.
-- **[SECURITY.md](./SECURITY.md)** - supported version policy, vulnerability
+- **[SECURITY.md](../SECURITY.md)** - supported version policy, vulnerability
   reporting via GitHub Security Advisories, response timeline (≤72h ack,
   ≤30d patch for high/critical), in-scope and out-of-scope items.
 - **Issue + PR templates** - bug report, feature request, and PR templates
@@ -31420,8 +31836,8 @@ here only if you also use the async bus and want a uniform call site.
 
 #### Test coverage gate
 
-CI now enforces a coverage floor via [vitest.config.ts](./vitest.config.ts)
-+ a `test:coverage` step in [.github/workflows/ci.yml](./.github/workflows/ci.yml).
+CI now enforces a coverage floor via [vitest.config.ts](../vitest.config.ts)
++ a `test:coverage` step in [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 Current floor:
 
 | Metric     | Threshold |
@@ -31477,7 +31893,7 @@ so events reach light-DOM listeners on the host). Options override per
 call.
 
 Exposed in `elements` and `full` IIFE namespaces. 8 tests in
-[tests/emit-dom-event.test.ts](./tests/emit-dom-event.test.ts) cover
+[tests/emit-dom-event.test.ts](../tests/emit-dom-event.test.ts) cover
 every-type detail, preventDefault behavior, missing-CustomEvent fallback,
 null-element defensive return, options overrides.
 
@@ -31497,13 +31913,13 @@ Vue Vapor - so they need an interop primitive that doesn't couple to any
 specific layer. `emitDOMEvent` is that primitive: a widget dispatches a
 `CustomEvent`, and any of Alpine's `@event.window`, Livewire 3's
 `#[On('event')]`, or vanilla `addEventListener` can pick it up. New
-section in [docs/integrations/laravel.md](./docs/integrations/laravel.md)
+section in [docs/integrations/laravel.md](../docs/integrations/laravel.md)
 ("Widget <-> Livewire / Alpine / Blade event bridging") shows the four
 patterns: Blade+Alpine, Livewire 3, Filament panel widget, vanilla DOM.
 
 #### `vapor-chamber/alien-signals`: connector for non-Vue contexts
 
-[src/alien-signals.ts](./src/alien-signals.ts) - a tiny adapter that bridges
+[src/alien-signals.ts](../src/alien-signals.ts) - a tiny adapter that bridges
 [alien-signals](https://github.com/stackblitz/alien-signals)' function-call
 API (`s()` / `s(value)`) to vapor-chamber's `.value`-style `Signal`
 interface.
@@ -31530,7 +31946,7 @@ function as an argument rather than importing it; consumers install
 alien-signals themselves (~7.5 KB raw / ~2.5 KB brotli). vapor-chamber
 stays Vue-agnostic on the runtime side.
 
-7 tests in [tests/alien-signals.test.ts](./tests/alien-signals.test.ts)
+7 tests in [tests/alien-signals.test.ts](../tests/alien-signals.test.ts)
 verify the adapter against the real published alien-signals package,
 including: value reads/writes, multi-type coverage,
 `configureAlienSignals` flipping the global signal factory, propagation
@@ -31540,16 +31956,16 @@ factory.
 
 #### Migration guides
 
-- [docs/migrating/from-mitt.md](./docs/migrating/from-mitt.md) - API mapping,
+- [docs/migrating/from-mitt.md](../docs/migrating/from-mitt.md) - API mapping,
   listener-signature change, when not to migrate (and pointer to fast-lane
   if you only need pub/sub).
-- [docs/migrating/from-event-emitter.md](./docs/migrating/from-event-emitter.md) -
+- [docs/migrating/from-event-emitter.md](../docs/migrating/from-event-emitter.md) -
   Node EventEmitter / eventemitter3 mapping, multi-arg-emit->single-payload,
   class-based vs functional, listener leak detection.
 
 #### Inertia 2 integration flags (Inertia + vapor-chamber coexistence)
 
-[transports.ts](src/transports.ts) - `HttpBridgeOptions` gains two flags
+[transports.ts](../src/transports.ts) - `HttpBridgeOptions` gains two flags
 that the whitepaper §11.3 documented but the code never shipped:
 
 - **`csrf: 'inertia'`** - defer CSRF token management to Inertia's Axios
@@ -31562,7 +31978,7 @@ that the whitepaper §11.3 documented but the code never shipped:
 
 #### `vapor-chamber/observable`: Symbol.observable / RxJS interop
 
-[src/observable.ts](src/observable.ts) - bridges `bus.on(pattern)` and
+[src/observable.ts](../src/observable.ts) - bridges `bus.on(pattern)` and
 `bus.dispatch()` into the TC39 Observable protocol via `Symbol.observable`.
 Zero RxJS dependency - RxJS reads the interop natively via `from()`.
 
@@ -31578,11 +31994,11 @@ from(observe(bus, 'cart*'))
 
 Inverse: `dispatchFrom(bus, action, observable)` pipes Observable values
 into the bus as dispatches. 9 tests in
-[tests/observable.test.ts](./tests/observable.test.ts).
+[tests/observable.test.ts](../tests/observable.test.ts).
 
 #### `vapor-chamber/standard-schema`: schema-lib-agnostic validation plugin
 
-[src/plugins-schema.ts](src/plugins-schema.ts) - `validateSchemas` and
+[src/plugins-schema.ts](../src/plugins-schema.ts) - `validateSchemas` and
 `validateSchemasAsync` plugins that work with any schema library
 implementing [Standard Schema v1](https://standardschema.dev/): Zod,
 Valibot, ArkType, Effect Schema. The plugin only depends on the
@@ -31602,15 +32018,15 @@ bus.use(validateSchemas({
 
 Options: `field` (`'target' | 'payload' | 'both' | (cmd) => unknown`),
 `onInvalid` (`'reject' | 'warn'`). New `VC_VALIDATION_FAILED` BusErrorCode.
-7 tests in [tests/plugins-schema.test.ts](./tests/plugins-schema.test.ts).
+7 tests in [tests/plugins-schema.test.ts](../tests/plugins-schema.test.ts).
 
-Distinct from the existing `schemaValidator` in [schema.ts](src/schema.ts)
+Distinct from the existing `schemaValidator` in [schema.ts](../src/schema.ts)
 which serves the LLM tool-use layer with field-type strings - the two
 have intentionally different shapes for different use cases.
 
 #### Comparative bench expansion (3 -> 7 peer libraries)
 
-[tests/perf.bench.ts](./tests/perf.bench.ts) now benches against:
+[tests/perf.bench.ts](../tests/perf.bench.ts) now benches against:
 mitt, nanoevents, eventemitter3, tiny-emitter, RxJS Subject, raw Map, plus
 vapor-chamber's general bus and fast lane. Multi-listener emit (3 listeners,
 10k events):
@@ -31632,19 +32048,19 @@ faster than nanoevents on single-handler dispatch.
 
 #### TypeDoc -> GitHub Pages auto-deploy
 
-[.github/workflows/docs.yml](./.github/workflows/docs.yml) - when `main`
+`.github/workflows/docs.yml` - when `main`
 gets pushes to `src/**.ts`, `typedoc.json`, or `README.md`, regenerates
 the API site and deploys to GitHub Pages. The site is `.gitignore`d
 locally; CI is the source of truth for the published version.
 
 #### `examples/sprinkled-blade/`: runnable demo
 
-[examples/sprinkled-blade/](./examples/sprinkled-blade/) - minimal
+[examples/sprinkled-blade/](../examples/pages/sprinkled-blade/) - minimal
 end-to-end example of the sprinkled-JS pattern with a Node mock backend
 that emulates what `VaporChamberController.php` does. Two-terminal
 `node mock-server.mjs` + `npx serve .` and the demo is interactive.
 Pairs with the runnable PHP companions in
-[`examples/laravel-backend/`](./examples/laravel-backend/).
+[`examples/laravel-backend/`](../examples/laravel/backend/).
 
 #### Deferred to v1.3
 
@@ -31714,14 +32130,14 @@ dispatch). The Map.get indirection is the only thing keeping it from
 matching direct-function-call throughput; that indirection enables
 `remove()` and `clear()` without breaking previously-returned dispatchers.
 
-**Tests:** 12 in [tests/fast-lane.test.ts](./tests/fast-lane.test.ts) -
+**Tests:** 12 in [tests/fast-lane.test.ts](../tests/fast-lane.test.ts) -
 correctness for compile/dispatch/on/emit/remove/clear, isolation between
 instances, error propagation (no try/catch wrapping), late re-compile
 re-routing the dispatcher.
 
-**Doc positioning:** [docs/performance.md](./docs/performance.md) opens
+**Doc positioning:** [docs/performance.md](../docs/performance.md) opens
 with a "two doorways" section explaining when to pick each path. The
-[ROADMAP.md](./ROADMAP.md) reflects this is a permanent two-path design,
+[ROADMAP.md](../ROADMAP.md) reflects this is a permanent two-path design,
 not a v2 migration target.
 
 Inspired by [splice](https://github.com/lucianofedericopereira/splice) but
@@ -31879,7 +32295,7 @@ correlation/causation tracing) and a fair comparison is to other bus /
 middleware libraries, not to event emitters.
 
 Comparative bench harness lives in
-[tests/perf.bench.ts](./tests/perf.bench.ts) under `describe('emit fast
+[tests/perf.bench.ts](../tests/perf.bench.ts) under `describe('emit fast
 path - no listeners')`, `describe('comparative emit fan-out')`, and
 `describe('comparative dispatch')`. `mitt` and `nanoevents` are devDeps
 (bench-only).
@@ -31893,7 +32309,7 @@ without breaking existing API.
 
 #### TypeDoc -> API reference site (`npm run docs`)
 
-Added [typedoc.json](./typedoc.json) and `npm run docs` / `npm run docs:watch`
+Added `typedoc.json` and `npm run docs` / `npm run docs:watch`
 scripts. Generates a navigable HTML API reference from existing JSDoc into
 `docs/api/`, covering the main entry plus all sub-path entries
 (`transports`, `directives`, `transitions`, `ssr`, `vite-hmr`).
@@ -31905,7 +32321,7 @@ The output is `.gitignore`d so it stays fresh per release. Public hosting
 
 #### Vapor SFC end-to-end example
 
-Added [examples/vapor-sfc/](./examples/vapor-sfc/) - a runnable Vapor SFC
+Added [examples/vapor-sfc/](../examples/apps/vapor-sfc/) - a runnable Vapor SFC
 demo (`npm install && npm run dev`) showing three composable patterns side
 by side:
 
@@ -31956,7 +32372,7 @@ Behavior:
 - **Auto-cleanup** via `tryAutoCleanup` so Vue scope / component unmount
   drops the subscription without manual disposal.
 
-12 tests in [tests/shared-state.test.ts](./tests/shared-state.test.ts)
+12 tests in [tests/shared-state.test.ts](../tests/shared-state.test.ts)
 covering identity, isolation, inFlight aggregation, error ring buffer,
 clear semantics, async/sync paths, abort propagation, ref-counted disposal.
 
@@ -32016,14 +32432,14 @@ Measured sizes after both changes:
 
 #### Laravel integration documentation
 
-- **[docs/integrations/laravel.md](./docs/integrations/laravel.md)** - single
+- **[docs/integrations/laravel.md](../docs/integrations/laravel.md)** - single
   consolidated reference covering the backend deliverables: minimum-viable
   shape (one route + one controller + action classes), CSRF flows (Blade
   meta tag vs Sanctum SPA cookie), Inertia coexistence, Filament panel
   islands, Reverb / Echo realtime, queued / long-running commands,
   per-command authorization and validation patterns. Smoke-test snippet
   included.
-- **[examples/laravel-backend/](./examples/laravel-backend/)** - drop-in PHP
+- **[examples/laravel-backend/](../examples/laravel/backend/)** - drop-in PHP
   companion files: `VaporChamberController.php`, `config-vapor-chamber.php`,
   `routes-web.php`, plus three example action classes
   (`AddToCart.php`, `CancelOrder.php`, `ProcessCheckout.php`) covering
@@ -32041,7 +32457,7 @@ Measured sizes after both changes:
 
 #### Roadmap
 
-- New [ROADMAP.md](./ROADMAP.md) makes the beta-tracking posture explicit:
+- New [ROADMAP.md](../ROADMAP.md) makes the beta-tracking posture explicit:
   what is stable today regardless of Vue's beta cycle, what is transitional
   (Vapor wrappers, `useVaporCommand` / `useCommand` split, runtime feature
   registry), and the v1.3 / v2 cutover plan tied to Vue 3.6 RC and stable.

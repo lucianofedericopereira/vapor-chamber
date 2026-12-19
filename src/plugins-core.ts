@@ -5,12 +5,12 @@
  * authGuard. Pacing is the sender's (`pace`, src/pace.ts).
  */
 
-import { createLedger, recordOn } from './ledger';
-import { GLYPH_COMMAND } from './glyphs';
-import type { Command, Fail, PluginParts, CommandBus, AsyncCommandBus, BaseBus, ScopeOptions } from './command-bus';
-import { disposeAll, _errResult } from './command-bus';
-import { matchesPattern } from './pattern';
-import { _registerLocal } from './library-names';
+import { createLedger, recordOn } from './ledger.js';
+import { GLYPH_COMMAND } from './glyphs.js';
+import type { Command, Fail, PluginParts, CommandBus, AsyncCommandBus, BaseBus, ScopeOptions } from './command-bus.js';
+import { disposeAll, _errResult } from './command-bus.js';
+import { matchesPattern } from './pattern.js';
+import { _registerLocal } from './library-names.js';
 
 /**
  * Logger plugin - logs all commands and results

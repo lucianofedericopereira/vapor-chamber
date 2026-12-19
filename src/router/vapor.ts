@@ -3,8 +3,9 @@
  *
  * Sibling to `./vdom`, and named the same way: for what it costs. Importing
  * from here opts into Vue's **Vapor** runtime, so it carries a stricter floor
- * (Vue >= 3.6) than the package's peer range (Vue >= 3.5), exactly like
- * `vapor-chamber/vapor`. A 3.5 consumer must not import it.
+ * (Vue >= 3.6.0-rc.20, the peer range's 3.6 floor) than the package's peer
+ * range as a whole (it admits 3.5.48), exactly like `vapor-chamber/vapor`. A
+ * 3.5 consumer must not import it.
  *
  *   import { createRouter } from 'vapor-chamber/router';        // neither renderer
  *   import { RouterOutlet } from 'vapor-chamber/router/vdom';   // vDOM
@@ -53,7 +54,11 @@
  * The helpers used here are what compiled Vapor SFCs call, not documented
  * user-facing API. `tests/vapor/vapor-outlet-helpers.test.ts` enumerates that
  * dependency surface through the bundler entry, so an upstream rename fails in
- * this repo before it fails at a consumer.
+ * this repo before it fails at a consumer. The calls follow the installed
+ * compiler's output, not a remembered shape: Vue 3.6.0-rc.20 changed
+ * `createIf` to a selector and one render function (vuejs/core#16718), and a
+ * slot's props arrive only through `createSlotProps` (vuejs/core#16697); the
+ * same test compares the `createIf` flags with a fresh compile.
  *
  * SIZE. This module has its own BUNDLE-SIZES row, and its arm in an app build
  * is ceilinged by tests/vapor/vapor-outlet-size.test.ts. The shape below keeps
@@ -63,12 +68,12 @@
  * without re-running `npm run size:doc`.
  */
 
-import { createDynamicComponent, createIf, createSlot, defineVaporComponent, inject, provide } from 'vue';
-import { DEV } from '../dev';
-import { routerError } from './errors';
-import { OUTLET_DEPTH_KEY, ROUTER_KEY } from './keys';
-import type { Router } from './router-type';
-import type { RenderEntry } from './types';
+import { createDynamicComponent, createIf, createSlot, createSlotProps, defineVaporComponent, inject, provide } from 'vue';
+import { DEV } from '../dev.js';
+import { routerError } from './errors.js';
+import { OUTLET_DEPTH_KEY, ROUTER_KEY } from './keys.js';
+import type { Router } from './router-type.js';
+import type { RenderEntry } from './types.js';
 
 /**
  * Mode guard. Upstream has none to inherit.
@@ -104,8 +109,11 @@ function vaporComponentOf(entry: RenderEntry): unknown {
   );
 }
 
-/** The `createIf` flags compiler-vapor emits for a single-root `v-if` with a single-root `v-else`, keyed. */
-const IF_ELSE_SLOT = 261;
+/**
+ * The `createIf` flags compiler-vapor emits for `<component v-if /><slot v-else />`:
+ * a chain (2) keyed from branch 0 (1 << 3), so the selector returns a branch index.
+ */
+const IF_ELSE_SLOT = 10;
 
 export const RouterOutlet = defineVaporComponent({
   name: 'RouterOutlet',
@@ -127,12 +135,19 @@ export const RouterOutlet = defineVaporComponent({
       return entry ? vaporComponentOf(entry) : null;
     };
     // A `view` slot gets the component as a prop, a getter as compiled slot
-    // props are, and `<Component />` in it follows the route. Read once: a
-    // conditional `view` slot that is off here is not followed. With no default
-    // slot it stays mounted with `Component` null when nothing matches.
+    // props are, and `<Component />` in it follows the route. The props go
+    // through `createSlotProps`, as compiled `<slot :x>` does: that call is what
+    // switches on slot-prop delivery, and without it the slot receives an empty
+    // object (vuejs/core#16697). Read once: a conditional `view` slot that is
+    // off here is not followed. With no default slot it stays mounted with
+    // `Component` null when nothing matches.
     // tests/vapor/vapor-outlet-view-slot.test.ts.
-    const matched = slots.view
-      ? () => createSlot('view', { Component: component })
+    // Existence is asked with `in`: the slots proxy's `has` resolves the slot
+    // as `get` does, dynamic sources included, but `get` also builds a wrapper
+    // and adds a wrappers map to the raw slots, which `createSlot` never reads
+    // (Vue 3.6.0-rc.20; tests/vapor/vapor-outlet-slot-reads.test.ts).
+    const matched = 'view' in slots
+      ? () => createSlot('view', createSlotProps({ Component: component }))
       : () => createDynamicComponent(component);
 
     // With a default slot, the no-match branch is the slot, and it is created
@@ -141,22 +156,25 @@ export const RouterOutlet = defineVaporComponent({
     // once in setup and handed back after a child route had replaced it came
     // back as its last DOM with no effect behind it (the reactive-slot arm of
     // tests/vapor/vapor-outlet.test.ts). This is the call compiler-vapor emits
-    // for `<component :is="c" v-if="c" /><slot v-else />`, flags included;
+    // for `<component :is="c" v-if="c" /><slot v-else />`: a selector returning
+    // a branch index and one render function taking it, flags included;
     // tests/vapor/vapor-outlet-helpers.test.ts recompiles that template and
-    // compares. Without a slot there is no `createIf`, which brings its own
-    // anchor: the empty branch stays one node, the dynamic component's anchor.
-    // A static default slot outlet owns no anchor (one is kept only in
-    // development under a hot-updatable component), so with a slot the
-    // fallback branch is its content and the `createIf` anchor
-    // (tests/vapor/vapor-outlet.test.ts, both arms).
+    // compares. Without a slot there is no `createIf`: the empty branch stays
+    // one node, the dynamic component's anchor. A static default slot outlet
+    // owns no anchor (one is kept only in development under a hot-updatable
+    // component), and the `createIf` creates its own only at its first branch
+    // change (vuejs/core#16718), so a fallback shown at mount is its content
+    // alone (tests/vapor/vapor-outlet.test.ts, both arms).
     //
     // "With a default slot" includes one that may appear LATER. A conditional
     // slot, `<template v-if="on" #default>`, compiles to a dynamic source in
     // the raw slots' `$` list, and while its condition is off `slots.default`
     // is undefined. Read once in setup, that sent the outlet down the no-slot
     // path for its whole life (the conditional-slot arm of the same test). So
-    // `$` being present is enough to take the slot path; `createSlot` follows
-    // the source from there.
+    // `$` being present is enough to take the slot path. Compiled, `$` is
+    // `createDynamicSlots([...])`, the call that switches on the runtime's
+    // dynamic slot resolution (vuejs/core#16695), and `createSlot` follows the
+    // source from there.
     //
     // `slots` and `rawSlots` are the two property reads in the dependency
     // surface: Vapor's `setup` receives the component INSTANCE as its second
@@ -165,8 +183,8 @@ export const RouterOutlet = defineVaporComponent({
     // `?.`: handed a narrower object, the outlet falls back to the setup-time
     // read, it does not throw. tests/vapor/vapor-outlet-helpers.test.ts pins
     // both reads.
-    return slots.default || (ctx as { rawSlots?: { $?: unknown } }).rawSlots?.$
-      ? createIf(entryAt, matched, () => createSlot('default'), IF_ELSE_SLOT)
+    return 'default' in slots || (ctx as { rawSlots?: { $?: unknown } }).rawSlots?.$
+      ? createIf(() => (entryAt() ? 0 : 1), (i: number) => (i === 0 ? matched() : createSlot('default')), IF_ELSE_SLOT)
       : matched();
   },
 });

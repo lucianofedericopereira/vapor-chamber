@@ -16,7 +16,7 @@
  *   different rule.
  */
 
-import { BusError, conditionOf, conditionOfStatus, retryClass } from './failure';
+import { BusError, conditionOf, conditionOfStatus, retryClass } from './failure.js';
 
 /**
  * An RFC 9457 problem with the members the contract uses: `status` (for a

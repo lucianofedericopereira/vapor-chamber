@@ -64,7 +64,7 @@
        delimiters. Here the delimiters really are comments, textContent skips
        them, and the URL is assembled at runtime. (Described, not shown: a
        marker written into prose is still a marker to the stamper.) --}}
-  <span id="vc-vue-version" hidden><!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned --></span>
+  <span id="vc-vue-version" hidden><!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned --></span>
 
   {{-- 3. Vue, as a MODULE. Vapor ships only as `esm-browser` - there is no
           `vue.runtime-with-vapor.global.js` - so a classic <script src> tag
@@ -107,10 +107,13 @@
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         block.append(button, status);
-        VaporChamber.bindCommands(block, { bus });
+        // The bus outlives the element: both disposers go to the element's scope,
+        // which Vue stops when the element leaves the page (a swap, a closed
+        // panel), so a removed widget stops hearing the bus.
+        Vue.onScopeDispose(VaporChamber.bindCommands(block, { bus }));
         // The answer decides what the page hears. Bridge out of the shadow root to
         // whatever the page uses. A redirect is a navigation, not a failure to show.
-        bus.on('cartAdd', (cmd, result) => {
+        Vue.onScopeDispose(bus.on('cartAdd', (cmd, result) => {
           if (result.error?.code === 'transport:refused:redirect') return;
           status.textContent = result.ok ? '' : result.error.message;
           if (!result.ok) return;
@@ -118,7 +121,7 @@
             count: result.value.count,
             lastAdded: result.value.lastAdded,
           });
-        });
+        }));
         return block;
       },
     });
@@ -137,7 +140,8 @@
       seen++;
       document.getElementById('seen').textContent = String(seen);
       lines.unshift(`cart-added -> count ${e.detail.count} (${e.detail.lastAdded})`);
-      document.getElementById('log').textContent = lines.slice(0, 8).join('\n');
+      if (lines.length > 8) lines.pop(); // the eight shown, not every line of the page's life
+      document.getElementById('log').textContent = lines.join('\n');
     });
   </script>
 </body>

@@ -12,8 +12,8 @@
  *   createRouter({ routes, loaders: fetchLoaders() })
  */
 
-import { type HttpClient, type HttpRequestConfig, _groupsOf, createHttpClient } from '../http';
-import { type LoaderHandlers, interpolateLoad, routerError } from '../router/index';
+import { type HttpClient, type HttpRequestConfig, _groupsOf, createHttpClient } from '../http.js';
+import { type LoaderHandlers, interpolateLoad, routerError } from '../router/index.js';
 
 /** Fresh/stale windows for a cached loader read - the http client's own shape. */
 export type LoaderCache = { ttl?: number; staleTtl?: number; serveStaleOnError?: boolean };

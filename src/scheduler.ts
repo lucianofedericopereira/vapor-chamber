@@ -12,7 +12,7 @@
  * lane like one that succeeds, so a failure cannot deadlock the lane. A lane's
  * entry is reclaimed once it drains, so the map never grows unbounded.
  */
-import type { Delay } from './bounds';
+import type { Delay } from './bounds.js';
 
 export type Lanes = {
   /** Run `fn` after every earlier run in lane `key` has settled. */

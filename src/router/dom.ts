@@ -18,9 +18,9 @@
  * interaction, errors swallowed.
  */
 
-import { stripBase } from './history';
-import { delayOption } from '../bounds';
-import { pathActivity } from './url';
+import { stripBase } from './history.js';
+import { delayOption } from '../bounds.js';
+import { pathActivity } from './url.js';
 
 export type DomIntegrationOptions = {
   base: string;
@@ -327,6 +327,12 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   if (savingData()) return () => {};
 
   let aborted = false;
+  // The closures here share one context, and the router keeps the returned
+  // canceller for its life: the list is read from here and taken by the run,
+  // so the canceller does not hold the factories (and through them the
+  // table's records) after the run. A run that was cancelled first still
+  // takes it, and returns. tests/router/dom.test.ts.
+  let list: ReadonlyArray<() => Promise<unknown>> | null = factories;
   const abortEvents = ['scroll', 'click', 'keydown', 'pointerdown'] as const;
   // `{ once: true }` removes only the listener that actually FIRES, so the
   // returned canceller detaches the rest itself: otherwise a visitor who never
@@ -339,7 +345,9 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   for (const ev of abortEvents) window.addEventListener(ev, abort, { once: true, passive: true });
 
   const run = async () => {
-    for (const factory of factories) {
+    const own = list!;
+    list = null;
+    for (const factory of own) {
       if (aborted) break;
       try {
         await factory();

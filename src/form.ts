@@ -26,15 +26,15 @@
  * form.reset();          // restores initial field values
  */
 
-import { dict } from './dict';
-import { _componentId, signal } from './signal';
-import type { Signal, CreateSignal } from './signal';
-import { createCommandBus } from './command-bus';
-import type { CommandBus, PluginParts } from './command-bus';
-import { _busStores } from './applied-remotely';
-import { _fieldCell } from './store-base';
-import { _registerLocal } from './library-names';
-import { _definePlainStore } from './store/core';
+import { dict } from './dict.js';
+import { _componentId, signal } from './signal.js';
+import type { Signal, CreateSignal } from './signal.js';
+import { createCommandBus } from './command-bus.js';
+import type { CommandBus, PluginParts } from './command-bus.js';
+import { _busStores } from './applied-remotely.js';
+import { _fieldCell } from './store-base.js';
+import { _registerLocal } from './library-names.js';
+import { _definePlainStore } from './store/core.js';
 
 // ---------------------------------------------------------------------------
 // Types

@@ -28,7 +28,7 @@
 // Codepoint constants (pre-computed, zero runtime cost)
 // ============================================================
 
-import { countOption } from './bounds';
+import { countOption } from './bounds.js';
 
 const OPEN_BRACE = 0x7b;
 const CLOSE_BRACE = 0x7d;
@@ -234,13 +234,18 @@ export class StreamParser {
   /**
    * Signal end of input. Flushes a pending number that is complete, one that
    * ends in a digit. An unfinished one (`-`, `1.`, `1e`, `1e+`) is an error,
-   * as JSON.parse and the next character mid-stream say, never a value
+   * as JSON.parse and the next character mid-stream say, never a value; so
+   * is an input that ends inside a string, an escape or a keyword
    * (tests/stream-parser-malformed.test.ts).
    */
   end(): void {
     if (this.state >= S_NUM_MINUS && this.state <= S_NUM_EXP_DIGIT) {
       if (isDigit(this.numStr.charCodeAt(this.numStr.length - 1))) this.closeNumber();
       else this.err('Unexpected end: incomplete number');
+    } else if (this.state >= S_STRING && this.state <= S_HEX) {
+      this.err('Unexpected end: unterminated string');
+    } else if (this.state === S_KEYWORD) {
+      this.err('Unexpected end: incomplete keyword');
     }
     if (this.parents.length > 1) {
       this.err('Unexpected end: unclosed structure');

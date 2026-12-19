@@ -24,6 +24,7 @@ const OUTLET_IMPORTS = [
   'createDynamicComponent',
   'createIf',
   'createSlot',
+  'createSlotProps',
   'defineVaporComponent',
   'inject',
   'provide',
@@ -125,7 +126,8 @@ describe('Vapor outlet - dependency surface', () => {
 
     const conditional = await compileVapor(vue, '<Late><template v-if="s.on" #default><em>x</em></template></Late>');
     const unconditional = await compileVapor(vue, '<Plain><template #default><em>x</em></template></Plain>');
-    expect(conditional.code).toMatch(/\$: \[/);
+    // Since Vue 3.6.0-rc.20 (#16695) the source list is wrapped: the call switches on the runtime's dynamic slot resolution, and returns the array.
+    expect(conditional.code).toMatch(/\$: _createDynamicSlots\(\[/);
     expect(conditional.code).toMatch(/name: "default"/);
     expect(conditional.code).toMatch(/\bfn: /);
 

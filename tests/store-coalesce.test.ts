@@ -4,6 +4,8 @@
  * Shows: on both runtimes, three dispatches give chained results and one write, `$reset` chains, a seed lands at once, persist saves once, a write before an async read chains and the replay keeps it, undo throws `store:invalid:coalesce` (code only in production); without coalesce each dispatch writes.
  * See: log s36.62, tests/store-facts-lane.test.ts
  */
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { createCommandBus, type CommandResult } from '../src/command-bus';
 import { defineChamberStore as defineVue } from '../src/store';
@@ -15,6 +17,8 @@ type List = { items: number[] };
 const state = (): List => ({ items: [] });
 const reducers = { add: (s: List, n: number) => ({ items: [...s.items, n] }) };
 const tick = () => Promise.resolve();
+setFlagsFromString('--expose-gc');
+const gc = runInNewContext('gc') as () => void;
 
 for (const [runtime, define] of [['vue', defineVue], ['core', defineCore]] as const) {
   describe(`${runtime} store, coalesce`, () => {
@@ -85,6 +89,35 @@ for (const [runtime, define] of [['vue', defineVue], ['core', defineCore]] as co
         expect.objectContaining({ code: 'store:invalid:coalesce' }),
       );
     });
+
+    // The pending state is a one-shot hold: once written it is the cell's, and
+    // a state that replaced it (here a server's) must leave it collectable
+    // (log 36.F63, the store reading; the shape Vue 3.6.0-rc.20 fixed in
+    // Suspense, #16710).
+    for (const held of [false, true]) {
+      it(held ? 'control: a state the test holds is not collected' : 'a written pending state is not held once another state replaced it', async () => {
+        const bus = createCommandBus();
+        const list = (define as typeof defineCore)('list', { state, reducers, coalesce: true })(bus);
+        list.add(1);
+        await tick();
+        let first: List | null = list.state.value;
+        const ref = new WeakRef(first);
+        const keep = held ? first : null;
+        first = null;
+        seedStores(bus, { list: { items: [9] } });
+        // One read, as the render after a write makes. Vue 3.6's ref keeps the
+        // value it replaced (`_oldValue`) until its next read; that hold is
+        // Vue's, and this test is about the store's own.
+        void list.state.value;
+        for (let i = 0; i < 10 && ref.deref() !== undefined; i++) {
+          await new Promise((r) => setTimeout(r, 0));
+          gc();
+        }
+        expect(ref.deref() === undefined).toBe(!held);
+        expect([keep === null, list.state.value.items]).toEqual([!held, [9]]);
+        list.$dispose();
+      });
+    }
 
     it('control: without coalesce each dispatch writes', () => {
       const list = (define as typeof defineCore)('list', { state, reducers })(createCommandBus());

@@ -3,6 +3,8 @@
  *
  * This file renders nothing: it forwards Vue's own define* functions, so
  * rendering-side work (attrs fallthrough, interop, hydration) lands below it.
+ * So does how Vue reads root props: since Vue 3.6.0-rc.20 an `on*` function is
+ * the listener itself (see createVaporChamberApp).
  * The wrappers take an opt-in return generic (`<T = any>`) and `object`-typed
  * options, and createVaporChamberApp answers `unknown`: importing Vue's Vapor types here
  * would put a hard `vue` type dependency on the main barrel and break Vue-less
@@ -22,15 +24,15 @@ import {
   getDefineVaporComponentFn,
   getDefineVaporAsyncComponentFn,
   vueDetectionHint,
-} from './chamber';
-import { _report } from './report';
-import type { BaseBus, CommandBus, Handler, RegisterOptions, CommandResult } from './command-bus';
-import { _errResult } from './command-bus';
-import { commandState, type CommandState } from './command-state';
-import type { Signal } from './signal';
-import { DEV } from './dev';
-import { resolveBus, type BusOption, } from './shared-bus';
-import { _paceOf, pace, type Paced, type PaceOption, type PacedOn } from './pace';
+} from './chamber.js';
+import { _report } from './report.js';
+import type { BaseBus, CommandBus, Handler, RegisterOptions, CommandResult } from './command-bus.js';
+import { _errResult } from './command-bus.js';
+import { commandState, type CommandState } from './command-state.js';
+import type { Signal } from './signal.js';
+import { DEV } from './dev.js';
+import { resolveBus, type BusOption, } from './shared-bus.js';
+import { _paceOf, pace, type Paced, type PaceOption, type PacedOn } from './pace.js';
 
 /**
  * Why the `defineVapor*` wrappers warn instead of just returning null.
@@ -62,12 +64,13 @@ function devWarnNoVapor(api: string): void {
  * refresh, and setup() error recovery are Vue runtime behavior (per-beta detail:
  * CHANGELOG / whitepaper alignment log).
  *
- * `rootProps` are Vue's raw props, passed through unchanged: a plain value is
- * the value, and a FUNCTION is a getter that Vue calls for the value. So a
- * callback is wrapped, `{ onSave: () => onSave }`; passed bare it is called
- * and the component receives what it returned. (A function set on a
- * `defineWidget` element property is the opposite: it arrives as itself.)
- * Pinned by tests/vapor/vapor-subpath-wiring.test.ts.
+ * `rootProps` are Vue's raw props, passed through unchanged. A plain value is
+ * the value. A function under an `on*` key is the listener itself (Vue
+ * 3.6.0-rc.20, vuejs/core#16703), so a callback is passed bare, `{ onSave }`;
+ * wrapped as `() => onSave`, as this note advised through rc.19, the component
+ * receives the wrapper. A function under any other key is a getter that Vue
+ * calls for the value. (A function set on a `defineWidget` element property
+ * arrives as itself.) Pinned by tests/vapor/vapor-subpath-wiring.test.ts.
  *
  * Typed in src/vapor.ts as a `VaporChamberApp`, where Vue's types may be
  * named: here it answers `unknown`, and the root does not export it.
@@ -78,7 +81,7 @@ function devWarnNoVapor(api: string): void {
  * createVaporChamberApp(App).mount('#app');
  *
  * @example Root props
- * createVaporChamberApp(App, { title: 'Cart', onSave: () => onSave }).mount('#app');
+ * createVaporChamberApp(App, { title: 'Cart', onSave }).mount('#app');
  */
 export function createVaporChamberApp(
   rootComponent: object,

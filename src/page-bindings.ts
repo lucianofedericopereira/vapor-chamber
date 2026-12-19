@@ -7,12 +7,12 @@
  * the store's own per-field event.
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
-import type { BaseBus } from './command-bus';
-import { _storeOf } from './applied-remotely';
-import { commandState, type CommandState } from './command-state';
-import { _mountAttribute, _unmountCommand } from './command-binding';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import type { BaseBus } from './command-bus.js';
+import { _storeOf } from './applied-remotely.js';
+import { commandState, type CommandState } from './command-state.js';
+import { _mountAttribute, _unmountCommand } from './command-binding.js';
 
 /** The class the command binding sets while a press is in flight; a pending binding sets the same. */
 const LOADING_CLASS = 'vc-loading';

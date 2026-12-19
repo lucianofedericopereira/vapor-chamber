@@ -82,7 +82,7 @@ if (offenders.length > 0) {
   console.error('Unguarded process.env reads (ReferenceError in no-bundler delivery):\n');
   for (const offender of offenders) console.error(`  ${offender}`);
   console.error(
-    "\nUse the shared `DEV` flag: import { DEV } from './dev' (build-time const-folded).",
+    "\nUse the shared `DEV` flag: import { DEV } from './dev.js' (build-time const-folded).",
   );
   process.exit(1);
 }

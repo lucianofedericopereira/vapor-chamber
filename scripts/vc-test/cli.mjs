@@ -7,6 +7,7 @@
  *                                     [--reporter=json --outputFile=report.json]
  *                                     [--shard=M/N] [--last-failed]
  *     node scripts/vc-test/cli.mjs related <changed files...> --run [same options]
+ *     node scripts/vc-test/cli.mjs --crucible-worker <rules.json> <root> <filter>   (crucible.mjs)
  *
  * One Vite server transforms every module. Each test file gets a fresh module
  * runner, so its modules, the runtime and the setup files are evaluated anew
@@ -38,6 +39,7 @@ import {
   ssrModuleExportsKey,
   ssrRolldownRuntimeKey,
 } from 'vite/module-runner';
+import { crucibleWorker } from './crucible.mjs';
 import { createDom, createJsdom } from './dom.mjs';
 import { compileMarkdown, CRUCIBLE_SUFFIX, hasMarkdownCode, isMarkdownTest, MARKDOWN_SUFFIX, markdownLanguage, unsupportedLanguage } from './markdown.mjs';
 
@@ -84,6 +86,13 @@ function bareMap(map, startOffset) {
 function parseArgs(argv) {
   const opts = { command: 'run', filters: [], reporter: 'default', outputFile: undefined, config: undefined, root: process.cwd(), namePattern: undefined, shard: undefined, lastFailed: false, related: [], coverage: false, coverageRaw: undefined, maxWorkers: undefined, fileList: undefined, poolChild: false };
   const args = [...argv];
+  // Crucible's worker (crucible.mjs): `--crucible-worker <rules.json> <root> <filter>`, nothing else.
+  if (args[0] === '--crucible-worker') {
+    opts.command = 'crucible';
+    opts.crucible = { rulesFile: args[1], filterText: args[3] ?? '' };
+    opts.root = resolve(args[2] ?? process.cwd());
+    return opts;
+  }
   if (args[0] === 'run' || args[0] === 'related') opts.command = args.shift();
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -1613,6 +1622,21 @@ async function main() {
   const onException = (error) => host.unhandled?.push({ kind: 'error', test: host.currentTest, error });
   process.on('unhandledRejection', onRejection);
   process.on('uncaughtException', onException);
+
+  if (opts.command === 'crucible') {
+    await crucibleWorker({
+      ...opts.crucible,
+      root: server.config.root,
+      host,
+      coverage: COVERAGE,
+      runFile: (file) => runFile(server, file, { host, test, setupFiles }),
+      environmentOf: (file) => environmentOf(file, test.environment ?? 'node'),
+    });
+    for (const t of teardowns.reverse()) await t();
+    await server.close();
+    finished = true;
+    process.exit(0);
+  }
 
   const configured = opts.maxWorkers ?? (Number.isFinite(test.maxWorkers) ? test.maxWorkers : undefined) ?? (process.env.VC_MAX_WORKERS ? Number(process.env.VC_MAX_WORKERS) : undefined);
   opts.workers = test.fileParallelism === false || opts.poolChild ? 1 : Math.max(1, Math.min(configured ?? Math.min(4, availableParallelism()), files.length || 1));

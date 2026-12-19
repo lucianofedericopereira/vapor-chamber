@@ -4,7 +4,7 @@
  */
 
 import type { ShallowRef } from 'vue';
-import type { RouterError } from './errors';
+import type { RouterError } from './errors.js';
 import type {
   AfterEachHook,
   NavigationGuard,
@@ -14,7 +14,7 @@ import type {
   RouteRecord,
   RouteSnapshot,
   TableRecord,
-} from './types';
+} from './types.js';
 
 export type Router<TName extends string = string> = {
   /** Reactive snapshot: `.value.location` (URL state), `.value.render`

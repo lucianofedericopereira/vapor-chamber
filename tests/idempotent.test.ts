@@ -3,6 +3,8 @@
  * Why: a double click or repeated submit must run its handler once, while a failed run must stay retryable and different keys must stay independent.
  * Shows: concurrent duplicates and repeats inside the TTL run the handler once, failures are not cached, the key defaults to the dispatch id, a custom key or null key is honoured, the actions filter scopes dedup, and maxSize evicts the oldest done entry.
  */
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect } from 'vitest';
 import { idempotent } from '../src/plugins-extra';
 import { createAsyncCommandBus } from '../src/command-bus';
@@ -113,4 +115,33 @@ describe('idempotent - done-cache eviction and rejection', () => {
     expect(second.ok).toBe(true);
     expect(attempts).toBe(2);
   });
+
+  // A duplicate answered here never reaches `begin`, which is what let go of
+  // the command `reuse` kept for it: the plugin held that command (target,
+  // payload, meta, signal) until the next one came. `cache()` already lets go
+  // on its hit. A temporary released once its work ends, as Vue 3.6.0-rc.20
+  // does for its own (#48; log 36.F63, the core reading).
+  for (const how of ['control: ran', 'remembered', 'in flight'] as const) {
+    it(`a duplicate answered ${how} is not held by the plugin afterwards`, async () => {
+      setFlagsFromString('--expose-gc');
+      const gc = runInNewContext('gc') as () => void;
+      const bus = createAsyncCommandBus({ retry: false });
+      bus.use(idempotent());
+      bus.register('order', async () => { await tick(how === 'in flight' ? 5 : 0); return 'ok'; });
+      // The control refs the command that ran through `begin`, which always let go.
+      let target: { id: number } | null = { id: 1 };
+      const ref = new WeakRef(target);
+      const first = bus.dispatch('order', how === 'control: ran' ? target : { id: 1 });
+      if (how === 'remembered') await first;
+      const dup = await bus.dispatch('order', how === 'control: ran' ? { id: 1 } : target);
+      target = null;
+      await first;
+      expect(dup.value).toBe('ok');
+      for (let i = 0; i < 10 && ref.deref() !== undefined; i++) {
+        await tick();
+        gc();
+      }
+      expect(ref.deref()).toBeUndefined();
+    });
+  }
 });

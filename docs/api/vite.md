@@ -17,7 +17,7 @@ import { ... } from 'vapor-chamber/vite';
 
 ### vaporChamberHMR
 
-**Function** - [src/vite-hmr.ts:132](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L132)
+**Function** - [src/vite-hmr.ts:133](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L133)
 
 ```ts
 vaporChamberHMR(options?: VaporChamberHMROptions) => any
@@ -33,7 +33,7 @@ Injects a small runtime shim that:
 
 ### vaporChamberTest
 
-**Function** - [src/vite-hmr.ts:597](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L597)
+**Function** - [src/vite-hmr.ts:598](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L598)
 
 ```ts
 vaporChamberTest(options?: VaporChamberTestOptions) => any
@@ -70,7 +70,7 @@ export default defineConfig({
 
 ### vaporChamberWire
 
-**Function** - [src/vite-hmr.ts:442](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L442)
+**Function** - [src/vite-hmr.ts:443](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L443)
 
 ```ts
 vaporChamberWire(options?: VaporChamberWireOptions) => any
@@ -146,7 +146,7 @@ export default defineConfig({
 
 ### VaporChamberHMROptions
 
-**Type alias** - [src/vite-hmr.ts:85](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L85)
+**Type alias** - [src/vite-hmr.ts:86](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L86)
 
 ```ts
 export type VaporChamberHMROptions = {
@@ -207,7 +207,7 @@ bus.register('cartAdd', handler)
 
 ### VaporChamberTestOptions
 
-**Type alias** - [src/vite-hmr.ts:489](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L489)
+**Type alias** - [src/vite-hmr.ts:490](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L490)
 
 ```ts
 export type VaporChamberTestOptions = {
@@ -233,7 +233,7 @@ export type VaporChamberTestOptions = {
 
 ### VaporChamberWireOptions
 
-**Type alias** - [src/vite-hmr.ts:334](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L334)
+**Type alias** - [src/vite-hmr.ts:335](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vite-hmr.ts#L335)
 
 ```ts
 export type VaporChamberWireOptions = {

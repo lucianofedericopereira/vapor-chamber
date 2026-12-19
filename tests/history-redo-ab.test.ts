@@ -43,7 +43,7 @@ const REVERT_FIX: Array<[string, string]> = [
 ];
 // biome-ignore-end lint/suspicious/noTemplateCurlyInString: end of the verbatim-source block
 
-const toSrc = (src: string): string => src.replace(/from '\.\/([\w/-]+)'/g, "from '../../../src/$1'");
+const toSrc = (src: string): string => src.replace(/from '\.\/([\w/-]+)(?:\.js)?'/g, "from '../../../src/$1'");
 
 /** The arm's ledger: shipped, or with the fix reverted. */
 function deriveLedger(revert: boolean): string {
@@ -65,8 +65,8 @@ function deriveLedger(revert: boolean): string {
 /** The arm's plugins-core: shipped text, importing the arm's own ledger. */
 function derivePlugins(ledgerModule: string): string {
   const src = readFileSync(resolve(HERE, '../src/plugins-core.ts'), 'utf8');
-  if (!src.includes("from './ledger'")) {
-    throw new Error("history-redo-ab: plugins-core no longer imports './ledger' - the arms would not reach the derived ledger.");
+  if (!src.includes("from './ledger.js'")) {
+    throw new Error("history-redo-ab: plugins-core no longer imports './ledger.js' - the arms would not reach the derived ledger.");
   }
   return toSrc(src).replace("from '../../../src/ledger'", `from './${ledgerModule}'`);
 }

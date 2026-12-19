@@ -57,7 +57,8 @@
  *   - Vite >= 7.0.0 (programmatic build API + library mode)
  *   - @vitejs/plugin-vue >= 5.0.0 (Vue 3.6 Vapor SFC support - earlier
  *     plugin-vue versions only handle 3.5 VDOM and silently skip vapor blocks)
- *   - Vue >= 3.5.45 (composables) or >= 3.6.0-beta.14 (full Vapor surface)
+ *   - Vue in the peer range of package.json: 3.5 (composables) or 3.6
+ *     (full Vapor surface)
  *
  * If you're on plugin-vue v4 the HMR plugin still works for VDOM SFCs but
  * you'll miss Vapor support entirely - Vapor `<script setup vapor>` blocks

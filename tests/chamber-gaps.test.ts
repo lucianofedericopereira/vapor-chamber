@@ -218,7 +218,11 @@ describe('KeepAlive wiring through configureVue', () => {
     chamber.resetCommandBus();
   });
 
-  it('falls back to getCurrentInstance when hasInjectionContext is absent', async () => {
+  // Every Vue the peer range admits (>=3.5.48) has hasInjectionContext (3.3+), so
+  // the getCurrentInstance() fallback was removed, as the floor rows remove what
+  // a floor makes unneeded (decisions 2026-11-12; log 36.F63.2, bindings F10).
+  // A namespace without it registers no hooks: the guard cannot tell a setup.
+  it('registers no hooks when hasInjectionContext is absent, whatever getCurrentInstance says', async () => {
     vi.resetModules();
     const chamber = await import('../src/chamber');
 
@@ -231,7 +235,7 @@ describe('KeepAlive wiring through configureVue', () => {
     });
 
     chamber.tryKeepAliveHooks(() => {}, () => {});
-    expect(pause).toBeTypeOf('function');
+    expect(pause).toBeUndefined();
   });
 });
 

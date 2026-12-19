@@ -16,19 +16,19 @@
  * of the actions it covers, below every plugin, so no install order exists.
  */
 
-import type { ActionScope, BusError, BusOutbox, Command, CommandResult, SendAt, Transport } from './command-bus';
-import type { ActionFilter } from './action-filter';
-import { Accepted } from './accepted';
-import { countOption, delayOption, isDelay } from './bounds';
-import { abortedResult, failureCondition, _failures, _inScope, _okResult, _errResult, ownerOf, _OUTBOX, _recordKeyed, _sendAt } from './command-bus';
-import { _report } from './report';
-import { createSleeper } from './scheduler';
-import { signal } from './signal';
-import type { Signal } from './signal';
-import { _stateHalf, type StateHalf } from './store-base';
-import { _plainRuntime } from './store/core';
-import { saveTo, type PersistStorage } from './store-persist';
-import { _hasTabs, _shareStates } from './store-share';
+import type { ActionScope, BusError, BusOutbox, Command, CommandResult, SendAt, Transport } from './command-bus.js';
+import type { ActionFilter } from './action-filter.js';
+import { Accepted } from './accepted.js';
+import { countOption, delayOption, isDelay } from './bounds.js';
+import { abortedResult, failureCondition, _failures, _inScope, _okResult, _errResult, ownerOf, _OUTBOX, _recordKeyed, _sendAt } from './command-bus.js';
+import { _report } from './report.js';
+import { createSleeper } from './scheduler.js';
+import { signal } from './signal.js';
+import type { Signal } from './signal.js';
+import { _stateHalf, type StateHalf } from './store-base.js';
+import { _plainRuntime } from './store/core.js';
+import { saveTo, type PersistStorage } from './store-persist.js';
+import { _hasTabs, _shareStates } from './store-share.js';
 
 
 /** Lightweight unique record ID - timestamp + random suffix (same style as the WS transport). */

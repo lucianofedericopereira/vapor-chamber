@@ -6,7 +6,7 @@
  * transaction, so a write is atomic.
  */
 
-import type { PersistStorage } from './store-persist';
+import type { PersistStorage } from './store-persist.js';
 
 /** @internal One object store of one database: `indexedDbStorage`'s. */
 export function _idbStore(dbName: string, storeName: string) {

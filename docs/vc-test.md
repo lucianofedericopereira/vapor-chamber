@@ -201,6 +201,27 @@ Built:
 Not built yet: nothing this repository's suite calls. `jsdom` is built for a project that declares
 it (the panel's seven files); this repository has none beyond `tests/vc-test-dom.test.ts`.
 
+## Crucible
+
+`node scripts/vc-test/cli.mjs --crucible-worker <rules.json> <root> <filter>` makes vc-test a worker
+of Crucible's JavaScript side (its `crates/js/PROTOCOL.md`): files on stdin, one a line; Crucible's
+events on stdout, a test at a time; a `done` line after each file. A project names it in its
+`crucible.md`:
+
+```json
+{"js": {"runner": "scripts/vc-test/cli.mjs"}}
+```
+
+The files run as under `run`: the same config, setup files and isolation. What the protocol adds:
+- Outcomes: `pass`, `fail` (an `AssertionError`), `error` (anything else thrown, and an unhandled
+  error), `skip`, `incomplete` (a todo) and `risky` (passed with no `expect`).
+- A file that does not load, or whose `beforeAll`/`afterAll` throws, ends with code 2.
+- The worker keeps stdin: a test reads a stand-in `process.stdin`, a new one each file.
+- One environment a process, as in `runPool`: a file of another runs on a worker of its own.
+- Under `CRUCIBLE_JS_COVERAGE`, V8's ranges per test, raw, for Crucible to turn into lines.
+
+Tests: `tests/vc-test-crucible-worker.test.ts`. Code: `scripts/vc-test/crucible.mjs`.
+
 ## The measured gap
 
 Measured on 2026-12-01 over the whole default project: 509 files and 5073 tests. vc-test passes all

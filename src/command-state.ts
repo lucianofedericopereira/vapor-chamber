@@ -16,12 +16,12 @@
  * against 35 (docs/decisions.md, 2026-10-01).
  */
 
-import { signal, type Signal } from './signal';
-import { _report } from './report';
-import { createFastLane, type FastLane } from './fast-lane';
-import { countOption } from './bounds';
-import { DEV } from './dev';
-import { _factsSetter, _failures, _isSyncBus, _targetKey, type BaseBus, type Command, type CommandResult, type Facts } from './command-bus';
+import { signal, type Signal } from './signal.js';
+import { _report } from './report.js';
+import { createFastLane, type FastLane } from './fast-lane.js';
+import { countOption } from './bounds.js';
+import { DEV } from './dev.js';
+import { _factsSetter, _failures, _isSyncBus, _targetKey, type BaseBus, type Command, type CommandResult, type Facts } from './command-bus.js';
 
 const fail = _failures('core');
 // The build profile: true from `vaporChamberWire({ profile: 'lean' })`, false

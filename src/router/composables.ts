@@ -8,12 +8,12 @@
  */
 
 import { type Ref, computed, customRef, getCurrentScope, inject, onScopeDispose } from 'vue';
-import { routerError } from './errors';
-import { ROUTER_KEY } from './keys';
-import { type Breadcrumb, type MenuItem, _buildMenuCached, buildBreadcrumbs } from './menu';
-import type { Router } from './router-type';
-import type { QueryParamDef, RouteLocation } from './types';
-import { decodeQueryParam, encodeQueryParam, resolveQueryHistory } from './url';
+import { routerError } from './errors.js';
+import { ROUTER_KEY } from './keys.js';
+import { type Breadcrumb, type MenuItem, _buildMenuCached, buildBreadcrumbs } from './menu.js';
+import type { Router } from './router-type.js';
+import type { QueryParamDef, RouteLocation } from './types.js';
+import { decodeQueryParam, encodeQueryParam, resolveQueryHistory } from './url.js';
 
 export function useRouter(): Router {
   const router = inject<Router>(ROUTER_KEY);

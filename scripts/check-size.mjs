@@ -957,7 +957,13 @@ const BUDGETS = {
   // Then log 36.F61 (a form's DOM ids from Vue's useId() inside a setup, so a page from any request hydrates with its ids: the slot configureVue fills): +36/+1. 99,414/30,810. Raised to measured.
   // Then log 36.F61 (data-vc-show hides through an inline display too and puts back the element's own, as Vue's v-show; `hidden` alone lost to any author display rule): +103/+26. 99,517/30,836. Raised to measured. A first form, a write guard and a separate own-display reader, was +151: squeezed.
   // Then the rc.19 cycle (v-vc-command also writes data-vc-state, which a bound :class cannot take away; vuejs/core#16603 writes a root's class whole): +110/+27 against the same build without it, 99,622/30,863. Raised to measured. Tree-shaken: a Vapor app with vcCommandVapor +41 B brotli, bindCommands +39.
-  'vapor-chamber.iife.min.js':          { rawMax: 99_622, brotliMax: 30_863 },
+  // Then the rc.20 cycle (Vite 8.4.2 -> 8.4.4, rolldown 1.5.0 -> 1.5.1; the rc.19 source built on the new toolchain reads the same bytes, so no src change): -331/-171, 99,291/30,692. Lowered to measured.
+  // Then the rc.20 side-by-side fixes (log 36.F63), each commit built by ab:dists: Accepted lets go of its start (c45635e +41/+53, then 0b95712 the latch on #start -16/-13); use() refuses a plugin part that is not a function (408fd0c +77/+5); a coalesced store lets go of its written state (31c0e12 +40/+46); DirectiveState keys and addedTabindex in its literal (2a643b1 +29/-37); the widget's onVisible a WeakMap (c62ba14 +4/+20). 99,466/30,766. Raised to measured (correctness over size, as recorded above).
+  // Then (log 36.F63.2) a failed send leaves a control bound with no Vue as if the change never happened (7df8ef8): +761/+213. The squeeze is in it (one `landed` for success, failure and a late result: -128/-54 against three functions); what is left is the feature (the landing ~330 B min, the value reader ~115, the radio group ~175). Then no array on a success (speed wins size, owner): +9/+6. 100,236/30,985. Raised to measured.
+  // Then (log 36.F63.2, bindings F10) the KeepAlive guard's getCurrentInstance() fallback removed, unreachable for every admitted Vue (a9b74e8): -83 raw, +40 brotli. Code only left; the brotli rise is the compressor's (a Vue app's consumer bundle -122/-42, a Vapor app's -110/-32, every other row +0). 100,153/31,025. Set to measured.
+  // Then (log 36.F63.3, the Pinia harvest's L1) saveTo refuses a saved value of another kind than state() (9898e2a): +241/+80, all of it in store-persist (the warning ships, as validate's does; one state() call, the kind). Consumers: a page that persists a store +241/+60, every other row +0. The nodenext .js specifiers before it (f7c2a5c) move no JS. 100,394/31,105. Raised to measured (correctness over size).
+  // Then (log 36.F63.3) the saved value must fit state()'s shape, not only its kind (e004b07; owner: "there are 0 retro comp"): +334/+82, all store-persist (misfit's walk and its three reasons). Consumers: the page that persists a store +338/+106, every other row +0. 100,728/31,187. Raised to measured (correctness over size).
+  'vapor-chamber.iife.min.js':          { rawMax: 100_728, brotliMax: 31_187 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1110,7 +1116,10 @@ const BUDGETS = {
   // Then log 36.F61 (see the full IIFE's note): +20/+29. 71,955/22,470. Raised to measured.
   // Then log 36.F61 (data-vc-show, see the full IIFE's note): +103/-30. 72,058/22,440. Raw raised, brotli lowered, to measured.
   // Then the rc.19 cycle (data-vc-state, see the full IIFE's note): +111/+80, 72,169/22,520. Raised to measured.
-  'vapor-chamber-core.iife.min.js':     { rawMax: 72_169, brotliMax: 22_520 },
+  // Then the rc.20 cycle (toolchain only, see the full IIFE's note): -168/-134, 72,001/22,386. Lowered to measured.
+  // Then the rc.20 side-by-side fixes (see the full IIFE's note): Accepted +41/+16 then -16/-39, plugin parts +80/+37, coalesce +40/+61, DirectiveState +29/+3; the widget is not in this IIFE. 72,175/22,464. Raised to measured.
+  // Then (log 36.F63.2) a failed control goes back (see the full IIFE's note): +766/+194 after no array on a success. 72,941/22,658. Raised to measured.
+  'vapor-chamber-core.iife.min.js':     { rawMax: 72_941, brotliMax: 22_658 },
   // Then the bundler alone (rolldown 1.2.12 -> 1.2.15 with vite 8.3.5, no source changed): elements brotli 22,542 -> 22,581 (+39), raw 72,256 -> 72,208. Raised to measured. Full and core moved down and stay under.
   // Then log 36.F41, `store.$ready` (see the full IIFE's note): 72,321/22,634. Raised to measured.
   // Then log 36.F42 (B4, see the full IIFE's note): 72,636/22,719. Raised to measured.
@@ -1133,7 +1142,11 @@ const BUDGETS = {
   // Then log 36.F61 (form ids, see the full IIFE's note): +36/+80. 74,440/23,232. Raised to measured. The core IIFE carries no Vue wiring and is unchanged.
   // Then log 36.F61 (data-vc-show, see the full IIFE's note): +103/-33. 74,543/23,199. Raw raised, brotli lowered, to measured.
   // Then the rc.19 cycle (data-vc-state, see the full IIFE's note): +110/+26, 74,653/23,225. Raised to measured.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 74_653, brotliMax: 23_225 },
+  // Then the rc.20 cycle (toolchain only, see the full IIFE's note): -215/-89, 74,438/23,136. Lowered to measured.
+  // Then the rc.20 side-by-side fixes (see the full IIFE's note): Accepted +41/-9 then -16/+43, plugin parts +80/+42, coalesce +40/-33, DirectiveState +29/+17, widget +4/-11. 74,616/23,185. Raised to measured.
+  // Then (log 36.F63.2) a failed control goes back (see the full IIFE's note): +766/+254 after no array on a success. 75,382/23,439. Raised to measured.
+  // Then the getCurrentInstance() fallback removed (see the full IIFE's note): -62 raw, +6 brotli. 75,320/23,445. Set to measured.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 75_320, brotliMax: 23_445 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };

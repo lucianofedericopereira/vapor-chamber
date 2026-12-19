@@ -58,7 +58,7 @@ reached. A display bound before its store is a development warning
 
 ## Run
 
-It needs **Node <!-- vc:nodeEngines -->>=24.5.0<!-- /vc:nodeEngines -->**, the library's range. Astro 7.4's own floor,
+It needs **Node <!-- vc:nodeEngines -->>=24.5.0<!-- /vc:nodeEngines -->**, the library's range. Astro 7.5's own floor,
 22.23.4, is below it.
 
 ```bash

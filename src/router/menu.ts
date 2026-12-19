@@ -27,11 +27,11 @@
  * setRoutes/reload; only the per-path active stamps are rebuilt (36.F59).
  */
 
-import { DEV } from '../dev';
-import { routerError } from './errors';
-import type { RouteLocation, RouteParams, TableRecord } from './types';
-import { renderSegments } from './table';
-import { pathActivity } from './url';
+import { DEV } from '../dev.js';
+import { routerError } from './errors.js';
+import type { RouteLocation, RouteParams, TableRecord } from './types.js';
+import { renderSegments } from './table.js';
+import { pathActivity } from './url.js';
 
 export type MenuItem = {
   name: string;

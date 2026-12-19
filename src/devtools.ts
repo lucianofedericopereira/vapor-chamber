@@ -5,8 +5,8 @@
  * Requires @vue/devtools-api to be installed - silently no-ops if not present.
  */
 
-import type { ActionScope, Command, CommandResult, Hook, Listener } from './command-bus';
-import { GLYPH_FAIL, GLYPH_OK } from './glyphs';
+import type { ActionScope, Command, CommandResult, Hook, Listener } from './command-bus.js';
+import { GLYPH_FAIL, GLYPH_OK } from './glyphs.js';
 
 const INSPECTOR_ID = 'vapor-chamber';
 const LAYER_ID = 'vapor-chamber';

@@ -19,7 +19,7 @@ Also exports everything from [`vapor-chamber/vitest/pure`](vitest-pure.md), docu
 
 ### VaporChamberFixtures
 
-**Interface** - [src/vitest.ts:136](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L136)
+**Interface** - [src/vitest.ts:140](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L140)
 
 ```ts
 export interface VaporChamberFixtures {
@@ -45,7 +45,7 @@ expect(val: any, message?: string) => Chai.Assertion
 
 ### it
 
-**Variable** - [src/vitest.ts:154](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L154)
+**Variable** - [src/vitest.ts:158](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L158)
 
 ```ts
 it<ExtraContext extends TestScoped<VaporChamberFixtures>>(name: string | Function, fn?: import("vitest").TestFunction<ExtraContext> | undefined, options?: number) => void
@@ -56,7 +56,7 @@ The same API as `test`, as Vitest's `it` is its `test`.
 
 ### test
 
-**Variable** - [src/vitest.ts:127](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L127)
+**Variable** - [src/vitest.ts:131](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vitest.ts#L131)
 
 ```ts
 test<ExtraContext extends TestScoped<VaporChamberFixtures>>(name: string | Function, fn?: import("vitest").TestFunction<ExtraContext> | undefined, options?: number) => void

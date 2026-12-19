@@ -243,7 +243,7 @@ command such as `drawerEnter`. Bind them with `<Transition v-bind="hooks">`. On 
 
 `<Transition mode="out-in">` works with these hooks on a sync bus or an async one. On a sync bus
 the hooks call `done()` at once, and Vue queues the swap, so it settles as the default mode does
-(vuejs/core#15727, fixed in 3.5.45 and 3.6.0-rc.15; both peer floors, 3.5.45 and rc.17, include it).
+(vuejs/core#15727, fixed in 3.5.45 and 3.6.0-rc.15; both peer floors, <!-- vc:vuePeer35 -->3.5.48<!-- /vc:vuePeer35 --> and <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned -->, include it).
 
 ## Build a form
 

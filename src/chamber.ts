@@ -22,15 +22,15 @@
  * CHANGELOG.md.
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
-import { disposeAll, _pastSeal, _isAsyncBus, _mayReject, _errResult, _scoped, type ScopeOptions, type BaseBus, type CommandBus,type Command, type CommandResult, type CommandMap, type TargetOf, type PayloadOf, type ResultOf, type Handler, type PluginParts, type RegisterOptions, type Listener } from './command-bus';
-import { _wireComponentId, configureSignal, signal } from './signal';
-import { createLedger, recordOn } from './ledger';
-import { countOption } from './bounds';
-import { commandState, type CommandState, type CommandStateOptions } from './command-state';
-import { getCommandBus, resetCommandBus, resolveBus, setCommandBus, type BusOption, type ResultOn } from './shared-bus';
-import { _paceOf, pace, type PaceOption, type PacedOn } from './pace';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { disposeAll, _pastSeal, _isAsyncBus, _mayReject, _errResult, _scoped, type ScopeOptions, type BaseBus, type CommandBus,type Command, type CommandResult, type CommandMap, type TargetOf, type PayloadOf, type ResultOf, type Handler, type PluginParts, type RegisterOptions, type Listener } from './command-bus.js';
+import { _wireComponentId, configureSignal, signal } from './signal.js';
+import { createLedger, recordOn } from './ledger.js';
+import { countOption } from './bounds.js';
+import { commandState, type CommandState, type CommandStateOptions } from './command-state.js';
+import { getCommandBus, resetCommandBus, resolveBus, setCommandBus, type BusOption, type ResultOn } from './shared-bus.js';
+import { _paceOf, pace, type PaceOption, type PacedOn } from './pace.js';
 
 /**
  * Build-time flag injected by `scripts/build.mjs` via Vite `define`: `true` in
@@ -74,7 +74,7 @@ declare const __VC_WIRED__: boolean | undefined;
  */
 declare const __VC_WIRED_BUILD__: boolean | undefined;
 
-import type { Signal } from './signal';
+import type { Signal } from './signal.js';
 
 // ---------------------------------------------------------------------------
 // Signal abstraction
@@ -90,13 +90,12 @@ import type { Signal } from './signal';
 
 // Re-export the signal API so existing import paths (`from 'vapor-chamber'`)
 // keep working without source change.
-export type { Signal, CreateSignal } from './signal';
+export type { Signal, CreateSignal } from './signal.js';
 export { configureSignal };
 export { signal };
 
 let _vueOnScopeDispose: ((fn: () => void) => void) | null = null;
 let _vueGetCurrentScope: (() => any) | null = null;
-let _vueGetCurrentInstance: (() => any) | null = null;
 /** Vue 3.3+. True inside BOTH a Vapor and a VDOM setup() - see tryKeepAliveHooks. In development, with Vue 3.6.0-rc.17+, also confirmed by useInstanceInfo() (applyVueModule). */
 let _vueHasInjectionContext: (() => boolean) | null = null;
 /** Development only: Vue's own hasInjectionContext and useInstanceInfo, which applyVueModule composes into the one above. */
@@ -175,11 +174,9 @@ function applyVueModule(vue: any): void {
   if (typeof vue.getCurrentScope === 'function') {
     _vueGetCurrentScope = vue.getCurrentScope;
   }
-  if (typeof vue.getCurrentInstance === 'function') {
-    _vueGetCurrentInstance = vue.getCurrentInstance;
-  }
   // hasInjectionContext() (Vue 3.3+) - the only "am I inside a setup()?" probe
-  // that answers TRUE in Vapor as well as VDOM. See tryKeepAliveHooks.
+  // that answers TRUE in Vapor as well as VDOM. See tryKeepAliveHooks. Every
+  // Vue the peer range admits has it, so getCurrentInstance() is not read.
   if (typeof vue.hasInjectionContext === 'function') {
     _vueHasInjectionContext = vue.hasInjectionContext;
   }
@@ -789,9 +786,11 @@ export function _pendingOnce(bus: BaseBus, action: string, target?: unknown): Re
  * every VAPOR component - the platform this library is named for - while
  * working in VDOM. `hasInjectionContext()` (Vue 3.3+) is
  * the one probe that is true in both modes and false in a bare `effectScope()`,
- * measured alongside. `getCurrentInstance()` remains the fallback for a
- * partially-supplied Vue namespace that predates it.
- * Pinned by `tests/keepalive-input-scope-fixture.test.ts`.
+ * measured alongside. Every Vue the peer range admits (>=3.5.48) has it, so
+ * the `getCurrentInstance()` fallback for a namespace without it was removed
+ * (decisions 2026-12-18, log 36.F63.2): such a namespace registers no hooks.
+ * Pinned by `tests/keepalive-input-scope-fixture.test.ts` and
+ * `tests/chamber-gaps.test.ts`.
  *
  * The null is PERMANENT, not a gap awaiting a fix: on the Vapor roadmap
  * (vuejs/core#13687, Jul 20) a Vue core maintainer confirmed it is
@@ -811,10 +810,7 @@ export function _pendingOnce(bus: BaseBus, action: string, target?: unknown): Re
  * @internal - used by composables that manage bus subscriptions.
  */
 export function tryKeepAliveHooks(onPause: () => void, onResume: () => void): void {
-  const inSetup = _vueHasInjectionContext
-    ? _vueHasInjectionContext()
-    : !!_vueGetCurrentInstance?.();
-  if (!inSetup) return;
+  if (_vueHasInjectionContext?.() !== true) return;
   _vueOnDeactivated?.(onPause);
   _vueOnActivated?.(onResume);
 }

@@ -35,3 +35,27 @@ describe.each(BUSES)('attach() return on the %s bus', (_name, make) => {
     expect(plugins(bus)).toHaveLength(0);
   });
 });
+
+// The same shape on the parts the bus calls later without a check: a
+// non-function `dispose` made `bus.dispose()` throw half-way, so the plugins,
+// transports and requests after it were never cleaned up; a non-function
+// `forget` threw inside an undo. use() refuses such a plugin, as it refuses one
+// with no part it places (log 36.F63, the core reading).
+describe.each(BUSES)('a part that is not a function, on the %s bus', (_name, make) => {
+  it.each(['dispose', 'forget', 'started', 'settled', 'authorize', 'validate', 'reuse', 'admit', 'begin', 'attach'])('use() refuses a %s that is not a function, and installs nothing', (part) => {
+    const bus = make();
+    let disposed = 0;
+    bus.use({ settled() {}, dispose: () => { disposed++; } });
+    const bad = { settled() {}, validate: () => undefined, [part]: 42 } as unknown as PluginParts;
+    let code: string | undefined;
+    try { bus.use(bad); } catch (e) { code = (e as { code?: string }).code; }
+    expect([code, plugins(bus)]).toEqual(['core:invalid:plugin', [expect.anything()]]);
+    bus.dispose();
+    expect(disposed).toBe(1);
+  });
+
+  it('control: a part left undefined is no part', () => {
+    const bus = make();
+    expect(() => bus.use({ settled() {}, dispose: undefined, forget: undefined })).not.toThrow();
+  });
+});

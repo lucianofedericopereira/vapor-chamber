@@ -157,7 +157,7 @@ function resolveDevFlag() {
     name: 'vc-dev-flag',
     enforce: 'pre',
     resolveId(source, importer) {
-      if (!importer || !/^\.\.?\/dev$/.test(source)) return null;
+      if (!importer || !/^\.\.?\/dev(\.js)?$/.test(source)) return null;
       if (!importer.replace(/\\/g, '/').includes('/src/')) return null;
       return `\0vc-dev:${importer}`;
     },

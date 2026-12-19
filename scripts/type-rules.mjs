@@ -12,7 +12,8 @@
  * - DELAY: the delay of every `setTimeout` / `setInterval` call is a `Delay` or a number literal, and only
  *   src/bounds.ts casts to `Delay` (the cast is read from the syntax).
  *
- * HOW, WITHOUT A CHECKER API. TypeScript 7 ships its checker only under `unstable/*`. The type question is
+ * HOW, WITHOUT A CHECKER API. TypeScript 7.0 shipped its checker only under `unstable/*`; 7.1 exports an API
+ * (`./sync`, `./async`, `./ast`) that this script does not use (docs/typescript.md, "When to revisit"). The type question is
  * asked the way TypeScript answers it best, as an assignability: src is copied into `.type-rules-<pid>-<n>` and each
  * examined expression is wrapped where it stands, so it keeps its scope and its type -
  *

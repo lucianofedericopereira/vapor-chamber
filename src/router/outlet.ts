@@ -9,9 +9,9 @@
  */
 
 import { defineComponent, h, inject, provide } from 'vue';
-import { routerError } from './errors';
-import { OUTLET_DEPTH_KEY, ROUTER_KEY } from './keys';
-import type { Router } from './router-type';
+import { routerError } from './errors.js';
+import { OUTLET_DEPTH_KEY, ROUTER_KEY } from './keys.js';
+import type { Router } from './router-type.js';
 
 export const RouterOutlet = defineComponent({
   name: 'RouterOutlet',

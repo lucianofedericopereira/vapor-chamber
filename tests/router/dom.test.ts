@@ -354,6 +354,38 @@ describe('preheatIdle', () => {
     expect(order).toEqual([]);
     vi.useRealTimers();
   });
+
+  // The router keeps the canceller for its life (armIdlePreheat). Closures of
+  // one function share one V8 context, so a canceller next to the run held
+  // the factories, and through them the table's records, after the run had
+  // ended and after setRoutes() replaced the table (log 36.F63, router
+  // reading F5; Vue 3.6.0-rc.20 releases its temporaries after use, #48).
+  for (const keep of [false, true]) {
+    it(keep ? 'control: factories the caller holds are not collected' : 'the kept canceller does not hold the factories once the run ended', async () => {
+      const { setFlagsFromString } = await import('node:v8');
+      const { runInNewContext } = await import('node:vm');
+      setFlagsFromString('--expose-gc');
+      const gc = runInNewContext('gc') as () => void;
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      vi.stubGlobal('requestIdleCallback', (cb: () => void) => setTimeout(cb, 0));
+      let ran = 0;
+      // Built in a sync helper, as the router does (a fresh array from
+      // flagged.map that only preheatIdle holds): this async test's own frame
+      // never holds the record or the factory.
+      const arm = () => {
+        const record = { name: 'shop.cart' };
+        const factory = async () => { ran++; return record.name; };
+        return { ref: new WeakRef(record), held: keep ? factory : null, cancel: preheatIdle([factory], { gap: 1 }) };
+      };
+      const { ref, held, cancel } = arm();
+      for (let i = 0; i < 20 && (ran === 0 || ref.deref() !== undefined); i++) {
+        await new Promise((r) => setTimeout(r, 5));
+        gc();
+      }
+      vi.unstubAllGlobals();
+      expect([ran, ref.deref() === undefined, typeof cancel, held === null]).toEqual([1, !keep, 'function', !keep]);
+    });
+  }
 });
 
 describe('installDomIntegration - click guard branches', () => {

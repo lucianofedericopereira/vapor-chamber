@@ -1,7 +1,7 @@
 /**
  * A store's `persist` option: read at creation, saved once per microtask after any write.
  * Why: a persist scoped to commands would miss a state written by another command's reply, a page unload could fall between a write and its save, and an async storage cannot hold a sync bus, so early writes must replay on the saved state without being saved over it.
- * Shows: on both runtimes the saved state is the first state while $reset gives state(); a burst saves once, also after $reset and undo; validate refuses a wrong shape; early writes replay on an async read (also with undo, after a $reset, and when the replay throws); a failed write, a blocked or missing storage and corrupt JSON save nothing or warn without failing dispatch; custom serialize works; saveTo without a key throws.
+ * Shows: on both runtimes the saved state is the first state while $reset gives state(); a burst saves once, also after $reset and undo; validate refuses a wrong shape, and with no validate a saved value that does not fit state() is refused: another kind, a declared key missing or of another kind at any level of plain objects (sync and async; controls: an array state, extra keys, a dictionary, null either side); early writes replay on an async read (also with undo, after a $reset, and when the replay throws); a failed write, a blocked or missing storage and corrupt JSON save nothing or warn without failing dispatch; custom serialize works; saveTo without a key throws.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CommandResult, createAsyncCommandBus, createCommandBus } from '../src/command-bus';
@@ -93,6 +93,79 @@ for (const [runtime, define] of [['vue', defineVue], ['core', defineCore]] as co
       refused.$dispose();
     });
 
+    // Without it every action of the store failed until $reset (`s.items is not iterable`), and
+    // nothing warned: a key another script wrote, or an older release's value (the Pinia L1 probe).
+    it('with no validate, a saved value of another kind than state() is refused: state(), one warning', () => {
+      for (const [raw, kind] of [['5', 'number'], ['"x"', 'string'], ['[]', 'array'], ['true', 'boolean'], ['null', 'null']] as const) {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const cart = def('cart', { state, reducers, persist: saveTo({ key: 'k', storage: memory({ k: raw }) }) })(createCommandBus());
+        expect(cart.state.value, raw).toEqual({ items: [] });
+        expect(cart.add(1).ok, raw).toBe(true);
+        expect(persisted(warn), raw).toEqual(
+          raw === 'null' ? [] : [`[vapor-chamber] [ WARN ] persist:invalid:state: the saved value for key "k" is of kind ${kind} and state() of kind object, so the store starts fresh`],
+        );
+        cart.$dispose();
+        warn.mockRestore();
+      }
+    });
+
+    // An older release's state, or another script's object, of the same kind: every action failed
+    // the same way. No retro-compatibility until 3.6 is stable (owner), so it is refused.
+    it('with no validate, a saved object that does not fit state() is refused, at any level of plain objects', () => {
+      type Prefs = { items: number[]; prefs: { theme: string; size: number } };
+      const prefsState = (): Prefs => ({ items: [], prefs: { theme: 'light', size: 1 } });
+      for (const [raw, why] of [
+        ['{"other":1}', 'has no .items, which state() declares'],
+        ['{"items":"x","prefs":{"theme":"dark","size":2}}', 'has .items of kind string where state() has array'],
+        ['{"items":[],"prefs":{"theme":"dark"}}', 'has no .prefs.size, which state() declares'],
+        ['{"items":[],"prefs":{"theme":"dark","size":"2"}}', 'has .prefs.size of kind string where state() has number'],
+      ] as const) {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const store = def('prefs', { state: prefsState, reducers: { add: (s: Prefs, n: number) => ({ ...s, items: [...s.items, n] }) }, persist: saveTo({ key: 'k', storage: memory({ k: raw }) }) })(createCommandBus());
+        expect(store.state.value, raw).toEqual(prefsState());
+        expect(store.add(1).ok, raw).toBe(true);
+        expect(persisted(warn), raw).toEqual([`[vapor-chamber] [ WARN ] persist:invalid:state: the saved value for key "k" ${why}, so the store starts fresh`]);
+        store.$dispose();
+        warn.mockRestore();
+      }
+    });
+
+    it('control: what fits is kept: extra keys, a field declared {} (a dictionary), a null on either side', () => {
+      type S = { items: number[]; byId: Record<string, number>; user: { name: string } | null; picked: { id: number } | null };
+      const s = (): S => ({ items: [], byId: {}, user: null, picked: { id: 0 } });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const raw = '{"items":[1],"byId":{"a":1},"user":{"name":"x"},"picked":null,"old":2}';
+      const store = def('fits', { state: s, reducers: {}, persist: saveTo({ key: 'k', storage: memory({ k: raw }) }) })(createCommandBus());
+      expect(store.state.value).toEqual(JSON.parse(raw));
+      store.$dispose();
+      expect(persisted(warn)).toEqual([]);
+    });
+
+    it('control: a saved value of the kind state() gives is kept, an array for an array state', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const cart = def('cart', { state, reducers, persist: saveTo({ key: 'k', storage: memory({ k: '{"items":[7]}' }) }) })(createCommandBus());
+      expect(cart.state.value).toEqual({ items: [7] });
+      cart.$dispose();
+      const list = def('list', { state: (): number[] => [], reducers: { push: (s: number[], n: number) => [...s, n] }, persist: saveTo({ key: 'l', storage: memory({ l: '[1,2]' }) }) })(createCommandBus());
+      expect(list.state.value).toEqual([1, 2]);
+      list.$dispose();
+      expect(persisted(warn)).toEqual([]);
+    });
+
+    it('an async read of another kind is refused the same, and the writes made before it stay', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const storage = later('5');
+      const cart = def('cart', { state, reducers, persist: saveTo({ key: 'k', storage }) })(createCommandBus());
+      cart.add(3);
+      storage.land();
+      await cart.$ready;
+      expect(cart.state.value).toEqual({ items: [3] });
+      expect(persisted(warn)).toEqual(['[vapor-chamber] [ WARN ] persist:invalid:state: the saved value for key "k" is of kind number and state() of kind object, so the store starts fresh']);
+      await settle();
+      expect(storage.sets).toEqual(['{"items":[3]}']);
+      cart.$dispose();
+    });
+
     it('an async storage: the writes before the read are replayed on the saved state, and nothing is saved before it', async () => {
       const storage = later('{"items":[1,2]}');
       const cart = def('cart', { state, reducers, persist: saveTo({ key: 'k', storage }) })(createCommandBus());
@@ -178,14 +251,17 @@ for (const [runtime, define] of [['vue', defineVue], ['core', defineCore]] as co
 
     it('a reducer that throws in the replay: warned, the store keeps its state and saves it', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const storage = later('{"items":"not a list"}');
-      const cart = def('cart', { state, reducers, persist: saveTo({ key: 'k', storage }) })(createCommandBus());
-      cart.drop(1);
+      // A saved state that fits, and a reducer that throws on it: a state that did not fit would be
+      // refused before any replay (the tests above).
+      const storage = later('{"items":[7]}');
+      const strict = { add: (s: Cart, id: number): Cart => { if (s.items.includes(7)) throw new Error('no 7'); return { items: [...s.items, id] }; } };
+      const cart = def('cart', { state, reducers: strict, persist: saveTo({ key: 'k', storage }) })(createCommandBus());
+      cart.add(1);
       storage.land();
       await settle();
-      expect(cart.state.value).toEqual({ items: [] });
-      expect(persisted(warn)).toHaveLength(1);
-      expect(storage.sets).toEqual(['{"items":[]}']);
+      expect(cart.state.value).toEqual({ items: [1] });
+      expect(persisted(warn)).toEqual([expect.stringContaining('persist:failed:replay')]);
+      expect(storage.sets).toEqual(['{"items":[1]}']);
       cart.$dispose();
     });
 

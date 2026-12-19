@@ -5,8 +5,8 @@
  * `retry` option). A store saves its own state (its `persist` option, src/store-persist.ts).
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
 
 // ---------------------------------------------------------------------------
 // createChannel (BroadcastChannel over an event channel)

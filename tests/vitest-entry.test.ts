@@ -84,7 +84,7 @@ describe('A6 lazy import', () => {
   const importsOf = (file: string) => importsOfSource(readFileSync(resolve(process.cwd(), file), 'utf8'), file);
 
   it('the static import graph of both entries reaches no src/ module but the two entries', () => {
-    expect(importsOf('src/vitest.ts').statics).toEqual(['vitest', './vitest-pure']);
+    expect(importsOf('src/vitest.ts').statics).toEqual(['vitest', './vitest-pure.js']);
     expect(importsOf('src/vitest-pure.ts').statics).toEqual([]);
   });
 
@@ -545,9 +545,9 @@ describe('A12 pure is pure (in-repo half)', () => {
     const source = readFileSync(file, 'utf8');
     const runtime = importedFiles(source, 'vitest-pure.ts');
     // importedFiles lists type-only imports too; the only ones allowed are type imports.
-    expect(runtime).toEqual(['./command-bus', './mcp']);
-    expect(source).toMatch(/import type \{[^}]*\} from '\.\/command-bus';/);
-    expect(source).toMatch(/import type \{[^}]*\} from '\.\/mcp';/);
+    expect(runtime).toEqual(['./command-bus.js', './mcp.js']);
+    expect(source).toMatch(/import type \{[^}]*\} from '\.\/command-bus\.js';/);
+    expect(source).toMatch(/import type \{[^}]*\} from '\.\/mcp\.js';/);
   });
 });
 

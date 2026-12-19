@@ -22,14 +22,14 @@
  * (`aborted:navigation`) are returned but NOT dispatched to onError.
  */
 
-import { DEV } from '../dev';
-import { _report } from '../report';
-import { dict } from '../dict';
+import { DEV } from '../dev.js';
+import { _report } from '../report.js';
+import { dict } from '../dict.js';
 import { shallowRef } from 'vue';
-import { isRouterError, routerError } from './errors';
-import type { RouterError } from './errors';
-import type { RouterHistory } from './history';
-import type { RouteTable } from './table';
+import { isRouterError, routerError } from './errors.js';
+import type { RouterError } from './errors.js';
+import type { RouterHistory } from './history.js';
+import type { RouteTable } from './table.js';
 import type {
   AfterEachHook,
   NavigationGuard,
@@ -40,8 +40,8 @@ import type {
   RouteLocationRaw,
   RouteSnapshot,
   TableRecord,
-} from './types';
-import { parseQuery, stringifyQuery } from './url';
+} from './types.js';
+import { parseQuery, stringifyQuery } from './url.js';
 
 /**
  * The location before the first commit, and a MODULE-LEVEL SINGLETON - one
@@ -354,7 +354,7 @@ export function createEngine(ctx: EngineContext) {
 
     if (to.matched.length && isQueryOnlyChange(to)) {
       commitQueryLocation(to, replace ? 'replace' : 'push', popstate);
-      refetchAffected(to, changedKeys(from.query, to.query));
+      refetchAffected(to, from.query);
       return null;
     }
 
@@ -598,10 +598,15 @@ export function createEngine(ctx: EngineContext) {
    *  ready. Only what replaces a refetch ends it: a newer refetch, which runs
    *  its records too on the latest query, or a navigation that commits. A
    *  hash or a key none of its loaders reads leaves it to land
-   *  (tests/router/refetch-outlives-other-changes.test.ts). */
-  function refetchAffected(to: RouteLocation, keys: readonly string[]): void {
+   *  (tests/router/refetch-outlives-other-changes.test.ts).
+   *  The changed keys are worked out here, after the leaf is known to load:
+   *  a page with no loader (a search box's setQuery per keystroke) builds no
+   *  diff at all (log 36.F63). */
+  function refetchAffected(to: RouteLocation, fromQuery: QueryValues): void {
     const leaf = leafOf(to);
-    if (!leaf?.loadChain.length || !keys.length) return;
+    if (!leaf?.loadChain.length) return;
+    const keys = changedKeys(fromQuery, to.query);
+    if (!keys.length) return;
     const changed = ctx.loadAffectedBy(leaf.loadChain, keys);
     if (!changed.length) return;
     const held = refetching;
@@ -669,9 +674,8 @@ export function createEngine(ctx: EngineContext) {
       fullPath: current.path + (search ? `?${search}` : '') + current.hash,
     };
     if (to.fullPath === current.fullPath) return;
-    const changed = changedKeys(current.query, to.query);
     commitQueryLocation(to, opts.history ?? mode, false);
-    refetchAffected(to, changed);
+    refetchAffected(to, current.query);
   }
 
   /** HOT PATH - patch loader data directly, skipping loaders entirely (the

@@ -1000,15 +1000,15 @@ function createInterceptorManager<T>(): InterceptorManager<T> & { forEach(fn: (h
 // Imports from internal helpers
 // ---------------------------------------------------------------------------
 
-import { type Delay, MAX_TIMEOUT_MS, countOption, delayOption } from './bounds';
-import { _report } from './report';
-import { createResponseCache, CACHE_DEFAULT_TTL } from './http-cache';
-import { classifyError, type ProblemDetails } from './http-errors';
-import { BusError, _RETRY_ATTEMPTS, _backoff, _failures, _heldBack, conditionOfStatus, retryClass, type FailCode } from './failure';
-import type { RetryOptions } from './command-bus';
-import { buildFullUrl } from './http-query';
-import { keyTextFor } from './canonical';
-import { dict } from './dict';
+import { type Delay, MAX_TIMEOUT_MS, countOption, delayOption } from './bounds.js';
+import { _report } from './report.js';
+import { createResponseCache, CACHE_DEFAULT_TTL } from './http-cache.js';
+import { classifyError, type ProblemDetails } from './http-errors.js';
+import { BusError, _RETRY_ATTEMPTS, _backoff, _failures, _heldBack, conditionOfStatus, retryClass, type FailCode } from './failure.js';
+import type { RetryOptions } from './command-bus.js';
+import { buildFullUrl } from './http-query.js';
+import { keyTextFor } from './canonical.js';
+import { dict } from './dict.js';
 
 // ---------------------------------------------------------------------------
 // Constants for multi-method client

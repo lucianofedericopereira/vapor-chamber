@@ -27,14 +27,14 @@
  * again (tests/history-child-redo.test.ts). Each member moves on its own, so
  * `onChange` fires once per member, and a refused one goes back to its place.
  */
-import { countOption } from './bounds';
-import type { BaseBus, Command, CommandResult, Handler, ScopeOptions } from './command-bus';
-import { _pastSeal, _scoped, _undo, _withOriginScope } from './command-bus';
-import { _appliedRemotely, _hearers, type TabHearer } from './applied-remotely';
-import { Accepted } from './accepted';
-import { isThenable, moveUnlessRefused } from './settled';
-import { _stateHalf, type StateHalf } from './store-base';
-import { _plainRuntime } from './store/core';
+import { countOption } from './bounds.js';
+import type { BaseBus, Command, CommandResult, Handler, ScopeOptions } from './command-bus.js';
+import { _pastSeal, _scoped, _undo, _withOriginScope } from './command-bus.js';
+import { _appliedRemotely, _hearers, type TabHearer } from './applied-remotely.js';
+import { Accepted } from './accepted.js';
+import { isThenable, moveUnlessRefused } from './settled.js';
+import { _stateHalf, type StateHalf } from './store-base.js';
+import { _plainRuntime } from './store/core.js';
 
 // The `$undo` dispatch's result, read as the inverse's own answer: its value
 // (a refusal it returned stays a refusal), or its error thrown.

@@ -18,6 +18,7 @@
 
 import {
   createComponent,
+  createDynamicSlots,
   createVaporApp,
   defineComponent,
   defineVaporComponent,
@@ -366,19 +367,24 @@ export async function runOutletObservations(): Promise<OutletObservations> {
 
   // (h) a default slot that is itself CONDITIONAL, and off when the outlet is
   //     created: `<template v-if="on" #default>`. compiler-vapor emits that as
-  //     a dynamic slot SOURCE, which is the `$` array below (the shape is
-  //     checked against the installed compiler in vapor-outlet-helpers.test.ts,
-  //     since this file cannot compile: its production arm has no compiler).
-  //     While the condition is off there is no `slots.default` to read.
+  //     a dynamic slot SOURCE, which is the `$` entry below, wrapped in
+  //     `createDynamicSlots` as the compiler emits it since Vue 3.6.0-rc.20:
+  //     that call switches on the runtime's dynamic slot resolution
+  //     (vuejs/core#16695). The shape is checked against the installed
+  //     compiler in vapor-outlet-helpers.test.ts, since this file cannot
+  //     compile: its production arm has no compiler. While the condition is
+  //     off there is no `slots.default` to read.
   const slotOn = shallowRef(false);
   const app7 = await scenario({
     Layout: withOutlet('layout', {
-      $: [
-        () =>
+      // Cast: the compiler emits `: void 0` for the off branch, which rc.20's
+      // `DynamicSlotFn` type (no `undefined`) does not admit.
+      $: createDynamicSlots([
+        (() =>
           slotOn.value
             ? { name: 'default', fn: () => (template('<em>late fallback</em>', 1) as () => Element)() }
-            : undefined,
-      ],
+            : undefined) as never,
+      ]),
     }),
     About: leaf('<span>about</span>'),
   });

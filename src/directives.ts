@@ -49,17 +49,17 @@
  * the selector, so a wrong name fails to resolve loudly.
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
-import { getCommandBus } from './chamber';
-import type { Command } from './command-bus';
-import { _mountCommand, _pending, _stateMap, _unmountCommand, type PendingSlot } from './command-binding';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { getCommandBus } from './chamber.js';
+import type { Command } from './command-bus.js';
+import { _mountCommand, _pending, _stateMap, _unmountCommand, type PendingSlot } from './command-binding.js';
 
 // The interaction (busy, error, announce, optimistic, the keyboard, the
 // delegation, the in-flight guard) is src/command-binding.ts, shared with
 // `bindCommands`. This module registers it with Vue and resolves the shared
 // bus at press time.
-export { _timedOut } from './command-binding';
+export { _timedOut } from './command-binding.js';
 
 // ---------------------------------------------------------------------------
 // Vapor registration

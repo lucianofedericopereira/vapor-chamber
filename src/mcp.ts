@@ -28,14 +28,14 @@
  * const dispose = serveMcpStdio(bus, { actionFilter: cart });
  */
 
-import { DEV } from './dev';
-import { _report } from './report';
-import { countOption } from './bounds';
-import { BusError, _withOrigin, _errResult } from './command-bus';
-import type { CommandResult } from './command-bus';
-import type { ActionFilter } from './action-filter';
-import type { ActionAnnotations, ActionSchema, BusSchema } from './schema';
-import { toolInputSchema } from './tool-schema';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
+import { countOption } from './bounds.js';
+import { BusError, _withOrigin, _errResult } from './command-bus.js';
+import type { CommandResult } from './command-bus.js';
+import type { ActionFilter } from './action-filter.js';
+import type { ActionAnnotations, ActionSchema, BusSchema } from './schema.js';
+import { toolInputSchema } from './tool-schema.js';
 
 // ---------------------------------------------------------------------------
 // MCP tool mapping
@@ -125,7 +125,7 @@ export type McpHandlerOptions = {
  * Kept in sync with package.json by `tests/mcp.test.ts`, not by discipline, so
  * a handshake never advertises a stale version.
  */
-export const MCP_SERVER_VERSION = '1.40.1';
+export const MCP_SERVER_VERSION = '1.41.0';
 
 /** Latest MCP protocol revision this handler speaks. */
 const MCP_PROTOCOL_VERSION = '2025-06-18';

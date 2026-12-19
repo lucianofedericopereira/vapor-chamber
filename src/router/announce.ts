@@ -22,8 +22,8 @@
  * change (sorting or paging is not a new page). Read one frame after the
  * commit, so the new view and any title it sets are in place.
  */
-import { announce as speak } from '../a11y';
-import type { AfterEachHook, RouteLocation } from './types';
+import { announce as speak } from '../a11y.js';
+import type { AfterEachHook, RouteLocation } from './types.js';
 
 export type AnnounceOption = boolean | ((to: RouteLocation) => string | null | undefined);
 

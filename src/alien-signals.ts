@@ -35,7 +35,7 @@
  * // FormBus signals - all backed by alien-signals' propagation algorithm.
  */
 
-import { configureSignal, type Signal, type CreateSignal } from './signal';
+import { configureSignal, type Signal, type CreateSignal } from './signal.js';
 
 /**
  * The shape alien-signals' `signal` function exposes. Both reading

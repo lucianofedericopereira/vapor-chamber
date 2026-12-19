@@ -42,7 +42,7 @@ const AsyncPanel = defineVaporAsyncComponent(() => import('./Panel.vue'));
 
 ### defineVaporCommand
 
-**Function** - [src/chamber-vapor.ts:242](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L242)
+**Function** - [src/chamber-vapor.ts:245](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L245)
 
 ```ts
 defineVaporCommand<B extends BaseBus = CommandBus<import("./command-bus").CommandMap>, D extends number | undefined = undefined, T extends number | undefined = undefined>(action: string, handler: Handler, options?: VaporCommandOptions<B, D, T>) => { dispatch: (target: any, payload?: any) => PacedOn<B, CommandResult, D, T>; dispose: () => void; }
@@ -72,7 +72,7 @@ dispatch({ name: 'page_view', params: { page: '/landing' } });
 
 ### defineVaporComponent
 
-**Function** - [src/chamber-vapor.ts:178](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L178)
+**Function** - [src/chamber-vapor.ts:181](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L181)
 
 ```ts
 defineVaporComponent<T = any>(options: object) => T | null
@@ -103,7 +103,7 @@ const Comp = defineVaporComponent({
 
 ### defineVaporCustomElement
 
-**Function** - [src/chamber-vapor.ts:146](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L146)
+**Function** - [src/chamber-vapor.ts:149](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L149)
 
 ```ts
 defineVaporCustomElement<T = any>(options: object, extraOptions?: object) => T | null
@@ -136,7 +136,7 @@ if (MyEl) customElements.define('vc-greeting', MyEl);
 
 ### getVaporInteropPlugin
 
-**Function** - [src/chamber-vapor.ts:113](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L113)
+**Function** - [src/chamber-vapor.ts:116](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L116)
 
 ```ts
 getVaporInteropPlugin() => any | null
@@ -157,7 +157,7 @@ if (plugin) createApp(App).use(plugin).mount('#app');
 
 ### useVaporAsyncCommand
 
-**Function** - [src/chamber-vapor.ts:320](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L320)
+**Function** - [src/chamber-vapor.ts:323](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L323)
 
 ```ts
 useVaporAsyncCommand(asyncBus?: { dispatch: (action: string, target: any, payload?: any) => Promise<CommandResult>; }) => { dispatch: (action: string, target: any, payload?: any) => Promise<CommandResult>; pending: (action: string, target?: unknown) => Readonly<Signal<boolean>>; dispose: () => void; }

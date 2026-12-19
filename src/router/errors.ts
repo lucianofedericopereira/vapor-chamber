@@ -14,8 +14,8 @@
  * dispatched to onError.
  */
 
-import { BusError, _failures } from '../failure';
-import type { RouteLocation } from './types';
+import { BusError, _failures } from '../failure.js';
+import type { RouteLocation } from './types.js';
 
 /** What a raise site passes: `condition:subject`. The owner, `router`, is this module's. */
 export type RouterFailCode =

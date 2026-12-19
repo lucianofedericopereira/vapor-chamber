@@ -55,7 +55,6 @@ import {
   ref,
   shallowRef,
   getCurrentScope,
-  getCurrentInstance,
   hasInjectionContext,
   onScopeDispose,
   onActivated,
@@ -63,7 +62,7 @@ import {
   useId,
 } from 'vue';
 import { pauseTracking, resetTracking } from '@vue/reactivity';
-import { configureVue, _wireUntrack } from './chamber';
+import { configureVue, _wireUntrack } from './chamber.js';
 
 // Evaluated on import - this IS the wiring. Both calls are synchronous and
 // idempotent, so anything imported from this module is already correct on its
@@ -75,7 +74,6 @@ configureVue({
   ref,
   shallowRef,
   getCurrentScope,
-  getCurrentInstance,
   // Load-bearing - see the note above.
   hasInjectionContext,
   onScopeDispose,
@@ -119,9 +117,9 @@ export {
   configureVue,
   waitForVueDetection,
   isVaporAvailable,
-} from './chamber';
+} from './chamber.js';
 
-export type { Signal, CreateSignal } from './signal';
+export type { Signal, CreateSignal } from './signal.js';
 
 // The root's surface too - the bus, plugins, transports, the HTTP client - so a
 // Vue app imports one entry. Of four builds of an app that took its composables
@@ -129,4 +127,4 @@ export type { Signal, CreateSignal } from './signal';
 // remember is how an app ends up there. The same modules, so the same functions and
 // the same shared bus as the root's; an app's bundler keeps only what it
 // imports. The explicit exports above win over the star.
-export * from './index';
+export * from './index.js';

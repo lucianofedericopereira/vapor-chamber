@@ -74,9 +74,9 @@ import {
   useInstanceInfo as vueUseInstanceInfo,
 } from 'vue';
 import type { App, Directive, ShallowRef, VaporComponent, VaporDirective } from 'vue';
-import { configureVue } from './chamber';
-import { DEV } from './dev';
-import { createVaporChamberApp as vaporApp } from './chamber-vapor';
+import { configureVue } from './chamber.js';
+import { DEV } from './dev.js';
+import { createVaporChamberApp as vaporApp } from './chamber-vapor.js';
 
 // Types only: the backing wired at import (`./vue`, `shallowRef`) makes every
 // signal a ShallowRef at run time, so it is typed as one, and a template
@@ -166,7 +166,7 @@ if (DEV) {
 // import specifier wires both halves. Its surface is the Vue-dependent
 // composables plus `configureVue` / `enableVueReactivity` / `signal` /
 // `untracked`.
-export * from './vue';
+export * from './vue.js';
 
 /**
  * A Vapor app: Vue's `App` whose `directive()` also takes a Vapor directive,
@@ -205,7 +205,7 @@ export {
   defineVaporCustomElement,
   defineVaporComponent,
   useVaporAsyncCommand,
-} from './chamber-vapor';
+} from './chamber-vapor.js';
 
 /**
  * defineVaporAsyncComponent - define an async Vapor component for lazy loading.

@@ -6,9 +6,9 @@
  * the input or the button knows its own rhythm.
  */
 
-import { type Delay, delayOption } from './bounds';
-import { _errResult, _failures, _isLibraryAction, commandKey, type CommandResult } from './command-bus';
-import type { ResultOn } from './shared-bus';
+import { type Delay, delayOption } from './bounds.js';
+import { _errResult, _failures, _isLibraryAction, commandKey, type CommandResult } from './command-bus.js';
+import type { ResultOn } from './shared-bus.js';
 
 const fail = _failures('pace');
 

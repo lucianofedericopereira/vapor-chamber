@@ -19,9 +19,16 @@
  * harness and then found reactivity/effect.ts, ref.ts, reactive.ts and
  * computed.ts byte-identical between the versions - so there was nothing to
  * measure, and the diff established that in seconds with a certainty no
- * benchmark offers:
+ * benchmark offers. Take one module from each version's
+ * `@vue/reactivity/dist/reactivity.esm-bundler.js` (the prod dist carries no
+ * module markers) and diff the two:
  *
- *   sed -n '/#region packages\/reactivity\/src\/effect.ts/,/#endregion/p' <dist>
+ *   sed -n '\#^// packages/reactivity/src/effect.ts#,\#^// packages/#p' <dist>
+ *
+ * Each module there opens with its source path as a `// packages/...` line.
+ * The recipe this note first gave read `#region` markers, which the rc.19 and
+ * rc.20 dists no longer carry: it printed nothing, and two empty extracts
+ * compare "same" (found in the rc.20 cycle).
  *
  * And pass the version you PREVIOUSLY SHIPPED AGAINST, not an older RC. An
  * older baseline spans fixes that never reached users, so it answers "how does

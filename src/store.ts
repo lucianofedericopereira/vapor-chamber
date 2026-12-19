@@ -53,11 +53,11 @@
  */
 
 import { effect, effectScope, getCurrentInstance, getCurrentScope, inject, onScopeDispose, reactive, shallowRef, ssrContextKey } from 'vue';
-import { type DefineChamberStore, type StoreRuntime, _fieldCell, createStoreDefiner } from './store-base';
+import { type DefineChamberStore, type StoreRuntime, _fieldCell, createStoreDefiner } from './store-base.js';
 
-export type { ChamberStore, ChamberStoreOptions, StoreReducer, StoreRouter } from './store-base';
-export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from './store-persist';
-export { shareTabs, type StoreShare } from './store-share';
+export type { ChamberStore, ChamberStoreOptions, StoreReducer, StoreRouter } from './store-base.js';
+export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from './store-persist.js';
+export { shareTabs, type StoreShare } from './store-share.js';
 
 const vueRuntime: StoreRuntime = {
   cell: (initial) => shallowRef(initial),
@@ -111,5 +111,19 @@ export function fieldRef<S extends object, K extends keyof S & string>(
   store: { readonly state: { readonly value: S }; $onField: (key: K, fn: (value: S[K]) => void) => () => void },
   key: K,
 ): { readonly value: S[K] } {
-  return _fieldCell(store, key, shallowRef);
+  return _fieldCell(store, key, ownShallowRef);
+}
+
+/**
+ * A new shallow ref holding `value` as given. `shallowRef(r)` returns `r`
+ * itself when `r` is a ref, so a field holding the app's own ref would be
+ * adopted as the binding and later written into; the setter stores a ref as
+ * is. Vue 3.6.0-rc.20 made its internal `createShallowRef` for the same case
+ * in v-for rows; it is not exported, and Vue 3.5 has none.
+ * tests/store-field-events.test.ts.
+ */
+function ownShallowRef<V>(value: V): { value: V } {
+  const r = shallowRef<V>();
+  r.value = value;
+  return r as { value: V };
 }

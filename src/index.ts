@@ -99,25 +99,25 @@ export {
   type TargetOf,
   type PayloadOf,
   type ResultOf,
-} from './command-bus';
+} from './command-bus.js';
 
 // Settling a result that may be a promise, on either bus (a dispatch's, a
 // step's), and staying sync when it is.
-export { onSettled, type MaybeAsyncResult } from './settled';
-export { createActionFilter, type ActionFilter, type ActionFilterExpression } from './action-filter';
+export { onSettled, type MaybeAsyncResult } from './settled.js';
+export { createActionFilter, type ActionFilter, type ActionFilterExpression } from './action-filter.js';
 
 // What an app plugin builds a result with: the bus's own two factories, so its
 // results share the bus's one hidden class (tests/plugin-result-factories).
 // A refusal is `err(fail(...))`: `fail`, handed to a rule or an `admit` step,
 // mints the owner. And the library's rule for a numeric option.
-export { _okResult as ok, _errResult as err } from './command-bus';
-export { matchesPattern } from './pattern';
+export { _okResult as ok, _errResult as err } from './command-bus.js';
+export { matchesPattern } from './pattern.js';
 // The reporter: one formatter and the sinks every warning and error the library detects goes to
-export { configureReport, consoleSink, formatReport, type Report, type ReportFormat, type ReportLevel, type ReportSink } from './report';
-export { countOption } from './bounds';
+export { configureReport, consoleSink, formatReport, type Report, type ReportFormat, type ReportLevel, type ReportSink } from './report.js';
+export { countOption } from './bounds.js';
 
 // Testing utilities (CORE - zero runtime deps, for test environments only)
-export { createTestBus, type TestBus, type RecordedDispatch } from './testing';
+export { createTestBus, type TestBus, type RecordedDispatch } from './testing.js';
 
 // -- UTILITIES ----------------------------------------------------------------
 // Declarative patterns for common bus usage. Tree-shaken when unused.
@@ -133,7 +133,7 @@ export {
   type Workflow,
   type ReactionOptions,
   type Reaction,
-} from './utilities';
+} from './utilities.js';
 
 // -- EXTRA PLUGINS ------------------------------------------------------------
 // Production-ready plugins: caching, resilience, observability. Tree-shaken.
@@ -151,7 +151,7 @@ export {
   type MetricsOptions,
   type IdempotentOptions,
   type SupersedeOptions,
-} from './plugins-extra';
+} from './plugins-extra.js';
 
 // -- OPTIONAL ------------------------------------------------------------------
 
@@ -164,16 +164,16 @@ export {
   createChannel,
   type HistoryState,
   type ChannelOptions,
-} from './plugins';
+} from './plugins.js';
 
 // Pacing at the sender: debounce or throttle a dispatch before it reaches the bus
-export { pace, type PaceOptions, type Paced, type Send } from './pace';
-export { indexedDbStorage } from './idb';
-export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from './store-persist';
-export { shareTabs, type StoreShare } from './store-share';
+export { pace, type PaceOptions, type Paced, type Send } from './pace.js';
+export { indexedDbStorage } from './idb.js';
+export { saveTo, type PersistStorage, type SaveToOptions, type StorePersist } from './store-persist.js';
+export { shareTabs, type StoreShare } from './store-share.js';
 
 // The command state: in flight and failed, per bus, any framework or none
-export { commandState, type CommandState, type CommandStateOptions } from './command-state';
+export { commandState, type CommandState, type CommandStateOptions } from './command-state.js';
 
 // Vue composables - optional, requires Vue >= 3.5
 export {
@@ -207,7 +207,7 @@ export {
   // Run a raw-bus dispatch without its handler's reads becoming dependencies
   // of the surrounding effect. Composables apply this themselves.
   untracked,
-} from './chamber';
+} from './chamber.js';
 
 // Vue 3.6+ Vapor-specific API - optional, requires Vue 3.6. The app factory,
 // `createVaporChamberApp`, is on `vapor-chamber/vapor` only: its type names
@@ -221,7 +221,7 @@ export {
   defineVaporComponent,
   defineVaporAsyncComponent,
   useVaporAsyncCommand,
-} from './chamber-vapor';
+} from './chamber-vapor.js';
 
 // HTTP client - optional, used by httpTransport; also available standalone
 export {
@@ -239,7 +239,7 @@ export {
   type SafeResult,
   type DownloadResult,
   type InterceptorManager,
-} from './http';
+} from './http.js';
 
 // The HTTP contract (see http-errors.ts): what a status declares, what may be
 // re-sent, what a cached response may stand in for, and the problem shape.
@@ -250,13 +250,13 @@ export {
   problemOf,
   type ErrorClassification,
   type ProblemDetails,
-} from './http-errors';
+} from './http-errors.js';
 
 // A dispatch held until its handler registers (bus option `buffer`).
-export { createBuffer, type BufferOptions, type CommandBuffer } from './buffer';
+export { createBuffer, type BufferOptions, type CommandBuffer } from './buffer.js';
 
 // Transports - optional; prefer 'vapor-chamber/transports' to avoid pulling http.ts
-export { Accepted } from './accepted';
+export { Accepted } from './accepted.js';
 export {
   httpTransport,
   wsTransport,
@@ -272,7 +272,7 @@ export {
   type EchoChannelType,
   type CommandEnvelope,
   type BackendResponse,
-} from './transports';
+} from './transports.js';
 
 // Transition integration - optional; prefer 'vapor-chamber/transitions'
 export {
@@ -282,24 +282,24 @@ export {
   type TransitionBridgeOptions,
   type TransitionHooks,
   type TransitionBridge,
-} from './transitions';
+} from './transitions.js';
 
 // SSR by the stores' states - optional; prefer 'vapor-chamber/ssr'
-export { storeStates, seedStores, serializeForScript, liveStores } from './ssr';
+export { storeStates, seedStores, serializeForScript, liveStores } from './ssr.js';
 
 // Status messages for assistive technology (WCAG 4.1.3): one shared pair of
 // live regions per document, used by the directive and the router; an app can
 // announce through it too, or take it over.
-export { announce, setAnnouncer, type AnnounceOptions, type Announcer } from './a11y';
+export { announce, setAnnouncer, type AnnounceOptions, type Announcer } from './a11y.js';
 
 // Vue directive - optional, requires Vue; prefer 'vapor-chamber/directives'
-export { createDirectivePlugin } from './directives';
+export { createDirectivePlugin } from './directives.js';
 // The command binding on plain HTML: [data-vc-command], the bus passed in, no Vue
-export { bindCommands } from './command-binding';
+export { bindCommands } from './command-binding.js';
 // Display bindings on plain HTML: data-vc-text, -show, -each, -pending on a store and the command state
-export { bindDisplay } from './page-bindings';
+export { bindDisplay } from './page-bindings.js';
 // Widgets: a Vapor custom element defined when the page needs it, and a DOM event out of it
-export { defineWidget, emitDOMEvent, type WidgetComponent, type WidgetOptions, type WidgetWhen } from './widget';
+export { defineWidget, emitDOMEvent, type WidgetComponent, type WidgetOptions, type WidgetWhen } from './widget.js';
 
 // Form management - optional, no extra runtime deps
 export {
@@ -307,7 +307,7 @@ export {
   type FormBusOptions,
   type FormBus,
   type FormRules,
-} from './form';
+} from './form.js';
 
 // DevTools integration lives on its own subpath: `vapor-chamber/devtools`.
 // It is NOT re-exported here on purpose. The barrel is what every consumer's
@@ -349,6 +349,6 @@ export {
   describeSchema,
   // The API schema for LLMs
   busApiSchema,
-} from './schema';
+} from './schema.js';
 // The error code registry: severity, retry class and fix per code
-export { ERROR_CODE_REGISTRY, getErrorEntry, describeErrorCodes, isRetryableCode, type ErrorCodeEntry } from './error-registry';
+export { ERROR_CODE_REGISTRY, getErrorEntry, describeErrorCodes, isRetryableCode, type ErrorCodeEntry } from './error-registry.js';

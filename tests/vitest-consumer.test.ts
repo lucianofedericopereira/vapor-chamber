@@ -672,7 +672,7 @@ describe('A5 packaging', () => {
       return { imports: importedFiles(text, file), ambient: augmentedModules(text) };
     };
     expect(declared('vitest.d.ts').ambient).toEqual(['vitest']);
-    expect(declared('vitest-pure.d.ts')).toEqual({ imports: ['./command-bus', './mcp'], ambient: [] });
+    expect(declared('vitest-pure.d.ts')).toEqual({ imports: ['./command-bus.js', './mcp.js'], ambient: [] });
   });
 });
 

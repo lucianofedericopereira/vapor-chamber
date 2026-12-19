@@ -5,8 +5,8 @@
  * useQueryParam.
  */
 
-import { dict } from '../dict';
-import type { QueryParamDef, QueryValues } from './types';
+import { dict } from '../dict.js';
+import type { QueryParamDef, QueryValues } from './types.js';
 
 /** Parse a search string ('?a=1&b=2', leading '?' optional) into QueryValues.
  *  Repeated keys collect into arrays. '+' decodes to space. */

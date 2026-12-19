@@ -98,6 +98,6 @@ describe.skipIf(!esbuild)('Vapor boundary', () => {
       import { RouterOutlet } from '${esm(vaporEntry)}';
       globalThis.__vc = [RouterOutlet];
     `);
-    expect(imports).toEqual(['createDynamicComponent', 'createIf', 'createSlot', 'defineVaporComponent', 'inject', 'provide']);
+    expect(imports).toEqual(['createDynamicComponent', 'createIf', 'createSlot', 'createSlotProps', 'defineVaporComponent', 'inject', 'provide']);
   });
 });

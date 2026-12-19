@@ -33,9 +33,9 @@
  * `both`, or a custom selector via the `field` option.
  */
 
-import type { Command, CommandResult, PluginParts } from './command-bus';
-import { _report } from './report';
-import { _errResult, _failures } from './command-bus';
+import type { Command, CommandResult, PluginParts } from './command-bus.js';
+import { _report } from './report.js';
+import { _errResult, _failures } from './command-bus.js';
 
 // The plugin's own failures; its declared name is their owner (docs/contract.md 5).
 const schemaFail = _failures('validateSchemas');
@@ -179,7 +179,15 @@ export function validateSchemasAsync(
     id: 'validateSchemas',
     validate(action) {
       const schema = compiled.get(action);
-      return schema && (async (cmd) => verdict(cmd.action, await schema['~standard'].validate(pickValue(cmd, field)), onInvalid));
+      // A schema that answers at once (most do) is answered at once: only a
+      // thenable is handed off, so a validated dispatch pays no async frame
+      // (V8-RULES rule 20; tests/schema-async-turns.test.ts, log 36.F63).
+      return schema && ((cmd) => {
+        const r = schema['~standard'].validate(pickValue(cmd, field));
+        return typeof (r as Promise<unknown>).then === 'function'
+          ? (r as Promise<StandardSchemaV1Result<unknown>>).then((v) => verdict(cmd.action, v, onInvalid))
+          : verdict(cmd.action, r as StandardSchemaV1Result<unknown>, onInvalid);
+      });
     },
   };
 }

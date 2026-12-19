@@ -116,6 +116,34 @@ describe('revalidateRoutes - behaviour', () => {
     router.dispose();
   });
 
+  // A cached loader answers a 304 with the copy it holds: the same object. The
+  // engine's own background refresh keeps the snapshot then
+  // (tests/router/cache-groups.test.ts); a revalidation must too, or every
+  // reader of the route re-renders for data that did not change. Vue
+  // 3.6.0-rc.20 writes only on a change in the same way (log 36.F63, router
+  // reading).
+  it('keeps the snapshot when a refresh brings back the same object, and replaces it when one differs', async () => {
+    const same = { n: 1 };
+    let next: object = same;
+    const router = makeRouter(() => same);
+    await router.isReady();
+    await router.push('/cart');
+    const before = router.currentRoute.value;
+
+    const plugin = revalidateRoutes(router, LOADERS(() => next), { 'cart*': ['shop.cart'] });
+    fire(plugin, 'cartAdd');
+    await settle();
+    expect(router.currentRoute.value).toBe(before);
+
+    next = { n: 2 };
+    fire(plugin, 'cartAdd');
+    await settle();
+    expect(router.currentRoute.value).not.toBe(before);
+    expect(router.currentRoute.value.data.get('shop.cart')).toBe(next);
+    plugin.dispose();
+    router.dispose();
+  });
+
   it('performs ZERO loader fetches for a non-matching command', async () => {
     let n = 0;
     const router = makeRouter(() => ({ n: ++n }));

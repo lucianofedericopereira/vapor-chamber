@@ -8,8 +8,8 @@ import {
   type AsyncCommandBusOptions,
   type PluginParts,
   type CommandBusOptions,
-} from './command-bus';
-import { httpTransport, type HttpTransportOptions } from './transports';
+} from './command-bus.js';
+import { httpTransport, type HttpTransportOptions } from './transports.js';
 
 export type CreateAppOptions = {
   /** The bus's transport: one, or a map by action pattern (`createAsyncCommandBus({ transport })`). */

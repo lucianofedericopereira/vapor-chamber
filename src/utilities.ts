@@ -6,13 +6,13 @@
  * These use only the public BaseBus interface. They are optional and tree-shaken.
  */
 
-import { _withCausation, disposeAll, _errResult } from './command-bus';
-import { _report } from './report';
-import { matchesPattern } from './pattern';
-import { isThenable } from './settled';
-import { countOption } from './bounds';
-import { _unrecorded } from './ledger';
-import type { BaseBus, Command, CommandResult, Handler, RegisterOptions, } from './command-bus';
+import { _withCausation, disposeAll, _errResult } from './command-bus.js';
+import { _report } from './report.js';
+import { matchesPattern } from './pattern.js';
+import { isThenable } from './settled.js';
+import { countOption } from './bounds.js';
+import { _unrecorded } from './ledger.js';
+import type { BaseBus, Command, CommandResult, Handler, RegisterOptions, } from './command-bus.js';
 
 // ---------------------------------------------------------------------------
 // createChamber - declarative namespace grouping

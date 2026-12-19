@@ -45,7 +45,7 @@ install it with `bus.use()`.
 
 ### bindCommands
 
-**Function** - [src/command-binding.ts:765](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L765)
+**Function** - [src/command-binding.ts:834](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L834)
 
 ```ts
 bindCommands(root: Element | Document, options: { bus: BaseBus; }) => () => void
@@ -57,7 +57,9 @@ under `root` (and `root` itself) dispatches its action on `bus`.
 The action is the attribute's value, read at press time. `data-vc-target`
 and `data-vc-payload` hold JSON. `data-vc-debounce` or `data-vc-throttle`
 (ms) pace it at the sender. A form control sends on `input`, or `change`
-for a select, a checkbox and a radio, with its value as the payload. A
+for a select, a checkbox and a radio, with its value as the payload; a send
+that fails puts the control back to the value the bus last confirmed, as if
+the change never happened (its value at bind, or the last success's). A
 button is `aria-disabled` and ignores presses while in flight; `vc-loading`
 and `vc-error` style it; a failure is announced. Returns `unbind()`.
 Elements added later are bound by calling it on them. The display
@@ -300,7 +302,7 @@ configureUid(() => crypto.randomUUID());
 
 ### configureVue
 
-**Function** - [src/chamber.ts:296](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L296)
+**Function** - [src/chamber.ts:293](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L293)
 
 ```ts
 configureVue(vue: object) => void
@@ -361,7 +363,7 @@ Delays pass `max: MAX_TIMEOUT_MS`.
 
 ### createAsyncCommandBus
 
-**Function** - [src/command-bus.ts:3738](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3738)
+**Function** - [src/command-bus.ts:3756](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3756)
 
 ```ts
 createAsyncCommandBus<M extends CommandMap = CommandMap>(options?: AsyncCommandBusOptions) => AsyncCommandBus<M>
@@ -502,7 +504,7 @@ tabSync.dispose() // on unmount
 
 ### createCommandBus
 
-**Function** - [src/command-bus.ts:2854](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L2854)
+**Function** - [src/command-bus.ts:2872](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L2872)
 
 ```ts
 createCommandBus<M extends CommandMap = CommandMap>(options?: CommandBusOptions) => CommandBus<M>
@@ -732,7 +734,7 @@ actions are sent, as on the async bus.
 
 ### createTransitionBridge
 
-**Function** - [src/transitions.ts:323](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L323)
+**Function** - [src/transitions.ts:326](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L326)
 
 ```ts
 createTransitionBridge(options: TransitionBridgeOptions & { bus: BaseBus; }) => TransitionBridge
@@ -755,7 +757,8 @@ const t = createTransitionBridge({ bus, namespace: 'modal' });
 On a sync bus the bridge calls `done()` at once, so the leave finishes
 synchronously. A vDOM `<Transition mode="out-in">` then queues its swap and
 settles as the default mode does (vuejs/core#11824, 70599b52f, which fixed
-vuejs/core#15727 in 3.5.45 and 3.6.0-rc.15, the peer range's floors).
+vuejs/core#15727 in 3.5.45 and 3.6.0-rc.15, at or below the peer range's
+floors).
 Vapor's `<Transition>` and the default mode never threw
 (tests/transition-done-timing-fixture.test.ts).
 ```
@@ -846,7 +849,7 @@ const bus = createAsyncCommandBus({ transport: offlineFirst })
 
 ### defineVaporAsyncComponent
 
-**Function** - [src/chamber-vapor.ts:202](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L202)
+**Function** - [src/chamber-vapor.ts:205](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L205)
 
 ```ts
 defineVaporAsyncComponent<T = any>(loader: (() => Promise<unknown>) | object) => T | null
@@ -869,7 +872,7 @@ const AsyncPanel = defineVaporAsyncComponent(() => import('./Panel.vue'));
 
 ### defineVaporCommand
 
-**Function** - [src/chamber-vapor.ts:242](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L242)
+**Function** - [src/chamber-vapor.ts:245](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L245)
 
 ```ts
 defineVaporCommand<B extends BaseBus = CommandBus<import("./command-bus").CommandMap>, D extends number | undefined = undefined, T extends number | undefined = undefined>(action: string, handler: Handler, options?: VaporCommandOptions<B, D, T>) => { dispatch: (target: any, payload?: any) => PacedOn<B, CommandResult, D, T>; dispose: () => void; }
@@ -899,7 +902,7 @@ dispatch({ name: 'page_view', params: { page: '/landing' } });
 
 ### defineVaporComponent
 
-**Function** - [src/chamber-vapor.ts:178](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L178)
+**Function** - [src/chamber-vapor.ts:181](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L181)
 
 ```ts
 defineVaporComponent<T = any>(options: object) => T | null
@@ -930,7 +933,7 @@ const Comp = defineVaporComponent({
 
 ### defineVaporCustomElement
 
-**Function** - [src/chamber-vapor.ts:146](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L146)
+**Function** - [src/chamber-vapor.ts:149](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L149)
 
 ```ts
 defineVaporCustomElement<T = any>(options: object, extraOptions?: object) => T | null
@@ -963,7 +966,7 @@ if (MyEl) customElements.define('vc-greeting', MyEl);
 
 ### defineWidget
 
-**Function** - [src/widget.ts:104](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/widget.ts#L104)
+**Function** - [src/widget.ts:109](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/widget.ts#L109)
 
 ```ts
 defineWidget(tagName: string, component: WidgetComponent, options?: WidgetOptions) => boolean
@@ -1044,7 +1047,7 @@ describeSchema(schema: BusSchema) => string
 
 ### emitDOMEvent
 
-**Function** - [src/widget.ts:175](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/widget.ts#L175)
+**Function** - [src/widget.ts:180](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/widget.ts#L180)
 
 ```ts
 emitDOMEvent(el: Element, eventName: string, detail?: any, options?: { bubbles?: boolean; composed?: boolean; cancelable?: boolean; }) => boolean
@@ -1157,7 +1160,7 @@ if (result.error instanceof BusError) {
 
 ### getVaporInteropPlugin
 
-**Function** - [src/chamber-vapor.ts:113](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L113)
+**Function** - [src/chamber-vapor.ts:116](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L116)
 
 ```ts
 getVaporInteropPlugin() => any | null
@@ -1292,7 +1295,7 @@ defineChamberStore('cart', { state, reducers, persist: saveTo({ key: 'vc:cart', 
 
 ### inspectBus
 
-**Function** - [src/command-bus.ts:3961](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3961)
+**Function** - [src/command-bus.ts:3979](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3979)
 
 ```ts
 inspectBus(bus: BaseBus) => BusInspection
@@ -1355,7 +1358,7 @@ transient one (408, 429, 503) for any request, an uncertain one (500, 502,
 
 ### isVaporAvailable
 
-**Function** - [src/chamber.ts:607](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L607)
+**Function** - [src/chamber.ts:604](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L604)
 
 ```ts
 isVaporAvailable() => boolean
@@ -1567,7 +1570,7 @@ handler/hook leaks between test files.
 
 ### saveTo
 
-**Function** - [src/store-persist.ts:74](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/store-persist.ts#L74)
+**Function** - [src/store-persist.ts:100](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/store-persist.ts#L100)
 
 ```ts
 saveTo<S>(options: SaveToOptions<S>) => StorePersist<S>
@@ -1716,7 +1719,7 @@ const states = storeStates(bus); // { cart: { items: [...] }, user: { ... } }
 
 ### supersede
 
-**Function** - [src/plugins-extra.ts:742](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-extra.ts#L742)
+**Function** - [src/plugins-extra.ts:745](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-extra.ts#L745)
 
 ```ts
 supersede(options?: SupersedeOptions) => PluginParts
@@ -1797,7 +1800,7 @@ toTools(schema: BusSchema, provider?: "anthropic" | "openai") => AnthropicTool[]
 
 ### unsealBus
 
-**Function** - [src/command-bus.ts:3799](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3799)
+**Function** - [src/command-bus.ts:3817](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3817)
 
 ```ts
 unsealBus(bus: BaseBus) => void
@@ -1819,7 +1822,7 @@ if (import.meta.hot) {
 
 ### untracked
 
-**Function** - [src/chamber.ts:360](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L360)
+**Function** - [src/chamber.ts:357](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L357)
 
 ```ts
 untracked<T>(fn: () => T) => T
@@ -1848,7 +1851,7 @@ suspending tracking around callbacks - this is that idea at the bus edge.
 
 ### useCommand
 
-**Function** - [src/chamber.ts:988](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L988)
+**Function** - [src/chamber.ts:984](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L984)
 
 ```ts
 useCommand<B extends BaseBus = CommandBus<CommandMap>, D extends number | undefined = undefined, T extends number | undefined = undefined>(options?: BusOption<B> & PaceOption<D, T>) => { dispatch: <A extends keyof SharedCommandMap & string>(action: A, target: TargetOf<SharedCommandMap, A>, payload?: PayloadOf<SharedCommandMap, A>) => PacedOn<B, CommandResult<ResultOf<SharedCommandMap, A>>, D, T>; pending: <A extends keyof SharedCommandMap & string>(action: A, target?: TargetOf<SharedCommandMap, A>) => Readonly<Signal<boolean>>; register: <A extends keyof SharedCommandMap & string>(action: A, handler: (cmd: Command<A, TargetOf<SharedCommandMap, A>, PayloadOf<SharedCommandMap, A>>) => ResultOf<SharedCommandMap, A> | Promise<ResultOf<SharedCommandMap, A>>, opts?: RegisterOptions) => () => void; on: (pattern: string, listener: (cmd: Command, result: CommandResult) => void) => () => void; emit: (event: string, data?: any) => void; dispose: () => void; }
@@ -1876,7 +1879,7 @@ dispatch('cartAdd', { id: product.id });
 
 ### useCommandError
 
-**Function** - [src/chamber.ts:1391](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1391)
+**Function** - [src/chamber.ts:1387](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1387)
 
 ```ts
 useCommandError(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { errors: Signal<{ cmd: Command; error: Error; timestamp: number; }[]>; latestError: Signal<Error | null>; clearErrors: () => void; dispose: () => void; }
@@ -1896,7 +1899,7 @@ const { latestError } = useCommandError({ actions: ['cart*'] })
 
 ### useCommandGroup
 
-**Function** - [src/chamber.ts:1254](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1254)
+**Function** - [src/chamber.ts:1250](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1250)
 
 ```ts
 useCommandGroup<B extends BaseBus = CommandBus<CommandMap>>(namespace: string, options?: BusOption<B>) => { dispatch: (action: string, target: any, payload?: any) => ResultOn<B>; query: (action: string, target: any, payload?: any) => ResultOn<B>; emit: (event: string, data?: any) => void; register: (action: string, handler: Handler, opts?: RegisterOptions) => () => void; use: (plugin: PluginParts) => () => void; on: (pattern: string, listener: Listener) => () => void; namespace: string; dispose: () => void; }
@@ -1922,7 +1925,7 @@ orders.dispatch('cancel', { id }) // dispatches 'ordersCancel'
 
 ### useCommandHistory
 
-**Function** - [src/chamber.ts:1132](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1132)
+**Function** - [src/chamber.ts:1128](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1128)
 
 ```ts
 useCommandHistory(options?: ScopeOptions & { maxSize?: number; } & BusOption) => { past: Signal<readonly Command[]>; future: Signal<readonly Command[]>; canUndo: Signal<boolean>; canRedo: Signal<boolean>; undo: () => Command | undefined; redo: () => Command | undefined; clear: () => void; dispose: () => void; }
@@ -1935,7 +1938,7 @@ Undo dispatches `<action>$undo`, which runs the inverse registered via register(
 
 ### useCommandQuery
 
-**Function** - [src/chamber.ts:1214](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1214)
+**Function** - [src/chamber.ts:1210](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1210)
 
 ```ts
 useCommandQuery<B extends BaseBus = CommandBus<CommandMap>>(options?: BusOption<B>) => { query: (action: string, target: any, payload?: any) => ResultOn<B>; data: Signal<any>; loading: Signal<boolean>; }
@@ -1960,7 +1963,7 @@ const result = query('getUser', { id: 42 });
 
 ### useSharedCommandState
 
-**Function** - [src/chamber.ts:1116](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1116)
+**Function** - [src/chamber.ts:1112](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1112)
 
 ```ts
 useSharedCommandState<B extends BaseBus = CommandBus<CommandMap>>(options?: UseSharedCommandStateOptions<B>) => CommandState
@@ -1981,7 +1984,7 @@ const saving = pending('cartAdd', { id: product.id });
 
 ### useTransitionCommand
 
-**Function** - [src/transitions.ts:369](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L369)
+**Function** - [src/transitions.ts:372](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L372)
 
 ```ts
 useTransitionCommand(options?: TransitionBridgeOptions) => TransitionBridge
@@ -2010,7 +2013,7 @@ Your own hooks compose with the spread: `<Transition v-bind="modal"
 
 ### useVaporAsyncCommand
 
-**Function** - [src/chamber-vapor.ts:320](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L320)
+**Function** - [src/chamber-vapor.ts:323](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L323)
 
 ```ts
 useVaporAsyncCommand(asyncBus?: { dispatch: (action: string, target: any, payload?: any) => Promise<CommandResult>; }) => { dispatch: (action: string, target: any, payload?: any) => Promise<CommandResult>; pending: (action: string, target?: unknown) => Readonly<Signal<boolean>>; dispose: () => void; }
@@ -2062,7 +2065,7 @@ message refuses the command, `null` lets it through. A `validate` part
 
 ### waitForVueDetection
 
-**Function** - [src/chamber.ts:591](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L591)
+**Function** - [src/chamber.ts:588](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L588)
 
 ```ts
 waitForVueDetection() => Promise<void>
@@ -2379,7 +2382,7 @@ pool.reset(); // Reset cursor and clear all slots
 
 ### GlobalCommands
 
-**Interface** - [src/chamber.ts:678](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L678)
+**Interface** - [src/chamber.ts:675](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L675)
 
 ```ts
 export interface GlobalCommands {}
@@ -2880,7 +2883,7 @@ if (result.error instanceof BusError) {
 
 ### BusInspection
 
-**Type alias** - [src/command-bus.ts:3889](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3889)
+**Type alias** - [src/command-bus.ts:3907](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3907)
 
 ```ts
 export type BusInspection = {
@@ -4214,7 +4217,7 @@ saved state when it lands, and a rejection warns as a throw does.
 
 ### PluginInspection
 
-**Type alias** - [src/command-bus.ts:3919](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3919)
+**Type alias** - [src/command-bus.ts:3937](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-bus.ts#L3937)
 
 ```ts
 export type PluginInspection = {
@@ -4628,7 +4631,7 @@ A dispatch, as the bus and the composables hand it out: `options.signal` cancels
 
 ### SharedCommandMap
 
-**Type alias** - [src/chamber.ts:686](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L686)
+**Type alias** - [src/chamber.ts:683](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L683)
 
 ```ts
 export type SharedCommandMap = [keyof GlobalCommands] extends [never]
@@ -4704,7 +4707,7 @@ The value of a store's `share`, made by `shareTabs`: null where there are no tab
 
 ### SupersedeOptions
 
-**Type alias** - [src/plugins-extra.ts:700](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-extra.ts#L700)
+**Type alias** - [src/plugins-extra.ts:703](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/plugins-extra.ts#L703)
 
 ```ts
 export type SupersedeOptions = {
@@ -4761,7 +4764,7 @@ export type ToolCallInput = {
 
 ### TransitionBridge
 
-**Type alias** - [src/transitions.ts:96](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L96)
+**Type alias** - [src/transitions.ts:98](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/transitions.ts#L98)
 
 ```ts
 export type TransitionBridge = TransitionHooks & {
@@ -4810,8 +4813,10 @@ export type TransitionHooks = {
    * Dispatches `<namespace>Leave` and awaits an async handler before `done()`.
    *
    * Fires when a **non-v-show root is structurally removed after a v-show
-   * branch was shown** too (Vue gates its `persisted` carry-forward on an
-   * actual v-show marker, beta.16).
+   * branch was shown** too. Since Vue 3.6.0-rc.20 (5a39f6b43) a Vapor
+   * `<Transition>` takes `persisted` only from the compile-time prop, which a
+   * v-show under `v-if` does not set; from beta.16 to rc.19 a runtime
+   * carry-forward was gated on an actual v-show marker.
    */
   onLeave: (el: Element, done: () => void) => void;
   onAfterLeave: (el: Element) => void;
@@ -4876,7 +4881,7 @@ the server's pushes delivers them (`wsTransport`, docs/contract.md 4).
 
 ### UseSharedCommandStateOptions
 
-**Type alias** - [src/chamber.ts:1101](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1101)
+**Type alias** - [src/chamber.ts:1097](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber.ts#L1097)
 
 ```ts
 export type UseSharedCommandStateOptions<B extends BaseBus = BaseBus> = BusOption<B> & CommandStateOptions;
@@ -4884,7 +4889,7 @@ export type UseSharedCommandStateOptions<B extends BaseBus = BaseBus> = BusOptio
 
 ### VaporCommandOptions
 
-**Type alias** - [src/chamber-vapor.ts:218](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L218)
+**Type alias** - [src/chamber-vapor.ts:221](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/chamber-vapor.ts#L221)
 
 ```ts
 export type VaporCommandOptions<B extends BaseBus = BaseBus, D extends number | undefined = undefined, T extends number | undefined = undefined> = RegisterOptions & BusOption<B> & PaceOption<D, T>;

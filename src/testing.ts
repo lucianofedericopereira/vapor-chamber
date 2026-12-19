@@ -27,17 +27,17 @@ import type {
   Command, CommandResult, Handler, Hook, Facts,
   PluginParts, Rules, Steps, BatchCommand, BatchOptions, BatchResult, CommandBus,
   Listener, ListenerOptions, RegisterOptions, BusInspection, AsyncCommandBusOptions,
-} from './command-bus';
+} from './command-bus.js';
 
 // The double stands in for the bus, so its failures are core's: a test must
 // read the same code it will meet in production.
 const testFail = _failures('core');
-import { matchesPattern } from './pattern';
-import { abortedResult, _failures, _errResult, _finalizeOff, _inspectPlugins, _okResult, _stampMeta, _syncBatch, _UNSEAL, _FACTS, _tryCatchHandler, _declaredTransports, _attachTransports, _send, _assertPlugin, _checkHandler, _composeFacts, _rulesOf, _stepsOf, _stepped, _refusal } from './command-bus';
-import { isThenable } from './settled';
-import { _hotUpdate } from './applied-remotely';
-import { _report } from './report';
-import { _isLibraryAction, _isLibraryRegister, _registersLocal } from './library-names';
+import { matchesPattern } from './pattern.js';
+import { abortedResult, _failures, _errResult, _finalizeOff, _inspectPlugins, _okResult, _stampMeta, _syncBatch, _UNSEAL, _FACTS, _tryCatchHandler, _declaredTransports, _attachTransports, _send, _assertPlugin, _checkHandler, _composeFacts, _rulesOf, _stepsOf, _stepped, _refusal } from './command-bus.js';
+import { isThenable } from './settled.js';
+import { _hotUpdate } from './applied-remotely.js';
+import { _report } from './report.js';
+import { _isLibraryAction, _isLibraryRegister, _registersLocal } from './library-names.js';
 
 export interface RecordedDispatch {
   cmd: Command;

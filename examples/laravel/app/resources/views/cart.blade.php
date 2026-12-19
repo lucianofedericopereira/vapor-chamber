@@ -97,7 +97,8 @@
     const lines = [];
     bus.on('*', (cmd, result) => {
       lines.unshift(`${cmd.action} -> ${result.ok ? 'ok' : 'fail: ' + result.error?.message}`);
-      $('log').textContent = lines.slice(0, 8).join('\n');
+      if (lines.length > 8) lines.pop(); // the eight shown, not every line of the page's life
+      $('log').textContent = lines.join('\n');
       if (result.error?.code === 'transport:refused:redirect') return;
       $('status').textContent = result.ok
         ? (cmd.action === 'cartAdd' ? `${result.value.lastAdded} added. ${result.value.count} item(s).` : 'Cart cleared.')

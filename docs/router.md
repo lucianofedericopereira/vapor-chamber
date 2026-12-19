@@ -307,7 +307,7 @@ The bindings each entry retains from `vue`, measured on the built `dist/`:[^boun
 |---|---|
 | `vapor-chamber/router` | `computed customRef getCurrentScope inject onScopeDispose shallowRef` |
 | `vapor-chamber/router/vdom` | `defineComponent h inject provide` |
-| `vapor-chamber/router/vapor` | `createDynamicComponent createIf createSlot defineVaporComponent inject provide` |
+| `vapor-chamber/router/vapor` | `createDynamicComponent createIf createSlot createSlotProps defineVaporComponent inject provide` |
 
 [^boundary]: By the harness of `tests/router/vdom-boundary.test.ts` and `tests/router/vapor-boundary.test.ts`. The last row is asserted exactly.
 
@@ -442,7 +442,7 @@ const crumbs = useBreadcrumbs(); // the matched parent chain, titled rows only,
 
 ## Vapor interop
 
-Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.19<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
+Measured on Vue <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned -->, the installed version the fixtures run on, not
 inferred from the [Vapor roadmap](https://github.com/vuejs/core/issues/13687). Two fixtures, and
 the split matters:
 
@@ -463,7 +463,8 @@ System" item.[^provide-rc4]
 **A Vapor-native outlet ships** (since v1.18.0). `outlet.ts` renders through the vDOM, but
 the router as a whole does not have to. `vapor-chamber/router/vapor` exports the same
 `RouterOutlet` name, built from Vapor's own helpers: `createDynamicComponent` for the branch,
-`createSlot` for the no-match fallback, and `createIf` to switch between them. So a pure-Vapor
+`createSlot` for the no-match fallback and the `view` slot (its props through `createSlotProps`),
+and `createIf` to switch between them. So a pure-Vapor
 app renders routes with **no `vaporInteropPlugin` installed at all**.
 
 ```ts
@@ -473,12 +474,12 @@ import { RouterOutlet } from 'vapor-chamber/router/vapor';  // Vapor, no interop
 
 What it costs, and what it needs:
 
-- **Measured saving: <!-- vc:outletSaving -->20.27<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->63.6<!-- /vc:outletSavingRaw --> KB raw** against the same
+- **Measured saving: <!-- vc:outletSaving -->20.29<!-- /vc:outletSaving --> KB brotli / <!-- vc:outletSavingRaw -->63.6<!-- /vc:outletSavingRaw --> KB raw** against the same
   app rendering through the vDOM outlet plus interop. The subpath's own cost is
   <!-- vc:sizeRouterVapor -->0.7<!-- /vc:sizeRouterVapor --> KB brotli. The guard holds two limits:
   - the saving stays at least <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB.
   - the Vapor outlet's own machinery, over a router-without-outlet floor, stays at most
-    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.01<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
+    <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (measured <!-- vc:outletOwnArm -->4.07<!-- /vc:outletOwnArm --> KB).[^outlet-guard]
 - **Route components must be `defineVaporComponent` output** (Vapor-compiled SFCs are). This is a
   real constraint, not a convention. The outlet checks the `__vapor` marker itself and throws a
   coded `router:invalid:component`: a loud failure in place of wrong-mode
@@ -545,8 +546,9 @@ Usable through the `view` slot:
     recorded into its undo history? That is a domain decision upstream has no view on.
 
   **The guard is gated on `hasInjectionContext()`**, true in both modes and false in a bare
-  `effectScope()`. `getCurrentInstance()` is only a fallback for a partially supplied Vue
-  namespace. It reads VDOM's `currentInstance`, where a Vapor component is not stored, so inside
+  `effectScope()`. `getCurrentInstance()` is not read: every Vue the peer range admits has
+  `hasInjectionContext()`, so its old fallback was removed in the rc.20 cycle. It reads VDOM's
+  `currentInstance`, where a Vapor component is not stored, so inside
   `defineVaporComponent({ setup() })` it returns null.[^gci-measured]
 
   **The cached position is `<Component />` itself.** As in vDOM, a `<slot />`, a `<Transition>`

@@ -116,4 +116,24 @@ describe('StreamParser - an input that ends inside a number', () => {
   it.each(['0', '-0', '12', '1.5', '1e3', '-2.5E+2'])('control: %s is its number, as JSON.parse reads it', (json) => {
     expect(atEnd(json)).toEqual({ values: native(json), errors: [] });
   });
+
+  // The same rule for a string and a keyword: end() inside one is an error,
+  // not a silent end with no value (log 36.F63, the transports reading).
+  // The values emitted before the open one stay emitted (a stream reports as
+  // it goes); the open one is never emitted.
+  it.each([
+    ['"abc', [], 'Unexpected end: unterminated string'],
+    ['"a\\', [], 'Unexpected end: unterminated string'],
+    ['"a\\u00', [], 'Unexpected end: unterminated string'],
+    ['["a","b', ['a'], 'Unexpected end: unterminated string'],
+    ['tru', [], 'Unexpected end: incomplete keyword'],
+    ['{"a":nul', [], 'Unexpected end: incomplete keyword'],
+  ])('%s is an error and emits no value for the open one, as JSON.parse rejects it', (json, emitted, message) => {
+    const r = atEnd(json);
+    expect([r.values, r.errors[0], native(json)]).toEqual([emitted, message, 'error']);
+  });
+
+  it.each(['"abc"', '"a\\n"', '"\\u00e9"', 'true', 'false', 'null'])('control: %s is its value, as JSON.parse reads it', (json) => {
+    expect(atEnd(json)).toEqual({ values: native(json), errors: [] });
+  });
 });

@@ -8,8 +8,8 @@
  * store, an app reading `bus.dispatch` on either bus).
  */
 
-import type { CommandResult } from './command-bus';
-import { _report } from './report';
+import type { CommandResult } from './command-bus.js';
+import { _report } from './report.js';
 
 /** A result, or the promise of one - what a dispatch on either bus returns. */
 export type MaybeAsyncResult = CommandResult | Promise<CommandResult>;

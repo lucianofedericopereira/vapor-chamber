@@ -43,10 +43,10 @@
  */
 
 import { afterEach, beforeEach, chai, expect, inject, type TestAPI, test as vitestTest } from 'vitest';
-import type { AsyncCommandBus, CommandBus } from './command-bus';
-import { beginTest, _explainFailure, _restoreStubs, _setInstalledBus, matchers, tap, type VaporChamberMatchers } from './vitest-pure';
+import type { AsyncCommandBus, CommandBus } from './command-bus.js';
+import { beginTest, _explainFailure, _restoreStubs, _setInstalledBus, matchers, tap, type VaporChamberMatchers } from './vitest-pure.js';
 
-export * from './vitest-pure';
+export * from './vitest-pure.js';
 
 /**
  * The key `vaporChamberTest()` provides its options under. Duplicated in

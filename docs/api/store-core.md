@@ -19,7 +19,7 @@ import { ... } from 'vapor-chamber/store/core';
 
 ### saveTo
 
-**Function** - [src/store-persist.ts:74](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/store-persist.ts#L74)
+**Function** - [src/store-persist.ts:100](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/store-persist.ts#L100)
 
 ```ts
 saveTo<S>(options: SaveToOptions<S>) => StorePersist<S>

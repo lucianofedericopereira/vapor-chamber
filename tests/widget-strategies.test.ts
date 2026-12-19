@@ -124,6 +124,41 @@ describe('defineWidget({ when })', () => {
       .toEqual({ observers: 1, notYet: undefined, a: true, b: undefined, watched: [b] });
   });
 
+  // An element taken off the page before it ever showed (a Turbo or htmx
+  // swap, a closed panel) must not be held by the module, with its widget's
+  // loader, for the life of the page (log 36.F63, the bindings reading F9).
+  // The observer here holds its targets weakly, as Blink's does, so what is
+  // left is the module's own hold. A fresh module: the shared observer of the
+  // test above holds its targets.
+  for (const watched of [true, false]) {
+    it(watched ? 'visible: an element removed before it showed is not held' : 'control: a removed element nobody watches is collected here', async () => {
+      const { setFlagsFromString } = await import('node:v8');
+      const { runInNewContext } = await import('node:vm');
+      setFlagsFromString('--expose-gc');
+      const gc = runInNewContext('gc') as () => void;
+      vi.stubGlobal('IntersectionObserver', class {
+        watched: Array<WeakRef<Element>> = [];
+        observe(el: Element) { this.watched.push(new WeakRef(el)); }
+        unobserve() {}
+      });
+      vi.resetModules();
+      const fresh = await import('../src/widget');
+      const { configureVue: wire } = await import('../src/chamber');
+      wire({ defineVaporCustomElement: vapor.defineVaporCustomElement });
+      let el: Element | null = place('<vc-ws-gone></vc-ws-gone>');
+      const ref = new WeakRef(el);
+      if (watched) fresh.defineWidget('vc-ws-gone', () => Promise.resolve(counter('gone')), { when: 'visible' });
+      el.parentElement!.remove();
+      hosts.length = 0;
+      el = null;
+      for (let i = 0; i < 10 && ref.deref() !== undefined; i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        gc();
+      }
+      expect([ref.deref() === undefined, customElements.get('vc-ws-gone')]).toEqual([true, undefined]);
+    });
+  }
+
   it('the other options reach defineVaporCustomElement: shadowRoot false renders in the light DOM', () => {
     defineWidget('vc-ws-light', counter('light'), { shadowRoot: false });
     const el = place('<vc-ws-light></vc-ws-light>');

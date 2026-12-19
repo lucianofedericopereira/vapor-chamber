@@ -22,7 +22,7 @@
  * a cost, and by then the contract has been tested.
  */
 
-import { DEV } from './dev';
+import { DEV } from './dev.js';
 export const FREEZE_IN_DEV = DEV;
 
 /**

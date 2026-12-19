@@ -17,6 +17,6 @@
  * It is re-exported here only for apps that wrap blade HTML themselves.
  */
 
-export { RouterOutlet } from './outlet';
-export { makeBladeComponent } from './blade';
-export type { BladeHooks } from './blade';
+export { RouterOutlet } from './outlet.js';
+export { makeBladeComponent } from './blade.js';
+export type { BladeHooks } from './blade.js';

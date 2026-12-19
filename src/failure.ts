@@ -7,9 +7,9 @@
  * docs/contract.md 6) raises the same failure the core does: one shape for every failure
  * (docs/contract.md rule 2), one reader for all of them.
  */
-import { DEV } from './dev';
-import { ERRORS_PAGE } from './error-registry';
-import { _report } from './report';
+import { DEV } from './dev.js';
+import { ERRORS_PAGE } from './error-registry.js';
+import { _report } from './report.js';
 
 /**
  * What went wrong, from a closed vocabulary the library owns (docs/contract.md 3). The

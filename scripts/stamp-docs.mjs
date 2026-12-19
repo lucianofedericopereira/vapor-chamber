@@ -45,7 +45,7 @@
  * Adding a value: put it in VALUES below. Anything derivable from a file the
  * repo already produces belongs here; anything a human must decide does not.
  *
- * Three sources feed it: package.json (always present), the generated
+ * Three sources feed it: package.json and composer.json (always present), the generated
  * `docs/BUNDLE-SIZES.md` (committed), and the test run's own artifacts -
  * `docs/metrics.json` and `coverage/coverage-summary.json`, both gitignored
  * (the reporter's header records why committing the counts was measured and
@@ -70,10 +70,22 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
  *
  * `nodeEngines` is the range package.json declares, and `nodeVersion` the one
  * Node CI runs, read from `.node-version` (every CI job takes Node from it).
+ *
+ * `vuePeer35` is the 3.5 floor of the `vue` peer range (its other floor is
+ * `vueAligned`'s), `tsVersion` the TypeScript the scripts run (`typescript7`),
+ * and `laravelFloor` / `phpFloor` the PHP package's floors from composer.json.
+ * All four were typed by hand in the docs and moved with each bump (log
+ * 36.F63.2).
  */
+const composer = JSON.parse(readFileSync(join(root, 'composer.json'), 'utf8'));
+const floorOf = (range) => String(range ?? '').replace(/^[\^~]/, '');
 const VALUES = {
   version: pkg.version,
-  vueAligned: String(pkg.devDependencies?.vue ?? '').replace(/^[\^~]/, ''),
+  vueAligned: floorOf(pkg.devDependencies?.vue),
+  vuePeer35: String(pkg.peerDependencies?.vue ?? '').match(/>=\s*(3\.5\.\d+)/)?.[1] ?? '',
+  tsVersion: floorOf(String(pkg.devDependencies?.typescript7 ?? '').replace(/^npm:typescript@/, '')),
+  laravelFloor: floorOf(composer.require?.['laravel/framework']),
+  phpFloor: floorOf(composer.require?.php),
   nodeEngines: String(pkg.engines?.node ?? ''),
   nodeVersion: readFileSync(join(root, '.node-version'), 'utf8').trim(),
 };

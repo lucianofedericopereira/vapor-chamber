@@ -31,7 +31,7 @@
  * its own, log 36.41), and a cycle throws.
  */
 
-import { dict } from './dict';
+import { dict } from './dict.js';
 
 /** A caller's own text for a value JSON cannot carry exactly: a NaN, an Infinity, a BigInt. */
 export type Outside = (value: number | bigint) => unknown;

@@ -20,21 +20,21 @@
  * </script>
  */
 
-import { createCommandBus, createAsyncCommandBus, type BaseBus } from './command-bus';
+import { createCommandBus, createAsyncCommandBus, type BaseBus } from './command-bus.js';
 import {
   logger,
   validator,
   history,
   authGuard,
   createChannel,
-} from './plugins';
-import { pace } from './pace';
-import { bindCommands } from './command-binding';
-import { bindDisplay } from './page-bindings';
-import { defineChamberStore, saveTo, shareTabs } from './store/core';
-import { httpTransport, wsTransport, createSseBridge } from './transports';
-import { createApp, connect, type CreateAppOptions } from './iife-app';
-import { createBuffer } from './buffer';
+} from './plugins.js';
+import { pace } from './pace.js';
+import { bindCommands } from './command-binding.js';
+import { bindDisplay } from './page-bindings.js';
+import { defineChamberStore, saveTo, shareTabs } from './store/core.js';
+import { httpTransport, wsTransport, createSseBridge } from './transports.js';
+import { createApp, connect, type CreateAppOptions } from './iife-app.js';
+import { createBuffer } from './buffer.js';
 import {
   defineVaporCustomElement,
   defineVaporComponent,
@@ -43,13 +43,13 @@ import {
   useVaporAsyncCommand,
   createVaporChamberApp,
   getVaporInteropPlugin,
-} from './chamber-vapor';
-import { useSharedCommandState, useCommand, configureVue } from './chamber';
-import { commandState } from './command-state';
-import { Accepted } from './accepted';
-import { defineWidget, emitDOMEvent } from './widget';
-import { DEV } from './dev';
-import { _report } from './report';
+} from './chamber-vapor.js';
+import { useSharedCommandState, useCommand, configureVue } from './chamber.js';
+import { commandState } from './command-state.js';
+import { Accepted } from './accepted.js';
+import { defineWidget, emitDOMEvent } from './widget.js';
+import { DEV } from './dev.js';
+import { _report } from './report.js';
 
 // ---------------------------------------------------------------------------
 // mount - mount a command-bus-driven island to a DOM element

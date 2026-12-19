@@ -7,8 +7,19 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { compileVapor } from './compile-vapor';
 
 const WITH_VAPOR = 'vue/dist/vue.runtime-with-vapor.esm-browser.js';
+
+/**
+ * `<KeepAlive>` around a `v-if` / `v-else` pair of registered components, compiled on the installed
+ * Vue: a hand-written `createIf` records one compiler release (Vue 3.6.0-rc.20 #16718 changed its
+ * signature). The compiler is `vue/compiler-sfc`, which the bare-`vue` mock below does not reach.
+ */
+async function keepAliveRoot(v: any, show: { value: boolean }): Promise<unknown> {
+  const shell = await compileVapor(v, '<KeepAlive><Cached v-if="show" /><Other v-else /></KeepAlive>');
+  return v.defineVaporComponent({ setup: () => shell.render({ get show() { return show.value; } }) });
+}
 
 /** A copy of the names `src/vue.ts` passes to `configureVue()`. Keep in sync. */
 function subpathWiring(v: any): Record<string, unknown> {
@@ -16,7 +27,6 @@ function subpathWiring(v: any): Record<string, unknown> {
     ref: v.ref,
     shallowRef: v.shallowRef,
     getCurrentScope: v.getCurrentScope,
-    getCurrentInstance: v.getCurrentInstance,
     hasInjectionContext: v.hasInjectionContext,
     onScopeDispose: v.onScopeDispose,
     onActivated: v.onActivated,
@@ -65,22 +75,13 @@ describe('vapor-chamber/vue wiring, under production-bundle conditions', () => {
     });
 
     const show = v.shallowRef(true);
-    const Root = v.defineVaporComponent({
-      setup() {
-        return v.createComponent(v.VaporKeepAlive, null, {
-          default: () =>
-            v.createIf(
-              () => show.value,
-              () => v.createComponent(Cached),
-              () => v.createComponent(Other),
-            ),
-        });
-      },
-    });
+    const Root = await keepAliveRoot(v, show);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
     const app = v.createVaporApp(Root);
+    app.component('Cached', Cached);
+    app.component('Other', Other);
     app.mount(host);
 
     bus.dispatch('cartAdd', 'a');
@@ -132,27 +133,20 @@ describe('vapor-chamber/vue wiring, under production-bundle conditions', () => {
     });
 
     const show = v.shallowRef(true);
-    const Root = v.defineVaporComponent({
-      setup() {
-        return v.createComponent(v.VaporKeepAlive, null, {
-          default: () =>
-            v.createIf(
-              () => show.value,
-              () => v.createComponent(Cached),
-              () => v.createComponent(Other),
-            ),
-        });
-      },
-    });
+    const Root = await keepAliveRoot(v, show);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
     const app = v.createVaporApp(Root);
+    app.component('Cached', Cached);
+    app.component('Other', Other);
     app.mount(host);
 
     bus.dispatch('cartAdd', 'a');
     show.value = false;
     await v.nextTick();
+    // The view did swap, so the recording below is the inert guard, not a KeepAlive that never deactivated.
+    expect(host.textContent).toBe('other');
     bus.dispatch('cartAdd', 'b');
 
     // Without hasInjectionContext the guard is inert, so 'b' is recorded.

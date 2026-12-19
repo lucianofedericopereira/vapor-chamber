@@ -13,9 +13,9 @@ export {
   history,
   authGuard,
   type HistoryState,
-} from './plugins-core';
+} from './plugins-core.js';
 
 export {
   createChannel,
   type ChannelOptions,
-} from './plugins-io';
+} from './plugins-io.js';

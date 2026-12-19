@@ -365,6 +365,30 @@ describe('schemaValidator', () => {
     });
   });
 
+  // runChecks compares each kind with a literal typeof (log 36.F63): every
+  // kind, and a type name no FieldType has (plain JS), keeps its message.
+  describe('each field type is checked, with its message', () => {
+    const typed = {
+      t: { payload: { s: 'string', n: 'number', b: 'boolean', a: 'array', o: 'object', x: 'bigint' } },
+    } as unknown as BusSchema;
+    const good = { s: 'a', n: 1, b: true, a: [], o: {}, x: 1n };
+
+    it('a value of every declared type passes', ({ bus }) => {
+      bus.use(schemaValidator(typed));
+      bus.register('t', () => 'ok');
+      expect(bus.dispatch('t', {}, good).ok).toBe(true);
+    });
+
+    it('a value of the wrong type fails each check, in order, with its message', ({ bus }) => {
+      bus.use(schemaValidator(typed));
+      bus.register('t', () => 'ok');
+      const result = bus.dispatch('t', {}, { s: 1, n: '1', b: 0, a: {}, o: [], x: 1 });
+      expect(result.error?.message).toContain(
+        's: expected string, got number, n: expected number, got string, b: expected boolean, got number, a: expected array, got object, o: expected object, got array, x: expected bigint, got number',
+      );
+    });
+  });
+
   describe("'object' fields are type-checked (item 32b)", () => {
     const searchSchema: BusSchema = {
       search: { target: { q: 'string' }, payload: { filters: 'object' } },

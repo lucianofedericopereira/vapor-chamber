@@ -18,11 +18,11 @@
  * never inlined away (V8-RULES rule 4; log 36.F59).
  */
 
-import type { HttpClient } from '../http';
-import { isRouterError, routerError } from './errors';
-import type { QueryParamDef, RouteLocation, TableRecord } from './types';
-import { encodeSplat } from './table';
-import { decodeQueryParam } from './url';
+import type { HttpClient } from '../http.js';
+import { isRouterError, routerError } from './errors.js';
+import type { QueryParamDef, RouteLocation, TableRecord } from './types.js';
+import { encodeSplat } from './table.js';
+import { decodeQueryParam } from './url.js';
 
 /**
  * Per-record channel handed to a loader handler, bound to the record and

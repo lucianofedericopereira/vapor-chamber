@@ -6,9 +6,9 @@
  * its own `client:*`; this is the same three strategies for a page without it.
  */
 
-import { getDefineVaporCustomElementFn } from './chamber';
-import { _report } from './report';
-import { defineVaporCustomElement } from './chamber-vapor';
+import { getDefineVaporCustomElementFn } from './chamber.js';
+import { _report } from './report.js';
+import { defineVaporCustomElement } from './chamber-vapor.js';
 
 /** When a widget's tag is defined: now, when its first element shows, or when the browser is idle. */
 export type WidgetWhen = 'load' | 'visible' | 'idle';
@@ -19,9 +19,14 @@ export type WidgetOptions = { when?: WidgetWhen } & Record<string, unknown>;
 /** A component, or a loader of one (`() => import('./Cart.vue')`), so `visible` and `idle` defer its code. */
 export type WidgetComponent = object | (() => Promise<{ default: object } | object>);
 
-/** The one observer every `visible` widget shares, made by the first, and what each watched element defines. */
+/**
+ * The one observer every `visible` widget shares, made by the first, and what
+ * each watched element defines. Weak: an element taken off the page before it
+ * showed is not held here with its widget's loader, as the observer does not
+ * hold it (tests/widget-strategies.test.ts).
+ */
 let observer: IntersectionObserver | null = null;
-const onVisible = new Map<Element, () => void>();
+const onVisible = new WeakMap<Element, () => void>();
 
 function watch(elements: Element[], define: () => void): void {
   if (observer === null) {
