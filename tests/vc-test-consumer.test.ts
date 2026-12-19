@@ -111,7 +111,7 @@ it('leaves a port listening', () => {
 `,
     }),
     [],
-    30_000,
+    90_000,
   );
 
   // A test that waits on a promise nothing will settle, with no timeout to end it: the event loop runs empty.
@@ -121,7 +121,9 @@ it('waits on a promise nothing settles', async () => {
   expect(true).toBe(true);
 });
 `;
-  runs.stranded = runVcTest(project({ 'vitest.config.js': CONFIG('{ test: { testTimeout: 0 } }'), 'tests/stranded.test.js': stranded }), [], 30_000);
+  // Like the pooled case below: the limit only catches a hang; this is wall
+  // clock for nested Vite servers under the full suite's load.
+  runs.stranded = runVcTest(project({ 'vitest.config.js': CONFIG('{ test: { testTimeout: 0 } }'), 'tests/stranded.test.js': stranded }), [], 90_000);
   // The limit only catches a hang: the run it starts ends on its own report
   // (patch 0003) and fails on the stranded test (patch 0008). It is wall clock,
   // and this run starts nested Vite servers under the full suite's load, so 30 s
