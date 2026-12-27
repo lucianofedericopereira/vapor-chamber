@@ -22600,7 +22600,7 @@ the whitepaper's appendix B.
   CDN, no page or console errors. The old-page and contract flows were not
   run; the README footnote says so. `test:browser` passed 16 files / 77
   tests.
-- **Step 3, suites.** Build 0. `npm run test:run`: 522 files, 5251 passed,
+- **Step 3, suites.** Build 0. `npm run test:run`: 522 files, 5252 passed,
   9 skipped; `npm run test:vapor`: 19 files, 66 passed; both include the new
   plain-key, lifecycle, retention and shadow-crossing regression cases.
 - **Step 4, gates.** Typecheck, lint, size:check and coverage run in the
@@ -22658,8 +22658,8 @@ the whitepaper's appendix B.
     client entry. `/vapor` cannot be made server-safe without losing its
     static Vapor wiring, and the docs now say so.
 - **Bytes.** IIFE budgets are set to measured after the source changes and
-  toolchain move in `scripts/check-size.mjs`: 100,871 / 31,221, 73,107 /
-  22,774 and 75,470 / 23,442 raw / brotli. `dist/router/vapor.js` is 1,647 ->
+  toolchain move in `scripts/check-size.mjs`: 100,890 / 31,259, 73,126 /
+  22,744 and 75,489 / 23,467 raw / brotli. `dist/router/vapor.js` is 1,647 ->
   1,623 raw and 688 -> 684 brotli; `router.js` 65,723 -> 66,683 raw / 15,375
   -> 15,558 brotli; `transitions/vapor.js` 4,023 -> 4,462 raw / 1,273 -> 1,399
   brotli; `store-share.js` 39,239 -> 39,373 raw / 8,977 -> 9,013 brotli. Both
@@ -22785,7 +22785,12 @@ over a simple KeepAlive in a Vite production probe), while simple or absent
 KeepAlive pays none, so `VcTransition` and `routerFacts` keep their `effect`
 shape and narrow the claim to those shapes. The `VcTransition` non-`show`
 props lead and the untested combined select shape are left open with reasons
-above.
+above. V8 alignment was checked for the changed paths: ordinary delegated
+clicks and hover avoid path arrays and closures, router params/form errors and
+HTTP header loops keep direct own-key writes rather than per-call arrays, the
+VcTransition latch avoids retaining setup, and no async frame was added to a
+hot path. No timing claim is made for these correctness changes; `ab:vue`
+against rc.20 read both reactivity workloads SAME within their floors.
 
 ## 37. Release notes as first written, v0.1.0 to v1.26.0 (moved from CHANGELOG.md, 2026-10-28)
 

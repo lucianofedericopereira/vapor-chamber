@@ -204,7 +204,7 @@ Trailing-slash tolerant. exact = same path; active = exact or path prefix
 
 ### preheatIdle
 
-**Function** - [src/router/dom.ts:336](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L336)
+**Function** - [src/router/dom.ts:334](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L334)
 
 ```ts
 preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, options?: IdlePreheatOptions) => () => void
@@ -324,7 +324,7 @@ failures throw coded RouterErrors (cause attached, abort -> `aborted:navigation`
 
 ### stampActiveLinks
 
-**Function** - [src/router/dom.ts:306](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L306)
+**Function** - [src/router/dom.ts:304](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L304)
 
 ```ts
 stampActiveLinks(base: string, currentPath: string, root?: ParentNode) => void
@@ -549,7 +549,7 @@ fetched HTML through unchecked.
 
 ### IdlePreheatOptions
 
-**Type alias** - [src/router/dom.ts:323](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L323)
+**Type alias** - [src/router/dom.ts:321](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L321)
 
 ```ts
 export type IdlePreheatOptions = {

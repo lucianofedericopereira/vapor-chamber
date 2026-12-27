@@ -602,7 +602,7 @@ realtime.dispose();
 
 ### createFormBus
 
-**Function** - [src/form.ts:275](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/form.ts#L275)
+**Function** - [src/form.ts:279](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/form.ts#L279)
 
 ```ts
 createFormBus<T extends Record<string, any>>(options: FormBusOptions<T>) => FormBus<T>
@@ -615,7 +615,7 @@ authGuard, etc.) intercept them like any other command.
 
 ### createHttpClient
 
-**Function** - [src/http.ts:1170](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L1170)
+**Function** - [src/http.ts:1171](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L1171)
 
 ```ts
 createHttpClient(instanceDefaults?: Partial<HttpRequestConfig>) => HttpClient
@@ -1318,7 +1318,7 @@ if (missing.length) console.warn('Missing undo for:', missing);
 
 ### invalidateCsrfCache
 
-**Function** - [src/http.ts:279](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L279)
+**Function** - [src/http.ts:280](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L280)
 
 ```ts
 invalidateCsrfCache() => void
@@ -1505,7 +1505,7 @@ input.addEventListener('input', async () => {
 
 ### postCommand
 
-**Function** - [src/http.ts:791](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L791)
+**Function** - [src/http.ts:792](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L792)
 
 ```ts
 postCommand<T = unknown>(url: string, body: unknown, config?: HttpConfig) => Promise<HttpResponse<T>>
@@ -3348,7 +3348,7 @@ still answers by this mode.
 
 ### DownloadResult
 
-**Type alias** - [src/http.ts:926](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L926)
+**Type alias** - [src/http.ts:927](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L927)
 
 ```ts
 export type DownloadResult = {
@@ -3654,7 +3654,7 @@ export type HttpBatchOptions = {
 
 ### HttpClient
 
-**Type alias** - [src/http.ts:942](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L942)
+**Type alias** - [src/http.ts:943](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L943)
 
 ```ts
 export type HttpClient = {
@@ -3782,7 +3782,7 @@ What it does beyond a bare `fetch`:
 
 ### HttpMethod
 
-**Type alias** - [src/http.ts:861](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L861)
+**Type alias** - [src/http.ts:862](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L862)
 
 ```ts
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -3790,7 +3790,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 ### HttpRequestConfig
 
-**Type alias** - [src/http.ts:864](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L864)
+**Type alias** - [src/http.ts:865](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L865)
 
 ```ts
 export type HttpRequestConfig = HttpConfig & {
@@ -4030,7 +4030,7 @@ the bus validates and lists. tests/schema-camel-keys.test.ts.
 
 ### InterceptorManager
 
-**Type alias** - [src/http.ts:937](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L937)
+**Type alias** - [src/http.ts:938](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L938)
 
 ```ts
 export type InterceptorManager<T> = {
@@ -4472,7 +4472,7 @@ Receives every report with the formatter's arguments.
 
 ### ResponseType
 
-**Type alias** - [src/http.ts:862](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L862)
+**Type alias** - [src/http.ts:863](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L863)
 
 ```ts
 export type ResponseType = 'json' | 'blob' | 'text';
@@ -4540,7 +4540,7 @@ or an attempt count.
 
 ### SafeResult
 
-**Type alias** - [src/http.ts:920](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L920)
+**Type alias** - [src/http.ts:921](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L921)
 
 ```ts
 export type SafeResult<T = unknown> = {

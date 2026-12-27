@@ -176,12 +176,18 @@ export type FormBus<T extends Record<string, any>> = {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** An own error key on a plain object: `__proto__` would hit the inherited setter. */
+function setError<T extends Record<string, any>>(errs: Partial<Record<keyof T, string>>, key: keyof T, msg: string): void {
+  if (key === '__proto__') Object.defineProperty(errs, key, { value: msg, writable: true, enumerable: true, configurable: true });
+  else errs[key] = msg;
+}
+
 /** Sync-only validation used for live per-field feedback during set(). Skips async rules. */
 function runRulesSync<T extends Record<string, any>>(
   rules: FormRules<T>,
   values: T,
 ): Partial<Record<keyof T, string>> {
-  const entries: Array<[keyof T, string]> = [];
+  const errs: Partial<Record<keyof T, string>> = {};
   for (const key in rules) {
     // Object.hasOwn, not `in` - see ../dict. A field literally named `toString`
     // or `constructor` would otherwise validate against an inherited function
@@ -190,11 +196,9 @@ function runRulesSync<T extends Record<string, any>>(
     const rule = rules[key as keyof T];
     if (!rule) continue;
     const msg = rule(values[key as keyof T], values);
-    // fromEntries defines own properties: a field named `__proto__` keeps its
-    // error on a plain object instead of hitting the inherited setter.
-    if (typeof msg === 'string') entries.push([key as keyof T, msg]);
+    if (typeof msg === 'string') setError(errs, key as keyof T, msg);
   }
-  return Object.fromEntries(entries) as Partial<Record<keyof T, string>>;
+  return errs;
 }
 
 /** Awaits all rules (sync and async). Used in submit() for full validation. */
@@ -214,11 +218,11 @@ async function runRulesAsync<T extends Record<string, any>>(
     results.push(rule(values[key as keyof T], values));
   }
   const settled = await Promise.all(results);
-  const entries: Array<[keyof T, string]> = [];
+  const errs: Partial<Record<keyof T, string>> = {};
   for (let i = 0; i < keys.length; i++) {
-    if (settled[i]) entries.push([keys[i] as keyof T, settled[i] as string]);
+    if (settled[i]) setError(errs, keys[i] as keyof T, settled[i] as string);
   }
-  return Object.fromEntries(entries) as Partial<Record<keyof T, string>>;
+  return errs;
 }
 
 let formSeq = 0;

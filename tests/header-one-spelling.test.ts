@@ -133,6 +133,26 @@ describe('controls', () => {
     expect([...sent[0].keys()]).toEqual([]);
   });
 
+  it('ignores enumerable Object.prototype members on a header object', async () => {
+    stubFetch();
+    let first: string[] = [];
+    let second: string[] = [];
+    Object.defineProperty(Object.prototype, 'polluted', { value: 'x', enumerable: true, configurable: true });
+    try {
+      await postCommand('/vc', {}, { headers: { 'X-A': '1' } });
+      await createHttpClient().get('/r', { headers: { 'X-B': '2' } });
+      first = names[0] ?? [];
+      second = names[1] ?? [];
+    } finally {
+      // Before any expect: it walks objects with the same for...in.
+      delete (Object.prototype as Record<string, unknown>).polluted;
+    }
+    expect(first).toContain('X-A');
+    expect(first).not.toContain('polluted');
+    expect(second).toContain('X-B');
+    expect(second).not.toContain('polluted');
+  });
+
   it('a header name in any case still identifies the request for a re-send', async () => {
     const fetch = vi.fn((_u: string, init: { signal?: AbortSignal }) => new Promise((_r, reject) => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });

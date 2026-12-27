@@ -124,9 +124,7 @@ function savingData(): boolean {
  */
 function eventNode(event: Event): Node {
   const target = event.target as Node & { shadowRoot?: ShadowRoot | null };
-  return target.shadowRoot && typeof event.composedPath === 'function'
-    ? (event.composedPath()[0] as Node)
-    : target;
+  return target.shadowRoot ? (event.composedPath()[0] as Node) : target;
 }
 
 /**

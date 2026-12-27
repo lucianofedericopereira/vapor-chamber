@@ -29,12 +29,12 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | export | min KB | brotli KB | first load KB | on demand KB |
 |---|--:|--:|--:|--:|
 | `.` | 172.1 | 49.2 | 49.2 | - |
-| `./vue` | 172.5 | 49.3 | 49.3 | - |
-| `./vapor` | 172.8 | 49.4 | 49.4 | - |
+| `./vue` | 172.6 | 49.4 | 49.4 | - |
+| `./vapor` | 172.9 | 49.5 | 49.5 | - |
 | `./transports` | 35.4 | 12.2 | 12.2 | - |
 | `./directives` | 29.3 | 9.2 | 9.2 | - |
 | `./vite` | 6.1 | 2.5 | 2.5 | - |
-| `./vitest` | 183.5 | 52.6 | 4.0 | 49.2 |
+| `./vitest` | 183.6 | 52.7 | 4.0 | 49.2 |
 | `./vitest/pure` | 8.9 | 3.1 | 3.1 | - |
 | `./vitest/mcp` | 42.3 | 13.7 | 13.7 | - |
 | `./transitions` | 22.6 | 7.2 | 7.2 | - |
@@ -54,11 +54,11 @@ A `-` means nothing is deferred, which is every export except `./vitest` and `./
 | `./router` | 34.9 | 11.8 | 11.6 | 0.3 |
 | `./router/vdom` | 1.5 | 0.7 | 0.7 | - |
 | `./router/vapor` | 1.5 | 0.7 | 0.7 | - |
-| `./router/remote` | 17.5 | 6.5 | 6.5 | - |
+| `./router/remote` | 17.6 | 6.5 | 6.5 | - |
 | `./router-fetch` | 18.7 | 6.9 | 6.9 | - |
-| `./iife` | 98.0 | 30.2 | 30.2 | - |
-| `./iife-core` | 70.7 | 21.9 | 21.9 | - |
-| `./iife-elements` | 73.3 | 22.7 | 22.7 | - |
+| `./iife` | 98.1 | 30.3 | 30.3 | - |
+| `./iife-core` | 70.8 | 22.0 | 22.0 | - |
+| `./iife-elements` | 73.3 | 22.8 | 22.8 | - |
 | `core: createCommandBus alone` | 19.3 | 6.0 | 6.0 | - |
 | `consumer: createAsyncCommandBus + logger + httpTransport` | 41.2 | 13.2 | 13.2 | - |
 
@@ -99,10 +99,10 @@ sizes. Left out: `feature-vite-hmr.ts` (a Vite config that imports vite, not a b
 | `examples/snippets/feature-command-group.ts` | 23.3 | 7.3 | 7.3 | - |
 | `examples/snippets/feature-cross-tab-sync.ts` | 36.4 | 11.7 | 11.7 | - |
 | `examples/snippets/feature-error-boundary.ts` | 42.2 | 12.6 | 12.6 | - |
-| `examples/snippets/feature-outbox.ts` | 54.2 | 17.4 | 17.4 | - |
+| `examples/snippets/feature-outbox.ts` | 54.3 | 17.4 | 17.4 | - |
 | `examples/snippets/feature-persistence.ts` | 33.1 | 10.7 | 10.7 | - |
 | `examples/snippets/feature-retry.ts` | 45.6 | 14.5 | 14.5 | - |
-| `examples/snippets/feature-store.ts` | 62.0 | 19.8 | 19.8 | - |
+| `examples/snippets/feature-store.ts` | 62.0 | 19.9 | 19.9 | - |
 | `examples/snippets/feature-transitions.ts` | 38.3 | 11.4 | 11.4 | - |
 | `examples/snippets/feature-transports.ts` | 64.5 | 20.8 | 20.8 | - |
 | `examples/snippets/form-validation.ts` | 21.3 | 6.7 | 6.7 | - |

@@ -273,22 +273,22 @@ export function createRouteTable(rows: readonly RouteRecord[]): RouteTable {
       if (record.group) continue; // pure groups never match a URL themselves
       const m = record.re.exec(path);
       if (!m) continue;
-      const params: Array<[string, unknown]> = [];
+      const params: RouteParams = {};
       for (let i = 0; i < record.keys.length; i++) {
         const key = record.keys[i] as string;
         const raw = m[i + 1];
         if (raw === undefined) continue; // optional param not present
-        if (key === 'pathMatch') {
-          params.push([key, raw.split('/').map(decodePathPart).join('/')]);
-          continue;
+        let value: unknown;
+        if (key === 'pathMatch') value = raw.split('/').map(decodePathPart).join('/');
+        else {
+          const type = Object.hasOwn(record.paramTypes, key) ? record.paramTypes[key] : undefined;
+          value = castParam(decodePathPart(raw), type);
+          if (value === undefined) continue scan; // does not fit its type: not this row
         }
-        const type = Object.hasOwn(record.paramTypes, key) ? record.paramTypes[key] : undefined;
-        const value = castParam(decodePathPart(raw), type);
-        if (value === undefined) continue scan; // does not fit its type: not this row
-        params.push([key, value]);
+        if (key === '__proto__') Object.defineProperty(params, key, { value, writable: true, enumerable: true, configurable: true });
+        else (params as Record<string, unknown>)[key] = value;
       }
-      // fromEntries keeps an own param named `__proto__` on a plain object.
-      return { record, params: Object.fromEntries(params) as RouteParams };
+      return { record, params };
     }
     return null;
   }

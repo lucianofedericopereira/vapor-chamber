@@ -1060,7 +1060,7 @@ module. **The bus owns writes (commands), and the router owns reads
 
 A pure-Vapor app renders routes through `vapor-chamber/router/vapor`, built from
 Vapor's own helpers, with no `vaporInteropPlugin`. Its startup chunk is
-<!-- vc:outletSaving -->19.82<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
+<!-- vc:outletSaving -->19.83<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
 plus interop.[^outlet] There, a non-Vapor route component throws
 `router:invalid:component`, and blade rows still need the vDOM outlet. The full
 guide is [docs/router.md](./router.md).
@@ -2979,10 +2979,10 @@ unchanged.
 cycle:
 
 - the saving stays >= <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB
-  (today <!-- vc:outletSaving -->19.82<!-- /vc:outletSaving -->)
+  (today <!-- vc:outletSaving -->19.83<!-- /vc:outletSaving -->)
 - the Vapor outlet's own machinery over the router-without-outlet floor stays <=
   <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (today
-  <!-- vc:outletOwnArm -->3.85<!-- /vc:outletOwnArm -->)
+  <!-- vc:outletOwnArm -->3.79<!-- /vc:outletOwnArm -->)
 
 It is deliberately written to fail when a later RC erodes either. Growth in
 `DynamicFragment` or `SlotFragment` lands in the second, and that failure is a
@@ -4692,9 +4692,9 @@ contract. `src/chamber-vapor.ts` and the spec now teach and pin plain values:
 a function under an `on*` key or any other key arrives as the function itself,
 never called as a getter. No compatibility wrapper is added.
 
-**Measured.** The outlet's own size arm falls from 4.07 to 3.85 KB brotli
+**Measured.** The outlet's own size arm falls from 4.07 to 3.79 KB brotli
 against its 5.0 ceiling, and its saving over the vdom-plus-interop baseline
-reads 19.82 KB brotli / 62.0 KB raw against the 15.0 KB floor (re-derived from
+reads 19.83 KB brotli / 62.0 KB raw against the 15.0 KB floor (re-derived from
 a Vite production build on this tree). The IIFEs move only with the toolchain
 update; the outlet source itself loses the `createSlotProps` import.
 

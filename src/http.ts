@@ -171,7 +171,8 @@ function setCsrfHeader(headers: Record<string, string>, result: CsrfResult): voi
  */
 function oneSpelling(headers: Record<string, string>): Record<string, string> {
   let lengths = 0;
-  for (const name of Object.keys(headers)) {
+  for (const name in headers) {
+    if (!Object.hasOwn(headers, name)) continue;
     const bit = 1 << (name.length & 31);
     if (lengths & bit) return spelledOnce(headers);
     lengths |= bit;
@@ -196,7 +197,7 @@ function spelledOnce(headers: Record<string, string>): Record<string, string> {
 // The names lowercased, into a prototype-free dictionary (src/dict.ts), for a key.
 function lowerNames(headers: Record<string, string> | undefined): Record<string, string> {
   const low = dict<string>();
-  if (headers) for (const name of Object.keys(headers)) low[name.toLowerCase()] = headers[name];
+  for (const name in headers) if (Object.hasOwn(headers, name)) low[name.toLowerCase()] = headers[name];
   return low;
 }
 

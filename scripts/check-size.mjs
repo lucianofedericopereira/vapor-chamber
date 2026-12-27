@@ -964,8 +964,8 @@ const BUDGETS = {
   // Then (log 36.F63.3, the Pinia harvest's L1) saveTo refuses a saved value of another kind than state() (9898e2a): +241/+80, all of it in store-persist (the warning ships, as validate's does; one state() call, the kind). Consumers: a page that persists a store +241/+60, every other row +0. The nodenext .js specifiers before it (f7c2a5c) move no JS. 100,394/31,105. Raised to measured (correctness over size).
   // Then (log 36.F63.3) the saved value must fit state()'s shape, not only its kind (e004b07; owner: "there are 0 retro comp"): +334/+82, all store-persist (misfit's walk and its three reasons). Consumers: the page that persists a store +338/+106, every other row +0. 100,728/31,187. Raised to measured (correctness over size).
   // Then the rc.21 cycle (Vite 8.4.4 -> 8.4.6, rolldown 1.5.1 -> 1.6.0; the rc.20 source built on the new toolchain reads -72/-40, no source change reaches an IIFE): 100,656/31,147. Lowered to measured.
-  // Then the rc.21 side-by-side fixes (log 36.F64): prototype-key own-key guards and form/schema/router/store/HTTP maps +215/+74 after the branch simplifications; VcTransition latch/disposal, delegated-click path and preheat load cleanup are in the same build. 100,871/31,221. Raised to measured.
-  'vapor-chamber.iife.min.js':          { rawMax: 100_871, brotliMax: 31_221 },
+  // Then the rc.21 side-by-side fixes (log 36.F64): prototype-key own-key guards and form/schema/router/store/HTTP maps, with direct own-key writes keeping hot paths allocation-free; VcTransition latch/disposal, delegated-click path and preheat load cleanup are in the same build. 100,890/31,259. Raised to measured.
+  'vapor-chamber.iife.min.js':          { rawMax: 100_890, brotliMax: 31_259 },
   // Then (log s35.107) BusError and its vocabulary moved to src/failure.ts so
   // the router raises the core's failure without importing the bus. A pure
   // move: raw bytes identical in all three IIFEs once the import sits where
@@ -1122,8 +1122,8 @@ const BUDGETS = {
   // Then the rc.20 side-by-side fixes (see the full IIFE's note): Accepted +41/+16 then -16/-39, plugin parts +80/+37, coalesce +40/+61, DirectiveState +29/+3; the widget is not in this IIFE. 72,175/22,464. Raised to measured.
   // Then (log 36.F63.2) a failed control goes back (see the full IIFE's note): +766/+194 after no array on a success. 72,941/22,658. Raised to measured.
   // Then the rc.21 cycle (see the full IIFE's note): -52/+27, 72,889/22,685. Lowered raw, raised brotli to measured.
-  // Then the rc.21 side-by-side fixes (see the full IIFE's note): +218/+89, 73,107/22,774. Raised to measured.
-  'vapor-chamber-core.iife.min.js':     { rawMax: 73_107, brotliMax: 22_774 },
+  // Then the rc.21 side-by-side fixes (see the full IIFE's note): +237/+59, 73,126/22,744. Raised raw, lowered brotli to measured.
+  'vapor-chamber-core.iife.min.js':     { rawMax: 73_126, brotliMax: 22_744 },
   // Then the bundler alone (rolldown 1.2.12 -> 1.2.15 with vite 8.3.5, no source changed): elements brotli 22,542 -> 22,581 (+39), raw 72,256 -> 72,208. Raised to measured. Full and core moved down and stay under.
   // Then log 36.F41, `store.$ready` (see the full IIFE's note): 72,321/22,634. Raised to measured.
   // Then log 36.F42 (B4, see the full IIFE's note): 72,636/22,719. Raised to measured.
@@ -1151,8 +1151,8 @@ const BUDGETS = {
   // Then (log 36.F63.2) a failed control goes back (see the full IIFE's note): +766/+254 after no array on a success. 75,382/23,439. Raised to measured.
   // Then the getCurrentInstance() fallback removed (see the full IIFE's note): -62 raw, +6 brotli. 75,320/23,445. Set to measured.
   // Then the rc.21 cycle (see the full IIFE's note): -68/-58, 75,252/23,387. Lowered to measured.
-  // Then the rc.21 side-by-side fixes (see the full IIFE's note): +218/+55, 75,470/23,442. Raised to measured.
-  'vapor-chamber-elements.iife.min.js': { rawMax: 75_470, brotliMax: 23_442 },
+  // Then the rc.21 side-by-side fixes (see the full IIFE's note): +237/+80, 75,489/23,467. Raised to measured.
+  'vapor-chamber-elements.iife.min.js': { rawMax: 75_489, brotliMax: 23_467 },
 };
 
 const BR_OPTS = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };
