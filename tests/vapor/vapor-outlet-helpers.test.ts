@@ -24,7 +24,6 @@ const OUTLET_IMPORTS = [
   'createDynamicComponent',
   'createIf',
   'createSlot',
-  'createSlotProps',
   'defineVaporComponent',
   'inject',
   'provide',
@@ -60,6 +59,20 @@ describe('Vapor outlet - dependency surface', () => {
     expect(block).not.toBeNull();
     const imported = (block as RegExpMatchArray)[1].split(',').map((n) => n.trim()).filter(Boolean);
     expect(imported.sort()).toEqual([...OUTLET_IMPORTS].sort());
+  });
+
+  it("rc.21's slot/for fragment predicates are exported by vue's bundler entry", async () => {
+    const names = await bundlerEntryExports();
+    expect(names).toEqual(expect.arrayContaining(['isForFragment', 'isSlotOutletFragment', 'isFlattenedSlotFragment']));
+  });
+
+  it('its view slot props match the factory compiler-vapor emits for `<slot name="view" :Component="c" />`', async () => {
+    const vue = await import('vue');
+    const { code } = await compileVapor(vue, '<slot name="view" :Component="c" />');
+    expect(code).toContain('_createSlot("view", () => ({ Component:');
+
+    const source = readFileSync(resolve(process.cwd(), 'src', 'router', 'vapor.ts'), 'utf8');
+    expect(source).toContain("createSlot('view', () => ({ Component: component() }))");
   });
 
   it('its createIf call carries the flags compiler-vapor emits for the same template', async () => {

@@ -117,20 +117,34 @@ function savingData(): boolean {
 }
 
 /**
- * The link an event is on: the first `<a>` with an href on its composed path
- * (`event.composedPath()`). The path crosses an open shadow root (page.js
- * scans it for this reason). A walk up from `event.target` cannot: at the
- * document, an event from inside a shadow root has the host as its target.
- * Every build target has composedPath (scripts/build.mjs: chrome100,
- * firefox100, safari16). Click, hover and focus read it
- * (tests/browser/router-shadow-hover.browser.test.ts).
+ * The node an event really starts at. At the document an event from inside an
+ * open shadow root has the host as `target`, so only then is composedPath()
+ * needed to recover the inner node (as Vue 3.6.0-rc.21 does). Every build
+ * target has composedPath (scripts/build.mjs: chrome100, firefox100, safari16).
  */
-function anchorOf(path: EventTarget[]): HTMLAnchorElement | null {
-  for (const node of path) {
+function eventNode(event: Event): Node {
+  const target = event.target as Node & { shadowRoot?: ShadowRoot | null };
+  return target.shadowRoot && typeof event.composedPath === 'function'
+    ? (event.composedPath()[0] as Node)
+    : target;
+}
+
+/**
+ * The link an event is on: the first `<a>` with an href from the event node
+ * up, crossing open shadow roots through their host (page.js scans the same
+ * path). A plain DOM click needs no composedPath() array or parentElement
+ * walk; a removed or moved node simply ends at a fragment or null
+ * (tests/router/dom.test.ts, tests/router/dom-shadow.test.ts,
+ * tests/browser/router-shadow-hover.browser.test.ts).
+ */
+function anchorOf(node: Node | null): HTMLAnchorElement | null {
+  while (node) {
     if ((node as Element).nodeName?.toUpperCase() === 'A' && (node as HTMLAnchorElement).href) return node as HTMLAnchorElement;
+    node = node.nodeType === 11 && (node as ShadowRoot).host ? (node as ShadowRoot).host : node.parentNode;
   }
   return null;
 }
+
 
 export function installDomIntegration(options: DomIntegrationOptions): () => void {
   const { base, canHandle, navigate, preheat, intentDelayMs: rawIntentDelayMs = 100, onRestore } = options;
@@ -150,7 +164,7 @@ export function installDomIntegration(options: DomIntegrationOptions): () => voi
     if (typeof event.button === 'number' && event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    const anchor = anchorOf(event.composedPath());
+    const anchor = anchorOf(eventNode(event));
     if (!anchor) return;
 
     if (anchor.hasAttribute('download') || anchor.hasAttribute('data-native')) return;
@@ -188,9 +202,9 @@ export function installDomIntegration(options: DomIntegrationOptions): () => voi
     // (tests/router/dom-shadow.test.ts). A root that already holds the pointer
     // or focus when the router starts is attached once it leaves and comes back.
     const warmable = (event: Event): HTMLAnchorElement | null => {
-      const path = event.composedPath();
+      const node = eventNode(event);
       for (
-        let root = (path[0] as Node).getRootNode();
+        let root = node.getRootNode();
         root.nodeType === 11 && (root as ShadowRoot).host && !roots.has(root);
         root = (root as ShadowRoot).host.getRootNode()
       ) {
@@ -201,7 +215,7 @@ export function installDomIntegration(options: DomIntegrationOptions): () => voi
       // asks whether a page of the app will use this code. So a `_blank` or
       // `rel="external"` link warms, and a `download` link, which opens no
       // page, does not (tests/router/preheat-gate.test.ts).
-      const anchor = anchorOf(path);
+      const anchor = anchorOf(node);
       return anchor && !anchor.hasAttribute('data-native') && !anchor.hasAttribute('download') ? anchor : null;
     };
 
@@ -333,6 +347,7 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   // table's records) after the run. A run that was cancelled first still
   // takes it, and returns. tests/router/dom.test.ts.
   let list: ReadonlyArray<() => Promise<unknown>> | null = factories;
+  let loadAttached = false;
   const abortEvents = ['scroll', 'click', 'keydown', 'pointerdown'] as const;
   // `{ once: true }` removes only the listener that actually FIRES, so the
   // returned canceller detaches the rest itself: otherwise a visitor who never
@@ -341,6 +356,10 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   const abort = () => {
     aborted = true;
     for (const ev of abortEvents) window.removeEventListener(ev, abort);
+    if (loadAttached) {
+      window.removeEventListener('load', start);
+      loadAttached = false;
+    }
   };
   for (const ev of abortEvents) window.addEventListener(ev, abort, { once: true, passive: true });
 
@@ -360,6 +379,7 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   };
 
   const start = () => {
+    loadAttached = false;
     if ('requestIdleCallback' in window) {
       (window as Window & { requestIdleCallback: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback(
         () => void run(),
@@ -371,7 +391,10 @@ export function preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, op
   };
 
   if (document.readyState === 'complete') start();
-  else window.addEventListener('load', start, { once: true });
+  else {
+    window.addEventListener('load', start, { once: true });
+    loadAttached = true;
+  }
 
   return abort;
 }

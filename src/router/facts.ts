@@ -69,7 +69,8 @@ export function routerFacts(router: Pick<Router, 'afterEach' | 'onError' | 'isLo
 /**
  * Calls `changed` synchronously each time `flag` takes a new value. A bare
  * `effect`, not Vue's `watch`: `watch` is about 3.7 KB brotli in a Vapor
- * bundle with no other use for it, `effect` about 0.1 KB (Vite production
+ * bundle with no other use for it (a full VaporKeepAlive uses it since
+ * rc.21; a simple KeepAlive does not), `effect` about 0.1 KB (Vite production
  * builds). The effect reads only the flag; `changed` runs outside it, so what
  * a listener reads is not tracked. Returns the stop.
  */

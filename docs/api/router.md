@@ -166,7 +166,7 @@ normalizeBase(base?: string) => string
 
 ### onBeforeLeave
 
-**Function** - [src/router/composables.ts:158](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L158)
+**Function** - [src/router/composables.ts:162](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L162)
 
 ```ts
 onBeforeLeave(guard: (to: RouteLocation, from: RouteLocation) => boolean | void | Promise<boolean | void>) => () => void
@@ -204,7 +204,7 @@ Trailing-slash tolerant. exact = same path; active = exact or path prefix
 
 ### preheatIdle
 
-**Function** - [src/router/dom.ts:322](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L322)
+**Function** - [src/router/dom.ts:336](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L336)
 
 ```ts
 preheatIdle(factories: ReadonlyArray<() => Promise<unknown>>, options?: IdlePreheatOptions) => () => void
@@ -324,7 +324,7 @@ failures throw coded RouterErrors (cause attached, abort -> `aborted:navigation`
 
 ### stampActiveLinks
 
-**Function** - [src/router/dom.ts:292](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L292)
+**Function** - [src/router/dom.ts:306](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L306)
 
 ```ts
 stampActiveLinks(base: string, currentPath: string, root?: ParentNode) => void
@@ -361,7 +361,7 @@ Case-insensitive base prefix strip; null when pathname is outside base.
 
 ### useBreadcrumbs
 
-**Function** - [src/router/composables.ts:147](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L147)
+**Function** - [src/router/composables.ts:151](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L151)
 
 ```ts
 useBreadcrumbs() => { readonly value: readonly Breadcrumb[]; }
@@ -373,7 +373,7 @@ rows and ancestors whose params the location can't supply come href-less.
 
 ### useMenu
 
-**Function** - [src/router/composables.ts:135](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L135)
+**Function** - [src/router/composables.ts:139](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L139)
 
 ```ts
 useMenu() => { readonly value: readonly MenuItem[]; }
@@ -386,7 +386,7 @@ Reactive to navigation AND table swaps (setRoutes / reload).
 
 ### usePagination
 
-**Function** - [src/router/composables.ts:220](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L220)
+**Function** - [src/router/composables.ts:224](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L224)
 
 ```ts
 usePagination<T = unknown>(options?: PaginationOptions<T>) => Pagination<T>
@@ -430,7 +430,7 @@ Reactive current location (URL state - outlets read snapshot.render).
 
 ### useRouteData
 
-**Function** - [src/router/composables.ts:106](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L106)
+**Function** - [src/router/composables.ts:110](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L110)
 
 ```ts
 useRouteData<T = unknown>(recordName?: string) => { readonly value: T | undefined; }
@@ -442,7 +442,7 @@ layout ancestor also loads.
 
 ### useRouteError
 
-**Function** - [src/router/composables.ts:119](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L119)
+**Function** - [src/router/composables.ts:123](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L123)
 
 ```ts
 useRouteError() => { latestError: { readonly value: unknown; }; clear: () => void; }
@@ -549,7 +549,7 @@ fetched HTML through unchecked.
 
 ### IdlePreheatOptions
 
-**Type alias** - [src/router/dom.ts:309](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L309)
+**Type alias** - [src/router/dom.ts:323](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/dom.ts#L323)
 
 ```ts
 export type IdlePreheatOptions = {
@@ -662,7 +662,7 @@ Navigation guard. Return:
 
 ### Pagination
 
-**Type alias** - [src/router/composables.ts:186](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L186)
+**Type alias** - [src/router/composables.ts:190](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L190)
 
 ```ts
 export type Pagination<T> = {
@@ -687,7 +687,7 @@ export type Pagination<T> = {
 
 ### PaginationOptions
 
-**Type alias** - [src/router/composables.ts:173](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L173)
+**Type alias** - [src/router/composables.ts:177](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/router/composables.ts#L177)
 
 ```ts
 export type PaginationOptions<T> = {

@@ -60,4 +60,32 @@ describe('VcTransition retention', () => {
     expect(await collected(ref)).toBe(true);
     app.unmount();
   });
+
+  it('the element of an awaited enter cancelled by a leave is collected', async () => {
+    let releaseLeave!: () => void;
+    const leaveGate = new Promise<void>((resolve) => { releaseLeave = resolve; });
+    const bus = createAsyncCommandBus({ onMissing: 'ignore' });
+    bus.register('modalEnter', () => new Promise<void>(() => {}));
+    bus.register('modalLeave', () => leaveGate);
+    const render = bindVapor(v, await compileVaporSource('<VcTransition :show="s.open" namespace="modal" :bus="bus"><section>x</section></VcTransition>'));
+    const s = v.reactive({ open: false });
+    const host = document.createElement('div');
+    const app = v.createVaporApp(v.defineVaporComponent({ setup: () => render({ s, bus }) }));
+    app.component('VcTransition', VcTransition);
+    app.mount(host);
+    await settle();
+    let strong: Element | null = null;
+    s.open = true;
+    await settle();
+    strong = host.querySelector('section');
+    const ref = new WeakRef(strong as Element);
+    strong = null;
+    s.open = false;
+    await settle();
+    releaseLeave();
+    for (let i = 0; i < 5; i++) await settle();
+    expect(host.querySelector('section')).toBeNull();
+    expect(await collected(ref)).toBe(true);
+    app.unmount();
+  });
 });

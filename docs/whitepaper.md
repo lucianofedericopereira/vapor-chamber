@@ -3,7 +3,7 @@
 *Luciano Federico Pereira - ORCID 0009-0002-4591-6568 - luciano-pereira.pages.dev*
 
 This paper describes the library as it stands, aligned with Vue
-<!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
+<!-- vc:vueAligned -->3.6.0-rc.21<!-- /vc:vueAligned -->. The body states what the library does. Footnotes
 carry the reasons, the evidence and the history. The appendix, Notes and
 history, keeps the original header and abstract, the per-release Vue alignment
 log, this paper's corrections to itself and the performance findings.
@@ -18,7 +18,7 @@ dispatch, zero-build pages, Laravel.
 In a Vue application the logic of one user action tends to scatter. Component
 `setup()` functions, store actions, fetch wrappers and ad-hoc event buses each
 hold a part of it. Vapor Chamber gathers it behind one surface: a command bus
-built for Vue Vapor, with a <!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB brotli dispatch core.
+built for Vue Vapor, with a <!-- vc:sizeCore -->6.0<!-- /vc:sizeCore --> KB brotli dispatch core.
 
 Every user action gets a name and one handler. It runs past its plugins' rules
 and steps and returns a structured result. The bus owns no state and imposes
@@ -101,7 +101,7 @@ plugin.
   TypeScript project can still use the core.
 
 Vue is an optional peer. The composables need `>=3.5.48`. The full Vapor
-surface needs <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
+surface needs <!-- vc:vueAligned -->3.6.0-rc.21<!-- /vc:vueAligned --> or later on the 3.6 line (`peerDependencies`
 in `package.json`). The core bus runs with no Vue at all.
 
 ### 2.2 Against Vue's own router and store
@@ -133,7 +133,7 @@ vDOM should use them. These docs keep saying so.[^audience]
 | Retry/backoff | no | no | no | built-in |
 | LLM-token efficient naming | no | no | no | opt-in (`naming`) |
 
-The dispatch core is <!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB brotli ([BUNDLE-SIZES.md](./BUNDLE-SIZES.md)).[^peer-sizes]
+The dispatch core is <!-- vc:sizeCore -->6.0<!-- /vc:sizeCore --> KB brotli ([BUNDLE-SIZES.md](./BUNDLE-SIZES.md)).[^peer-sizes]
 
 [^peer-sizes]: The table leaves out bundle sizes. The three peers' sizes were never measured here, and a size belongs to one version and one build.
 
@@ -760,7 +760,7 @@ static entry that hands Vue to the library at build time.
   API: `createVaporChamberApp` or a `defineVapor*` component wrapper. It is
   `/vue` plus static wiring of `createVaporApp`, `defineVaporComponent` and
   `defineVaporAsyncComponent`, for
-  +<!-- vc:sizeVaporEntryRaw -->4.5<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
+  +<!-- vc:sizeVaporEntryRaw -->3.6<!-- /vc:sizeVaporEntryRaw --> KB raw over hand-wiring `createVaporApp`. A Vapor app
   that uses only Vue's own Vapor APIs takes `/vue`.[^vapor-entry]
 - **`vaporChamberWire()`**, a Vite plugin, makes the root import correct
   instead. In a build it resolves the bare `vapor-chamber` specifier to the
@@ -771,7 +771,7 @@ static entry that hands Vue to the library at build time.
 
 [^root-only]: The root can only look for Vue at runtime, through a bare `import('vue')`. That resolves under a dev server and fails in a production bundle. Composables imported from the root then get plain `{ value }` state with no reactivity, arm no automatic cleanup and skip the KeepAlive guard (`tests/root-only-prod-fixture.test.ts`). The library warns once, in production too, when it sees Vue running with nothing wired.
 
-[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->7.3<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
+[^vapor-entry]: Sizes from BUNDLE-SIZES' Vapor wiring table. The entry leaves out `defineVaporCustomElement` (+<!-- vc:sizeVaporCustomElementRaw -->7.3<!-- /vc:sizeVaporCustomElementRaw --> KB raw) and `vaporInteropPlugin` (+<!-- vc:sizeVaporInteropRaw -->77.8<!-- /vc:sizeVaporInteropRaw --> KB raw), since a static import stays in the bundle whether the app calls it or not. `configureVue({ ... })` adds either, and merges with what the entry wired.
 
 [^wire]: `tests/vite-wire-plugin.test.ts`. On esbuild or webpack an app imports from the subpath and adds `define: { __VC_WIRED_BUILD__: 'true' }` (`tests/root-probe-builds.test.ts`).
 
@@ -826,7 +826,7 @@ app.use(vaporInteropPlugin)
 ```
 
 A pure Vapor app does not carry the vDOM interop renderer that a mixed tree
-installs: +<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
+installs: +<!-- vc:sizeVaporInteropRaw -->77.8<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build (BUNDLE-SIZES' Vapor
 wiring table).
 
 ### 7.5 Lifecycle cleanup
@@ -1060,7 +1060,7 @@ module. **The bus owns writes (commands), and the router owns reads
 
 A pure-Vapor app renders routes through `vapor-chamber/router/vapor`, built from
 Vapor's own helpers, with no `vaporInteropPlugin`. Its startup chunk is
-<!-- vc:outletSaving -->20.29<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
+<!-- vc:outletSaving -->19.82<!-- /vc:outletSaving --> KB brotli smaller than the same app through the vDOM outlet
 plus interop.[^outlet] There, a non-Vapor route component throws
 `router:invalid:component`, and blade rows still need the vDOM outlet. The full
 guide is [docs/router.md](./router.md).
@@ -1228,7 +1228,7 @@ shape**:
 
 | Variant   | Audience                                                  | Brotli |
 |-----------|-----------------------------------------------------------|--------|
-| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->22.1<!-- /vc:sizeIifeCore --> KB |
+| core      | Sprinkled JS on server-rendered pages - Blade / Rails / Django | <!-- vc:sizeIifeCore -->22.2<!-- /vc:sizeIifeCore --> KB |
 | elements  | Embeddable widgets through custom elements                | <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> KB |
 | full      | SPAs that grew big (realtime + undo/redo + persistence)   | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> KB |
 
@@ -1499,7 +1499,7 @@ createVaporChamberApp(App).mount('#app')
 ```
 
 Dropping `vaporInteropPlugin` drops the vDOM interop renderer,
-+<!-- vc:sizeVaporInteropRaw -->80.3<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
++<!-- vc:sizeVaporInteropRaw -->77.8<!-- /vc:sizeVaporInteropRaw --> KB raw on a Vue-bundled build. Routes then render
 through the Vapor outlet (8.1).
 
 ---
@@ -1776,7 +1776,7 @@ The core (`command-bus.ts` and `testing.ts`) will remain:
 
 - **Zero runtime dependencies**, always.
 - **Framework-agnostic**, always.
-- **A <!-- vc:sizeCore -->6.1<!-- /vc:sizeCore --> KB brotli dispatch core**, measured
+- **A <!-- vc:sizeCore -->6.0<!-- /vc:sizeCore --> KB brotli dispatch core**, measured
   ([BUNDLE-SIZES.md](./BUNDLE-SIZES.md)).
 - **`command-bus.ts` at 100% statement, branch, function and line coverage**,
   measured by the [vitest.config](../vitest.config.ts) gate, with no line of
@@ -2002,7 +2002,7 @@ the bus, normalized entity storage. The wall held every time.
 That wall still holds with `vapor-chamber/store` shipped: the store owns state,
 the bus does not, and a store's actions reach it only as dispatches.
 
-### B. The Vue 3.6 alignment log, beta.8 to rc.20 (was section 9.2)
+### B. The Vue 3.6 alignment log, beta.8 to rc.21 (was section 9.2)
 
 
 Every Vue 3.6 release gets an alignment cycle. Read each commit at source and
@@ -2055,7 +2055,8 @@ assumptions is what surfaced them.
 | rc.17 (Nov 27) | 28 commits, 28 in full | a development-only fix, production byte-identical; the Vapor SSR range marker changes, a second copy of Vue fails silently instead of throwing, `useInstanceInfo()` replaces the internal accessor; two tests move with Vue | 5000+ + 50+ | 30.1 / 21.9 / 22.7 |
 | rc.18 (Dec 4) | 96 commits, 96 in full | nothing moves with Vue; three defects of ours fixed, found by reading our code for rc.18's shapes (a plugin's `attach()` return, form ids under SSR, `data-vc-show` under an author display); two behaviours pinned through Vue; a scope's cleanup 8.9 ns faster | 5100+ + 50+ | 30.1 / 21.9 / 22.7 |
 | rc.19 (Dec 11) | 66 commits, 66 in full | a component root loses `v-vc-command`'s classes under a bound `:class` (#16603), answered with `data-vc-state`; `watch` dropped from `VcTransition` and `routerFacts` once Vue's `KeepAlive` dropped it, 1.0 and 3.4 KB brotli less, `routerFacts` 46 ns faster per navigation; blade rows under Trusted Types; the component transform pinned | 5100+ + 50+ | 30.1 / 22.0 / 22.7 |
-| rc.20 (Dec 18) | 91 commits, 91 in full | `createIf`'s new signature and slot props behind `createSlotProps` broke the Vapor outlet, which now writes what rc.20 compiles; an `on*` root prop is the listener itself, so `createVaporChamberApp`'s callbacks pass bare; both peer floors to the newest release; eleven of Vue's fixed shapes found in our code and fixed, six of them values kept alive | <!-- vc:testsAll -->5200+ + 60+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->22.1<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> |
+| rc.20 (Dec 18) | 91 commits, 91 in full | `createIf`'s new signature and slot props behind `createSlotProps` broke the Vapor outlet, which now writes what rc.20 compiles; an `on*` root prop is the listener itself, so `createVaporChamberApp`'s callbacks pass bare; both peer floors to the newest release; eleven of Vue's fixed shapes found in our code and fixed, six of them values kept alive | <!-- vc:testsAll -->5200+ + 60+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull@1.41 -->30.5<!-- /vc:sizeIifeFull@1.41 --> / <!-- vc:sizeIifeCore@1.41 -->22.1<!-- /vc:sizeIifeCore@1.41 --> / <!-- vc:sizeIifeElements@1.41 -->22.9<!-- /vc:sizeIifeElements@1.41 --> |
+| rc.21 (Dec 25) | 81 commits, all accounted for | Component and slot props move to a plain static object or one factory; `createSlotProps` is removed; root props follow `createApp()` plain values; the outlet's `view` slot writes the new factory, both peer floors stay at the newest releases; Vue exports slot/for fragment predicates and a Vapor-free server runtime build; side-by-side fixes for a post-unmount VcTransition toggle, pending-promise element retention, delegated-click path allocations, a cancelled idle-preheat load listener and prototype-key reads/writes in forms, schemas, router tables and HTTP headers | <!-- vc:testsAll -->5200+ + 60+<!-- /vc:testsAll --> | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> / <!-- vc:sizeIifeCore -->22.2<!-- /vc:sizeIifeCore --> / <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> |
 
 Coverage has been 100% on all four axes since rc.6. The two test numbers are the
 two vitest projects. "Pass-through" means Vue's change lands below this
@@ -2978,10 +2979,10 @@ unchanged.
 cycle:
 
 - the saving stays >= <!-- vc:outletFloor -->15.0<!-- /vc:outletFloor --> KB
-  (today <!-- vc:outletSaving -->20.29<!-- /vc:outletSaving -->)
+  (today <!-- vc:outletSaving -->19.82<!-- /vc:outletSaving -->)
 - the Vapor outlet's own machinery over the router-without-outlet floor stays <=
   <!-- vc:outletOwnArmCeiling -->5.0<!-- /vc:outletOwnArmCeiling --> KB (today
-  <!-- vc:outletOwnArm -->4.07<!-- /vc:outletOwnArm -->)
+  <!-- vc:outletOwnArm -->3.85<!-- /vc:outletOwnArm -->)
 
 It is deliberately written to fail when a later RC erodes either. Growth in
 `DynamicFragment` or `SlotFragment` lands in the second, and that failure is a
@@ -4658,6 +4659,80 @@ can reach. The IIFE budgets are set to measured, 31,025 / 22,658 /
 (browser only, untimed).
 
 The cycle record is docs/rc-alignment-log.md, section 36.F63.
+
+---
+
+#### rc.21 (Dec 25): props as plain values or one factory
+
+**Landed.** 81 commits in `v3.6.0-rc.20..v3.6.0-rc.21`. rc.21 reverses
+rc.20's listener-getter and shared slot-props experiments (`#16743`, `#16745`)
+and replaces both with one props convention (`#16797`, `#16798`): component
+props and slot props are a plain static object for fixed values, and a single
+factory function returning the object for dynamic values. `createSlotProps`
+and `createDynamicSlotProps` leave Vue's exports again; a slot whose key set
+can change passes `VaporSlotFlags.DYNAMIC_PROPS` to `createSlot` from
+`@vue/shared`. Root props now follow `createApp()`: every value is passed
+through as given, and no function is invoked as a getter. Vue also exports
+`isForFragment`, `isSlotOutletFragment` and `isFlattenedSlotFragment`, and
+adds `vue.runtime.server.esm-bundler.js`, a server-bundle runtime without
+Vapor for Vite SSR aliases.
+
+**Broken: the Vapor `RouterOutlet`'s `view` slot.** Its rc.20 call passed
+`createSlotProps({ Component })`, a function that no longer exists. On rc.21
+the outlet writes `createSlot('view', () => ({ Component: component() }))`,
+the factory compiler-vapor emits for `<slot name="view" :Component="c" />`;
+the component stays the same and its route read remains tracked by the slot
+props effect. The import list, the boundary test and the docs' retained-bindings
+tables lose `createSlotProps`. The slot's fixed key needs no `DYNAMIC_PROPS`
+flag.
+
+**Decided: root props are plain values.** `createVaporChamberApp` already
+passed `rootProps` through unchanged; rc.21 changes Vue's side of that
+contract. `src/chamber-vapor.ts` and the spec now teach and pin plain values:
+a function under an `on*` key or any other key arrives as the function itself,
+never called as a getter. No compatibility wrapper is added.
+
+**Measured.** The outlet's own size arm falls from 4.07 to 3.85 KB brotli
+against its 5.0 ceiling, and its saving over the vdom-plus-interop baseline
+reads 19.82 KB brotli / 62.0 KB raw against the 15.0 KB floor (re-derived from
+a Vite production build on this tree). The IIFEs move only with the toolchain
+update; the outlet source itself loses the `createSlotProps` import.
+
+**Pass-through.** Vue's runtime fixes cover Vapor slot roots, Transition and
+TransitionGroup interop, hydration of selects and slot fallbacks, the re-armed
+`once` listener, `onActivated` on a production first visit, Suspense template
+refs and post watchers, and reactivity's `traverse` and `Dep` internals. The
+compiler's v-for selector/binding work reaches compiled fixtures unchanged.
+`VcTransition` keeps its `createIf` call: rc.21 still compiles a lone
+`<slot v-if>` to the two-argument shape it writes. The new fragment predicates
+need no import here; `elementOf`'s four block shapes are still pinned.
+
+**Read beside Vue, then fixed.** The side-by-side pass found the same shapes in
+our code and fixed them: `VcTransition` could run its queued `nextTick` toggle
+after unmount, dispatching on a detached element, and a never-settling handler
+promise retained the element through the step closure; the delegated click
+paths in `v-vc-command.delegate` and the router allocated `composedPath()` on
+every ordinary click, and now walk `parentNode` through hosts, calling it only
+for a shadow host as Vue does; `preheatIdle` left its `load` once-listener on
+a cancelled heater. The prototype-key rule in `src/dict.ts` was incomplete at
+runtime: forms read and wrote inherited or `__proto__` fields, schema checks
+and tool schemas lost them, router route params/query definitions and
+composables read inherited keys, store field events walked inherited keys and
+a URL field named `__proto__` was lost, and HTTP header normalization did the
+same. All now use own-key checks and own-key construction. The rc.21 `KeepAlive` watch change also narrowed the old
+`VcTransition`/`routerFacts` note: a full `VaporKeepAlive` brings `watch` back,
+while a simple or absent KeepAlive still does not, so the `effect` shape stays
+for those apps. A full `VaporKeepAlive` costs about 3.8 KB brotli more than a
+simple one in a probe, and the VcTransition arrow does not change that. The
+server runtime build has no Vapor exports: a server bundle must import the
+composables from `vapor-chamber/vue`, not the statically wired
+`vapor-chamber/vapor`.
+
+**Toolchain.** Every direct dependency moves to the newest release its range
+admits: Biome 2.6.12, rolldown 1.6.0, Vite 8.4.6 (the package and both Vite
+examples), Astro 7.5.3, and `laravel/framework ^13.49.0` with PHP at `^8.3`.
+
+The cycle record is docs/rc-alignment-log.md, section 36.F64.
 
 ---
 

@@ -74,4 +74,4 @@ pre-bundled copy.
 
 [^exports]: The export list is pinned by `tests/vue-bundler-vapor-exports.test.ts`.
 
-Aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned --> and the working-tree vapor-chamber (`vapor-chamber: file:../../..`).
+Aligned with Vue <!-- vc:vueAligned -->3.6.0-rc.21<!-- /vc:vueAligned --> and the working-tree vapor-chamber (`vapor-chamber: file:../../..`).

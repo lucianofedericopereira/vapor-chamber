@@ -50,3 +50,15 @@ describe('interpolateLoad - a placeholder name from the payload', () => {
     expect(interpolateLoad('/api?v={nope}', locationWith(), {})).toBe('/api?v=');
   });
 });
+
+describe('route table and query defs keep own __proto__ keys', () => {
+  it('resolve keeps a __proto__ param and merge keeps a __proto__ query declaration', () => {
+    const query = JSON.parse('{"__proto__":{"type":"int"},"toString":{"type":"int"}}');
+    const table = createRouteTable([{ name: 'row', path: '/row/:__proto__', component: 'R', query }]);
+    const record = table.getRecord('row')!;
+    expect(Object.hasOwn(record.queryDefs, '__proto__')).toBe(true);
+    const hit = table.resolve('/row/abc')!;
+    expect(Object.hasOwn(hit.params, '__proto__')).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(hit.params, '__proto__')?.value).toBe('abc');
+  });
+});

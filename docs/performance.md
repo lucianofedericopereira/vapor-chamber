@@ -137,7 +137,7 @@ Blade-style consumer bundle (`createAsyncCommandBus` + `httpTransport` + `logger
 
 | | Bundle |
 |--|--|
-| Brotli | **<!-- vc:sizeConsumer -->13.4<!-- /vc:sizeConsumer --> KB** |
+| Brotli | **<!-- vc:sizeConsumer -->13.2<!-- /vc:sizeConsumer --> KB** |
 | Vapor probing references | 0 |
 
 That number is measured, not retyped.
@@ -441,7 +441,7 @@ feature checklist.
 
 | Variant     | Audience                                                      | Brotli |
 |-------------|---------------------------------------------------------------|--------|
-| `core`      | Sprinkled JS on server-rendered pages (Blade / Rails / Django)| <!-- vc:sizeIifeCore -->22.1<!-- /vc:sizeIifeCore --> KB |
+| `core`      | Sprinkled JS on server-rendered pages (Blade / Rails / Django)| <!-- vc:sizeIifeCore -->22.2<!-- /vc:sizeIifeCore --> KB |
 | `elements`  | Embeddable widgets through custom elements                    | <!-- vc:sizeIifeElements -->22.9<!-- /vc:sizeIifeElements --> KB |
 | `full`      | SPAs that grew big enough to want everything                  | <!-- vc:sizeIifeFull -->30.5<!-- /vc:sizeIifeFull --> KB |
 

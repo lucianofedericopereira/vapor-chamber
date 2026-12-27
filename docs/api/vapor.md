@@ -21,7 +21,7 @@ Also exports everything from [`vapor-chamber/vue`](vue.md), documented there.
 
 ### defineVaporAsyncComponent
 
-**Function** - [src/vapor.ts:223](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L223)
+**Function** - [src/vapor.ts:226](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L226)
 
 ```ts
 defineVaporAsyncComponent<T = any>(loader: (() => Promise<unknown>) | object) => T
@@ -220,14 +220,17 @@ function directive and skips an object one. Extending the interface keeps
 
 ### createVaporChamberApp
 
-**Variable** - [src/vapor.ts:194](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L194)
+**Variable** - [src/vapor.ts:197](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/vapor.ts#L197)
 
 ```ts
 createVaporChamberApp(rootComponent: VaporComponent, rootProps?: Record<string, unknown>) => VaporChamberApp
 ```
 
 createVaporChamberApp - Vue's `createVaporApp`, typed as a
-{@link VaporChamberApp}, so the Vapor directives register app-wide:
+{@link VaporChamberApp}, so the Vapor directives register app-wide.
+`rootProps` are plain values, as `createApp()` takes them (Vue 3.6.0-rc.21):
+a function under any key, `on*` included, arrives as the function itself,
+never invoked as a getter. For reactive root props, wrap the root component.
 
 ```ts
 import { createVaporChamberApp } from 'vapor-chamber/vapor';

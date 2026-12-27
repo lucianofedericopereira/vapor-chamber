@@ -228,8 +228,13 @@ export function createRouteTable(rows: readonly RouteRecord[]): RouteTable {
       chain.filter((r) => r.component || r.blade),
     );
     (record as { loadChain: readonly TableRecord[] }).loadChain = Object.freeze(chain.filter((r) => r.load));
-    const queryDefs: TableRecord['queryDefs'] = {};
-    for (const link of chain) Object.assign(queryDefs, ownQuery.get(link));
+    const defs = new Map<string, TableRecord['queryDefs'][string]>();
+    for (const link of chain) {
+      const declared = ownQuery.get(link);
+      if (!declared) continue;
+      for (const key of Object.keys(declared)) defs.set(key, declared[key]);
+    }
+    const queryDefs = Object.fromEntries(defs) as TableRecord['queryDefs'];
     (record as { queryDefs: TableRecord['queryDefs'] }).queryDefs = queryDefs;
   }
 
@@ -268,20 +273,22 @@ export function createRouteTable(rows: readonly RouteRecord[]): RouteTable {
       if (record.group) continue; // pure groups never match a URL themselves
       const m = record.re.exec(path);
       if (!m) continue;
-      const params: RouteParams = {};
+      const params: Array<[string, unknown]> = [];
       for (let i = 0; i < record.keys.length; i++) {
         const key = record.keys[i] as string;
         const raw = m[i + 1];
         if (raw === undefined) continue; // optional param not present
         if (key === 'pathMatch') {
-          params[key] = raw.split('/').map(decodePathPart).join('/');
+          params.push([key, raw.split('/').map(decodePathPart).join('/')]);
           continue;
         }
-        const value = castParam(decodePathPart(raw), record.paramTypes[key]);
+        const type = Object.hasOwn(record.paramTypes, key) ? record.paramTypes[key] : undefined;
+        const value = castParam(decodePathPart(raw), type);
         if (value === undefined) continue scan; // does not fit its type: not this row
-        params[key] = value;
+        params.push([key, value]);
       }
-      return { record, params };
+      // fromEntries keeps an own param named `__proto__` on a plain object.
+      return { record, params: Object.fromEntries(params) as RouteParams };
     }
     return null;
   }

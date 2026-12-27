@@ -91,6 +91,10 @@ function assertBehaviours(o: VcTransitionObservations) {
   expect(o.unmountMidLeave.logAfterUnmount).toEqual([]);
   expect(o.unmountMidLeave.present).toBe(false);
 
+  // (o) unmounted after a show update queued the deferred toggle: nothing dispatches after unmount.
+  expect(o.unmountQueued.logAfterUnmount).toEqual([]);
+  expect(o.unmountQueued.present).toBe(false);
+
   // (f) A handler that never settles: the timeout finishes the transition; its warning is DEV-gated.
   const warnings = o.build === 'dev' ? 1 : 0;
   expect(o.timeout.leave).toEqual({ presentBefore: true, present: false, log: LEAVE, warnings });

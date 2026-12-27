@@ -171,7 +171,7 @@ function setCsrfHeader(headers: Record<string, string>, result: CsrfResult): voi
  */
 function oneSpelling(headers: Record<string, string>): Record<string, string> {
   let lengths = 0;
-  for (const name in headers) {
+  for (const name of Object.keys(headers)) {
     const bit = 1 << (name.length & 31);
     if (lengths & bit) return spelledOnce(headers);
     lengths |= bit;
@@ -196,7 +196,7 @@ function spelledOnce(headers: Record<string, string>): Record<string, string> {
 // The names lowercased, into a prototype-free dictionary (src/dict.ts), for a key.
 function lowerNames(headers: Record<string, string> | undefined): Record<string, string> {
   const low = dict<string>();
-  for (const name in headers) low[name.toLowerCase()] = headers[name];
+  if (headers) for (const name of Object.keys(headers)) low[name.toLowerCase()] = headers[name];
   return low;
 }
 
@@ -535,10 +535,12 @@ function handleSessionExpiry(status: number, url: string, onSessionExpired?: (s:
  * casing and silently hand the caller a STRING where they asked for JSON.
  */
 function headersToObject(headers: Headers | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!headers) return out;
-  for (const [key, value] of headers.entries()) out[key.toLowerCase()] = value;
-  return out;
+  if (!headers) return {};
+  // fromEntries defines own keys: a `__proto__` header stays a header on a
+  // plain object instead of hitting the inherited setter.
+  const out: Array<[string, string]> = [];
+  for (const [key, value] of headers.entries()) out.push([key.toLowerCase(), value]);
+  return Object.fromEntries(out);
 }
 
 // The one reader of a JSON body, sync so a response pays no extra async frame.

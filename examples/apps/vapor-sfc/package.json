@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "vapor-chamber": "file:../../..",
-    "vue": "^3.6.0-rc.20"
+    "vue": "^3.6.0-rc.21"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }

@@ -31,7 +31,12 @@
  *      `plugins-schema.ts` `validateSchemas()`: maps keyed by action name ran
  *      an inherited member as a rule or a schema.
  *    - `form.ts`: a rule for a field named after an inherited member ran on a
- *      form with no such field.
+ *      form with no such field; `firstInvalid`/`aria` read inherited touched,
+ *      error and field keys, and rule maps swallowed an own `__proto__` error.
+ *    - `schema.ts` `runChecks` and `tool-schema.ts` read/wrote inherited or
+ *      `__proto__` fields; `router/table.ts` route params, query defs and
+ *      `router/composables.ts`/`router/index.ts` query lookups did the same;
+ *      `store-base.ts` field events and `http.ts` header maps read/wrote them.
  *    - `router/table.ts` `renderSegments` and `router/loaders.ts`
  *      `interpolateLoad`: a param or placeholder name from the ROUTES PAYLOAD
  *      read on `params` / `queryDefs`, so an absent `constructor` built

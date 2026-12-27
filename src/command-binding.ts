@@ -181,21 +181,26 @@ export const _pending = new WeakMap<Element, PendingSlot>();
 const delegatedDocs = new Map<Document, number>();
 
 function delegatedClickHandler(event: Event): void {
-  // composedPath crosses shadow boundaries; a parentElement walk stops at the
-  // shadow root, and at document level `event.target` has been retargeted to
-  // the shadow HOST - so the _stateMap lookup never found the real element and
-  // a delegated control inside a shadow root simply never dispatched.
-  // `router/dom.ts` link interception documents this same fix. Every build
-  // target has composedPath.
-  for (const node of event.composedPath()) {
+  const target = event.target as Node & { shadowRoot?: ShadowRoot | null };
+  // A real event outside a shadow root needs no composedPath() array: at
+  // document level `event.target` is the real element, and a parentNode walk
+  // reaches every ancestor. Inside an open shadow root the target is retargeted
+  // to the host, so composedPath()[0] recovers the inner node (Vue 3.6.0-rc.21
+  // calls it only for that case too); from there nodeType 11 crosses roots.
+  let node: Node | null =
+    target.shadowRoot && event.composedPath
+      ? (event.composedPath()[0] as Node)
+      : target;
+  while (node) {
     const state = _stateMap.get(node as Element);
     if (state?.delegate) {
       state.handler(event);
       return;
     }
-    // Stop at the document - beyond it the path holds Window, and an
-    // ancestor match outside the event's tree is not ours to fire.
-    if ((node as Node).nodeType === 9 /* DOCUMENT_NODE */) break;
+    // Stop at the document - beyond it is Window, and an ancestor match
+    // outside the event's tree is not ours to fire.
+    if (node.nodeType === 9 /* DOCUMENT_NODE */) return;
+    node = node.nodeType === 11 && (node as ShadowRoot).host ? (node as ShadowRoot).host : node.parentNode;
   }
 }
 

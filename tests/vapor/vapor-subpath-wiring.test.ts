@@ -1,7 +1,7 @@
 /**
  * `vapor-chamber/vapor` (src/vapor.ts) wires a real Vapor registry by static import, under the with-vapor `vue` alias.
  * Why: the runtime probe is a bare dynamic `import()` that cannot resolve in a production bundle, so without the static wiring `createVaporChamberApp()` would throw "No Vue detected" in a built Vapor app.
- * Shows: the registry is seeded during module evaluation, `useInstanceInfo` arrives with it (the KeepAlive guard makes no Vue warning inside `app.runWithContext()`), a Vapor app mounts with no `configureVue()` call, root props follow Vue's raw-props contract, and the KeepAlive guard keeps a dispatch into a deactivated view out of command history.
+ * Shows: the registry is seeded during module evaluation, `useInstanceInfo` arrives with it (the KeepAlive guard makes no Vue warning inside `app.runWithContext()`), a Vapor app mounts with no `configureVue()` call, root props follow Vue's createApp() plain-values contract, and the KeepAlive guard keeps a dispatch into a deactivated view out of command history.
  * See: tests/vapor-sfc-prod-detection.test.ts, tests/vapor/vapor-subpath-at-module-scope.ts, tests/vue-subpath-wiring-fixture.test.ts
  */
 
@@ -43,8 +43,8 @@ describe('vapor-chamber/vapor under a real with-vapor Vue', () => {
     host.remove();
   });
 
-  // Vue's raw-props contract, passed through unchanged. Since Vue 3.6.0-rc.20 (vuejs/core#16703) a function under an `on*` key is the listener itself, as a widget property is (tests/vapor/widget-shape.test.ts); a function under any other key is still a getter.
-  it('root props: an on* function is the listener, any other function is a getter', async () => {
+  // Vue's createApp() convention, passed through unchanged since Vue 3.6.0-rc.21 (vuejs/core#16797): a root prop is a plain value, never called as a getter, with no special case for `on*` keys (a widget property also arrives as itself, tests/vapor/widget-shape.test.ts).
+  it('root props: plain values, functions are never invoked as getters', async () => {
     const { createVaporChamberApp, defineVaporComponent } = await import('../../src/vapor');
     const v = (await import('vue')) as any;
 
@@ -52,16 +52,15 @@ describe('vapor-chamber/vapor under a real with-vapor Vue', () => {
     const onSave = () => {
       calls++;
     };
-    // The form this module's docs advised through rc.19: it now arrives as the wrapper.
-    const wrapped = () => onSave;
+    const format = (value: unknown) => String(value);
     const seen: Record<string, unknown> = {};
     const App = defineVaporComponent({
-      props: { plain: String, label: String, onSave: Function, onLegacy: Function },
+      props: { count: Number, plain: String, onSave: Function, format: Function },
       setup(props: Record<string, unknown>) {
+        seen.count = props.count;
         seen.plain = props.plain;
-        seen.label = props.label;
         seen.onSave = props.onSave;
-        seen.onLegacy = props.onLegacy;
+        seen.format = props.format;
         return v.template('<i>root</i>', true)();
       },
     });
@@ -69,17 +68,17 @@ describe('vapor-chamber/vapor under a real with-vapor Vue', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const app = createVaporChamberApp(App as object, {
+      count: 1,
       plain: 'as given',
-      label: () => 'from the getter',
       onSave,
-      onLegacy: wrapped,
+      format,
     });
     (app as { mount: (el: Element) => void }).mount(host);
 
+    expect(seen.count).toBe(1);
     expect(seen.plain).toBe('as given');
-    expect(seen.label).toBe('from the getter');
     expect(seen.onSave).toBe(onSave);
-    expect(seen.onLegacy).toBe(wrapped);
+    expect(seen.format).toBe(format);
     expect(calls).toBe(0);
 
     (app as { unmount: () => void }).unmount();

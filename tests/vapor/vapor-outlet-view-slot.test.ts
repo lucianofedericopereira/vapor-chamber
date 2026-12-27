@@ -91,6 +91,20 @@ describe('the Vapor outlet: the view slot', () => {
     expect(seen).toContain('enter:B');
   });
 
+  it('works around a Transition in out-in mode: the old page leaves before the new one enters', async () => {
+    const seen: string[] = [];
+    const hook = (name: string) => (el: Element, end?: () => void) => { seen.push(`${name}:${el.textContent}`); end?.(); };
+    const { host, push } = await mount(
+      '<RouterOutlet v-slot:view="{ Component }"><Transition mode="out-in" :css="false" @enter="enter" @leave="leave"><Component /></Transition></RouterOutlet>',
+      { enter: hook('enter'), leave: hook('leave') },
+    );
+    expect(host.textContent).toBe('A');
+
+    await push('/app/b');
+    expect(host.textContent).toBe('B');
+    expect(seen).toEqual(expect.arrayContaining(['leave:A', 'enter:B']));
+  });
+
   it('works around a KeepAlive: a page left and come back to is the same instance, and its listener stays live while deactivated', async () => {
     const { host, bus, heard, setups, push } = await mount('<RouterOutlet v-slot:view="{ Component }"><KeepAlive><Component /></KeepAlive></RouterOutlet>');
     const first = host.querySelector('p');

@@ -184,7 +184,10 @@ export interface VaporChamberApp extends App<ParentNode> {
 
 /**
  * createVaporChamberApp - Vue's `createVaporApp`, typed as a
- * {@link VaporChamberApp}, so the Vapor directives register app-wide:
+ * {@link VaporChamberApp}, so the Vapor directives register app-wide.
+ * `rootProps` are plain values, as `createApp()` takes them (Vue 3.6.0-rc.21):
+ * a function under any key, `on*` included, arrives as the function itself,
+ * never invoked as a getter. For reactive root props, wrap the root component.
  *
  * @example
  * import { createVaporChamberApp } from 'vapor-chamber/vapor';

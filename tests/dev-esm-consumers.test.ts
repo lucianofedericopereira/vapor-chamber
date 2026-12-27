@@ -16,8 +16,9 @@ requireDist(existsSync(dist('index.js')) && existsSync(dist('vue.js')));
 /** chamber.ts's DEV-only probe-path hint. */
 const HINT = 'Vue detected at runtime rather than at build time';
 /** chamber.ts's runtime probe as it lands in a consumer bundle: proof chamber.ts is in the graph.
- *  Its specifier is a module binding (VUE_PKG), minified to `x="vue"` or `x=\`vue\``. */
-const PROBE = /[\w$]\s*=\s*["'`]vue["'`]/;
+ *  Its specifier is a module binding (VUE_PKG), minified to `x="vue"` or `x=\`vue\``, or folded
+ *  straight into `import("vue")` / `import(\`vue\`)` by newer Vite. */
+const PROBE = /(?:[\w$]\s*=\s*|import\(\s*)["'`]vue["'`]/;
 /** What the DEV expression leaves behind if it does not fold. Not bare `import.meta`:
  *  Vite's own preload helper reads `import.meta.url` in any app with a dynamic import. */
 const UNFOLDED = ['typeof process', 'import.meta.env'];

@@ -5,6 +5,8 @@
  * See: ROADMAP.md ("What is transitional")
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import pkg from 'vue/package.json' with { type: 'json' };
 import { bundlerEntryExports } from './bundler-entry';
@@ -35,6 +37,12 @@ describe("vue's bundler entry - Vapor surface", () => {
 
     const missing = WRAPPED.filter((n) => !names.includes(n));
     expect(missing).toEqual([]);
+  });
+
+  it('ships the rc.21 server runtime build without Vapor', () => {
+    const server = readFileSync(resolve(process.cwd(), 'node_modules', 'vue', 'dist', 'vue.runtime.server.esm-bundler.js'), 'utf8');
+    expect(server).not.toMatch(/@vue\/runtime-vapor/);
+    expect(server).not.toMatch(/createVaporApp/);
   });
 
   it('exports map still has no vapor condition or subpath', () => {

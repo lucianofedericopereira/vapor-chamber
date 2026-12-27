@@ -191,7 +191,7 @@ function toCamel(s: string): string {
  * at setup). tests/schema-camel-keys.test.ts.
  */
 function normalizeSchema(schema: BusSchema): BusSchema {
-  const out: BusSchema = {};
+  const entries: Array<[string, BusSchema[string]]> = [];
   // Keys are the app's strings: a Map, so none reads an inherited name (src/dict.ts).
   const from = new Map<string, string>();
   for (const [key, def] of Object.entries(schema)) {
@@ -205,9 +205,10 @@ function normalizeSchema(schema: BusSchema): BusSchema {
     if (DEV && normalized !== key) {
       _report('warn', 'schema:invalid:key', `Schema key "${key}" is "${normalized}" on the bus: register and dispatch it as "${normalized}", the name it validates and lists.`);
     }
-    out[normalized] = def;
+    // fromEntries defines own keys: an action named `__proto__` stays an own key.
+    entries.push([normalized, def]);
   }
-  return out;
+  return Object.fromEntries(entries) as BusSchema;
 }
 
 // ---------------------------------------------------------------------------
@@ -235,7 +236,7 @@ function runChecks(checks: CompiledChecks, value: Record<string, any>): string[]
   for (let i = 0, len = checks.length; i < len; i++) {
     const key = checks[i][0];
     const expected = checks[i][1];
-    const v = value[key];
+    const v = Object.hasOwn(value, key) ? value[key] : undefined;
     if (v === undefined) { errors.push(`${key}: missing`); continue; }
     if (expected === 'array') {
       if (!Array.isArray(v)) errors.push(`${key}: expected array, got ${describe(v)}`);
@@ -534,14 +535,15 @@ export function createAsyncSchemaCommandBus<S extends BusSchema>(
 ): AsyncSchemaCommandBus<InferMap<S>> {
   const normalized = normalizeSchema(schema);
   const retry = options?.retry;
-  const declared: Record<string, RetryPolicy> = {};
-  for (const action in normalized) {
+  const declaredEntries: Array<[string, RetryPolicy]> = [];
+  for (const action of Object.keys(normalized)) {
     const { retry: own, annotations: hints } = normalized[action];
     // An explicit retry is policy and wins; a read-only or idempotent hint is
     // the fact that makes a re-send safe.
     const declaration = own ?? (hints?.readOnlyHint || hints?.idempotentHint ? 'idempotent' : undefined);
-    if (declaration !== undefined) declared[action] = declaration;
+    if (declaration !== undefined) declaredEntries.push([action, declaration]);
   }
+  const declared = Object.fromEntries(declaredEntries) as Record<string, RetryPolicy>;
   const bus = createAsyncCommandBus<InferMap<S>>({
     ...options,
     retry: retry === false ? false : { ...retry, actionPolicies: { ...declared, ...retry?.actionPolicies } },

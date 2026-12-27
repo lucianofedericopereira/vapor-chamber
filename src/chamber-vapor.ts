@@ -3,8 +3,9 @@
  *
  * This file renders nothing: it forwards Vue's own define* functions, so
  * rendering-side work (attrs fallthrough, interop, hydration) lands below it.
- * So does how Vue reads root props: since Vue 3.6.0-rc.20 an `on*` function is
- * the listener itself (see createVaporChamberApp).
+ * So does how Vue reads root props: since Vue 3.6.0-rc.21 they follow the
+ * createApp() convention, plain values handed through unchanged (see
+ * createVaporChamberApp).
  * The wrappers take an opt-in return generic (`<T = any>`) and `object`-typed
  * options, and createVaporChamberApp answers `unknown`: importing Vue's Vapor types here
  * would put a hard `vue` type dependency on the main barrel and break Vue-less
@@ -64,13 +65,12 @@ function devWarnNoVapor(api: string): void {
  * refresh, and setup() error recovery are Vue runtime behavior (per-beta detail:
  * CHANGELOG / whitepaper alignment log).
  *
- * `rootProps` are Vue's raw props, passed through unchanged. A plain value is
- * the value. A function under an `on*` key is the listener itself (Vue
- * 3.6.0-rc.20, vuejs/core#16703), so a callback is passed bare, `{ onSave }`;
- * wrapped as `() => onSave`, as this note advised through rc.19, the component
- * receives the wrapper. A function under any other key is a getter that Vue
- * calls for the value. (A function set on a `defineWidget` element property
- * arrives as itself.) Pinned by tests/vapor/vapor-subpath-wiring.test.ts.
+ * `rootProps` are plain prop values, passed through unchanged, as createApp()
+ * takes them (Vue 3.6.0-rc.21, vuejs/core#16797). A function is the value
+ * itself, whether under an `on*` key or any other: write `{ onSave }`, and
+ * `{ format: formatValue }`. Callbacks are never invoked as getters. (A
+ * function set on a `defineWidget` element property arrives as itself.)
+ * Pinned by tests/vapor/vapor-subpath-wiring.test.ts.
  *
  * Typed in src/vapor.ts as a `VaporChamberApp`, where Vue's types may be
  * named: here it answers `unknown`, and the root does not export it.

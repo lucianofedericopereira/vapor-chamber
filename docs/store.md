@@ -315,7 +315,7 @@ with no handler.
   module global is the one thing that cannot give that, so defaulting to it would hand every
   request the same state.
 
-With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->17.0<!-- /vc:sizeStoreRaw --> KB minified
+With the bus a mandatory argument, the store is <!-- vc:sizeStoreRaw -->17.1<!-- /vc:sizeStoreRaw --> KB minified
 (<!-- vc:sizeStore -->6.3<!-- /vc:sizeStore --> KB brotli), the `./store` row of
 [BUNDLE-SIZES.md](./BUNDLE-SIZES.md).[^first-draft] Its built entry's one external is `vue`, and
 no chunk in it is `chamber.js`, the bus or the root barrel.[^graph] What it holds:

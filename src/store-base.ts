@@ -328,8 +328,9 @@ function carry(fresh: unknown, old: unknown, declared: unknown): unknown {
 /** A store's field events: each field a write changed, by identity, to its subscribers. */
 function notifyFields(lane: FastLane, next: object, prev: object): void {
   for (const k in next) {
+    if (!Object.hasOwn(next, k)) continue;
     const v = (next as Record<string, unknown>)[k];
-    if (v !== (prev as Record<string, unknown>)[k]) lane.emit(k, v);
+    if (!Object.hasOwn(prev, k) || v !== (prev as Record<string, unknown>)[k]) lane.emit(k, v);
   }
 }
 
@@ -1072,6 +1073,23 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
       }
     }
 
+    // Pattern 4B. Declared URL fields delegate; the store holds no signal for
+    // them, so there is exactly one writer and no reconciliation to get wrong.
+    // `router` is set: checked above, before anything was registered. Built
+    // with fromEntries so a declared field named `__proto__` stays an own key.
+    const urlEntries: Array<[string, unknown]> = [];
+    if (options.url) {
+      for (const field of Object.keys(options.url)) {
+        const queryKey = options.url[field] as string;
+        urlEntries.push([field, {
+          get value() {
+            const raw = router!.currentRoute.value.location.query[queryKey];
+            return Array.isArray(raw) ? raw[0] : raw;
+          },
+          set: (next: unknown) => router!.setQuery({ [queryKey]: next }),
+        }]);
+      }
+    }
     // `deep`: a reader gets the runtime's view of the state (Vue's
     // reactive), decided here, one getter for every store.
     const view = options.deep ? rt.view : undefined;
@@ -1082,7 +1100,7 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
           return view === undefined ? state.value : view(state.value);
         },
       },
-      url: {} as ChamberStore<S, R>['url'],
+      url: Object.fromEntries(urlEntries) as ChamberStore<S, R>['url'],
       $reset: () => bus.dispatch(resetAction, null),
       $onField: half.onField,
       $ready: ready ?? DONE,
@@ -1109,22 +1127,6 @@ export function createStoreDefiner(rt: StoreRuntime): DefineChamberStore {
     for (let i = 0; i < keys.length; i++) {
       const name = names[i] as string;
       (store as Record<string, unknown>)[keys[i] as string] = (target?: any, payload?: any) => bus.dispatch(name, target, payload);
-    }
-
-    // Pattern 4B. Declared URL fields delegate; the store holds no signal for
-    // them, so there is exactly one writer and no reconciliation to get wrong.
-    // `router` is set: checked above, before anything was registered.
-    if (options.url) {
-      for (const field of Object.keys(options.url)) {
-        const queryKey = options.url[field] as string;
-        (store.url as Record<string, unknown>)[field] = {
-          get value() {
-            const raw = router!.currentRoute.value.location.query[queryKey];
-            return Array.isArray(raw) ? raw[0] : raw;
-          },
-          set: (next: unknown) => router!.setQuery({ [queryKey]: next }),
-        };
-      }
     }
 
     // A state from outside this store reaches it on the stores' lane, by id:

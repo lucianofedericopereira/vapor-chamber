@@ -181,7 +181,7 @@ function runRulesSync<T extends Record<string, any>>(
   rules: FormRules<T>,
   values: T,
 ): Partial<Record<keyof T, string>> {
-  const errs: Partial<Record<keyof T, string>> = {};
+  const entries: Array<[keyof T, string]> = [];
   for (const key in rules) {
     // Object.hasOwn, not `in` - see ../dict. A field literally named `toString`
     // or `constructor` would otherwise validate against an inherited function
@@ -190,9 +190,11 @@ function runRulesSync<T extends Record<string, any>>(
     const rule = rules[key as keyof T];
     if (!rule) continue;
     const msg = rule(values[key as keyof T], values);
-    if (typeof msg === 'string') errs[key as keyof T] = msg;
+    // fromEntries defines own properties: a field named `__proto__` keeps its
+    // error on a plain object instead of hitting the inherited setter.
+    if (typeof msg === 'string') entries.push([key as keyof T, msg]);
   }
-  return errs;
+  return Object.fromEntries(entries) as Partial<Record<keyof T, string>>;
 }
 
 /** Awaits all rules (sync and async). Used in submit() for full validation. */
@@ -200,7 +202,6 @@ async function runRulesAsync<T extends Record<string, any>>(
   rules: FormRules<T>,
   values: T,
 ): Promise<Partial<Record<keyof T, string>>> {
-  const errs: Partial<Record<keyof T, string>> = {};
   // Run fields concurrently - two 300ms server-side validators cost 300ms, not
   // 600ms. Sync rules resolve immediately; per-field error mapping is preserved.
   const keys: Array<keyof T> = [];
@@ -213,10 +214,11 @@ async function runRulesAsync<T extends Record<string, any>>(
     results.push(rule(values[key as keyof T], values));
   }
   const settled = await Promise.all(results);
+  const entries: Array<[keyof T, string]> = [];
   for (let i = 0; i < keys.length; i++) {
-    if (settled[i]) errs[keys[i]] = settled[i] as string;
+    if (settled[i]) entries.push([keys[i] as keyof T, settled[i] as string]);
   }
-  return errs;
+  return Object.fromEntries(entries) as Partial<Record<keyof T, string>>;
 }
 
 let formSeq = 0;
@@ -250,7 +252,7 @@ function fieldErrorsOf(error: unknown): FormErrorsInput | undefined {
 }
 
 function hasDiff<T extends Record<string, any>>(a: T, b: T): boolean {
-  for (const k in b) if (a[k] !== b[k]) return true;
+  for (const k in b) if (Object.hasOwn(b, k) && a[k] !== b[k]) return true;
   return false;
 }
 
@@ -299,9 +301,7 @@ export function createFormBus<T extends Record<string, any>>(
   const fresh = (): FormState<T> => ({ values: { ...initial }, errors: {}, touched: {}, outside: {}, isDirty: false, isValid: true });
   /** Every field touched, so every error shows. */
   const allTouched = (): Partial<Record<keyof T, boolean>> => {
-    const all: Partial<Record<keyof T, boolean>> = {};
-    for (const k in initial) all[k as keyof T] = true;
-    return all;
+    return Object.fromEntries(Object.keys(initial).map((k) => [k, true])) as Partial<Record<keyof T, boolean>>;
   };
   /** The command `submit()`'s writes are a step of: a `$` name, the library's, never dispatched. */
   const SUBMIT = { action: `${id}$submit`, target: undefined };
@@ -387,8 +387,9 @@ export function createFormBus<T extends Record<string, any>>(
   offs.push(_registerLocal(bus, ACTION_ERRORS, (cmd) => {
     const s = store.state.value;
     const outside = normalizeErrors(cmd.payload as FormErrorsInput, initial) as Partial<Record<keyof T, string>>;
-    const shown: Partial<Record<keyof T, boolean>> = { ...s.touched };
-    for (const k in outside) shown[k as keyof T] = true;
+    const shownEntries: Array<[keyof T, boolean]> = Object.keys(s.touched).map((k) => [k as keyof T, s.touched[k as keyof T] as boolean]);
+    for (const k of Object.keys(outside)) shownEntries.push([k as keyof T, true]);
+    const shown = Object.fromEntries(shownEntries) as Partial<Record<keyof T, boolean>>;
     const errs = { ...runRulesSync(rules, s.values), ...outside };
     write(cmd, { ...s, touched: shown, outside, errors: errs, isValid: Object.keys(errs).length === 0 });
     return errs;
@@ -495,7 +496,8 @@ export function createFormBus<T extends Record<string, any>>(
   // The field cells, not the plain store state: a render that calls aria() or
   // firstInvalid() then follows the error.
   function shownError<K extends keyof T>(field: K): string | undefined {
-    return touched.value[field] ? errors.value[field] : undefined;
+    const touchedField = Object.hasOwn(touched.value, field) && touched.value[field];
+    return touchedField && Object.hasOwn(errors.value, field) ? errors.value[field] : undefined;
   }
 
   function aria<K extends keyof T>(field: K, describedBy?: string): FieldAria {
@@ -505,7 +507,7 @@ export function createFormBus<T extends Record<string, any>>(
   }
 
   function firstInvalid(): keyof T | undefined {
-    for (const k in initial) if (shownError(k as keyof T) !== undefined) return k as keyof T;
+    for (const k in initial) if (Object.hasOwn(initial, k) && shownError(k as keyof T) !== undefined) return k as keyof T;
     return undefined;
   }
 

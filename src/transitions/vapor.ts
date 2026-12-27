@@ -8,9 +8,12 @@
  * `tests/vapor/vc-transition-helpers.test.ts` enumerates what it takes from
  * Vue; `tests/vapor/vc-transition.test.ts` runs every behaviour described on
  * the export below, on the dev build and on an executed production bundle.
- * It follows `show` with a bare `effect`, not `watch`: since Vue
- * 3.6.0-rc.19 VaporKeepAlive no longer brings `watch` into a Vapor app, and
- * this was the import that did (-1,002 B brotli on vapor-sfc, log 36.F62).
+ * It follows `show` with a bare `effect`, not `watch`: a Vapor app with
+ * VaporSimpleKeepAlive or no KeepAlive at all pays no `watch`, and this was
+ * the import that brought it into vapor-sfc (-1,002 B brotli, log 36.F62).
+ * A full VaporKeepAlive (a root, include/exclude, or under Transition) does
+ * import `watch` again since Vue 3.6.0-rc.21 (log 36.F64), so the saving
+ * applies to the simple and no-KeepAlive shapes.
  */
 
 import { createIf, defineVaporComponent, effect, nextTick, onScopeDispose, shallowRef } from 'vue';
@@ -41,6 +44,33 @@ function elementOf(block: any): Element | null {
     return null;
   }
   return elementOf(block.nodes ?? block.block);
+}
+
+/**
+ * The pending step's latch. Kept as a plain record and answered by module-level
+ * functions: a handler promise that never settles holds its bound callback,
+ * and that callback must not close over setup (whose slots instance holds the
+ * transitioned element). `tests/vapor/vc-transition-retention.test.ts`.
+ */
+type StepLatch = {
+  id: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  waiting: (() => void) | undefined;
+  next: (() => void) | undefined;
+};
+
+function stopStep(s: StepLatch): void {
+  clearTimeout(s.timer);
+  s.timer = undefined;
+  s.waiting = undefined;
+  s.next = undefined;
+}
+
+function answerStep(s: StepLatch, id: number): void {
+  if (id !== s.id || s.next === undefined) return;
+  const next = s.next;
+  stopStep(s);
+  next();
 }
 
 /**
@@ -123,10 +153,10 @@ export const VcTransition = defineVaporComponent({
     const present = shallowRef(props.show);
     let content: unknown;
     let token = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // Set while a step waits; `stop()` drops it, so a finished step does not
-    // keep the element it closed over (tests/vapor/vc-transition-retention.test.ts).
-    let waiting: (() => void) | undefined;
+    let disposed = false;
+    // While a step waits, its latch holds what cancels it; `stop` clears it, so
+    // a finished or unmounted step does not keep the element it closed over.
+    const stepState: StepLatch = { id: 0, timer: undefined, waiting: undefined, next: undefined };
 
     const send = (action: string, el: Element | null): any => {
       try {
@@ -137,23 +167,20 @@ export const VcTransition = defineVaporComponent({
     };
 
     // Dispatch, then go on: at once for a plain result; for a promise, when it
-    // settles or when the timeout fires, whichever is first. `timer` is the
-    // latch: a newer toggle or the unmount clears it, and an answer that
-    // arrives afterwards finds a different `timer` and does nothing. While it
-    // is set, `waiting` holds what a newer toggle has to cancel.
+    // settles or when the timeout fires, whichever is first. The latch's id is
+    // the guard: a newer toggle or the unmount clears it, and an answer that
+    // arrives afterwards finds a different id or no next step and does nothing.
     const step = (action: string, cancelled: string, el: Element | null, then: () => void): void => {
       const result = send(action, el);
       if (!result || typeof result.then !== 'function') {
         then();
         return;
       }
-      waiting = () => send(name(cancelled), el);
-      const finish = (): void => {
-        if (timer !== mine) return;
-        stop();
-        then();
-      };
-      const mine = (timer = setTimeout(() => {
+      const id = ++stepState.id;
+      stepState.next = then;
+      stepState.waiting = () => send(name(cancelled), el);
+      const onAnswer = answerStep.bind(undefined, stepState, id);
+      stepState.timer = setTimeout(() => {
         if (DEV) {
           _report('warn', 'transition:timeout:settle',
             `transition "${action}" did not settle within ${timeout}ms; ` +
@@ -161,16 +188,12 @@ export const VcTransition = defineVaporComponent({
               'if the handler is legitimately slow.',
           );
         }
-        finish();
-      }, timeout));
-      result.then(finish, finish);
+        onAnswer();
+      }, timeout);
+      result.then(onAnswer, onAnswer);
     };
 
-    const stop = (): void => {
-      clearTimeout(timer);
-      timer = undefined;
-      waiting = undefined;
-    };
+    const stop = (): void => stopStep(stepState);
 
     // After the flush that inserts the content, so the handlers get the element.
     const enter = (mine: number) =>
@@ -184,21 +207,25 @@ export const VcTransition = defineVaporComponent({
     if (props.appear && props.show) enter(token);
 
     // `show` is followed by a bare effect, not `watch`: Vue's `watch` is about
-    // 3.7 KB brotli in a Vapor bundle that has no other use for it, `effect`
-    // about 0.1 KB (both measured in a Vite production build). The effect only
+    // 3.7 KB brotli in a Vapor bundle with no other use for it, `effect` about
+    // 0.1 KB (both measured in a Vite production build; a full VaporKeepAlive
+    // already carries `watch` on rc.21, a simple one does not). The effect only
     // reads `show`; on a change its scheduler defers the toggle to after the
     // current flush, once however often `show` flipped, and the toggle runs
     // outside the effect, so what the handlers read is not tracked. Created in
     // setup, the effect belongs to the component's scope: it pauses with it
-    // and stops at unmount.
+    // and stops at unmount. A toggle already queued by nextTick checks
+    // `disposed`: a stopped effect still runs its getter when run() is called
+    // directly, and a toggle after unmount would dispatch on a detached node.
     let shown = props.show;
     let queued = false;
     const toggle = (): void => {
       queued = false;
+      if (disposed) return;
       const on = watcher.effect.run();
       if (on === shown) return;
       shown = on;
-      if (timer) waiting!();
+      if (stepState.timer) stepState.waiting!();
       stop();
       const mine = ++token;
       if (on) {
@@ -221,13 +248,16 @@ export const VcTransition = defineVaporComponent({
     };
     const watcher = effect(() => props.show, {
       scheduler: () => {
-        if (queued) return;
+        if (disposed || queued) return;
         queued = true;
         nextTick(toggle);
       },
     });
 
     onScopeDispose(() => {
+      disposed = true;
+      queued = false;
+      content = undefined;
       stop();
       token++;
     });

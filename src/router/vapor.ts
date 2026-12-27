@@ -3,7 +3,7 @@
  *
  * Sibling to `./vdom`, and named the same way: for what it costs. Importing
  * from here opts into Vue's **Vapor** runtime, so it carries a stricter floor
- * (Vue >= 3.6.0-rc.20, the peer range's 3.6 floor) than the package's peer
+ * (Vue >= 3.6.0-rc.21, the peer range's 3.6 floor) than the package's peer
  * range as a whole (it admits 3.5.48), exactly like `vapor-chamber/vapor`. A
  * 3.5 consumer must not import it.
  *
@@ -56,9 +56,11 @@
  * dependency surface through the bundler entry, so an upstream rename fails in
  * this repo before it fails at a consumer. The calls follow the installed
  * compiler's output, not a remembered shape: Vue 3.6.0-rc.20 changed
- * `createIf` to a selector and one render function (vuejs/core#16718), and a
- * slot's props arrive only through `createSlotProps` (vuejs/core#16697); the
- * same test compares the `createIf` flags with a fresh compile.
+ * `createIf` to a selector and one render function (vuejs/core#16718), and
+ * Vue 3.6.0-rc.21 passes component and slot props as a plain static object or
+ * one factory function (vuejs/core#16797, #16798; `createSlotProps` and
+ * `createDynamicSlotProps` are removed again). The same test compares the
+ * `createIf` flags with a fresh compile.
  *
  * SIZE. This module has its own BUNDLE-SIZES row, and its arm in an app build
  * is ceilinged by tests/vapor/vapor-outlet-size.test.ts. The shape below keeps
@@ -68,7 +70,7 @@
  * without re-running `npm run size:doc`.
  */
 
-import { createDynamicComponent, createIf, createSlot, createSlotProps, defineVaporComponent, inject, provide } from 'vue';
+import { createDynamicComponent, createIf, createSlot, defineVaporComponent, inject, provide } from 'vue';
 import { DEV } from '../dev.js';
 import { routerError } from './errors.js';
 import { OUTLET_DEPTH_KEY, ROUTER_KEY } from './keys.js';
@@ -134,20 +136,20 @@ export const RouterOutlet = defineVaporComponent({
       const entry = entryAt();
       return entry ? vaporComponentOf(entry) : null;
     };
-    // A `view` slot gets the component as a prop, a getter as compiled slot
-    // props are, and `<Component />` in it follows the route. The props go
-    // through `createSlotProps`, as compiled `<slot :x>` does: that call is what
-    // switches on slot-prop delivery, and without it the slot receives an empty
-    // object (vuejs/core#16697). Read once: a conditional `view` slot that is
-    // off here is not followed. With no default slot it stays mounted with
-    // `Component` null when nothing matches.
+    // A `view` slot gets the component as a prop and `<Component />` in it
+    // follows the route. Since Vue 3.6.0-rc.21 slot props follow the component
+    // props format: a static key whose value is dynamic is one factory
+    // function returning the object (vuejs/core#16797, #16798), the call
+    // `<slot name="view" :Component="c" />` compiles to. Read once: a
+    // conditional `view` slot that is off here is not followed. With no default
+    // slot it stays mounted with `Component` null when nothing matches.
     // tests/vapor/vapor-outlet-view-slot.test.ts.
     // Existence is asked with `in`: the slots proxy's `has` resolves the slot
     // as `get` does, dynamic sources included, but `get` also builds a wrapper
     // and adds a wrappers map to the raw slots, which `createSlot` never reads
     // (Vue 3.6.0-rc.20; tests/vapor/vapor-outlet-slot-reads.test.ts).
     const matched = 'view' in slots
-      ? () => createSlot('view', createSlotProps({ Component: component }))
+      ? () => createSlot('view', () => ({ Component: component() }))
       : () => createDynamicComponent(component);
 
     // With a default slot, the no-match branch is the slot, and it is created

@@ -20,6 +20,11 @@ import App from './App.vue';
 createVaporChamberApp(App).mount('#app');   // no vDOM runtime
 ```
 
+Root props follow `createApp()`'s plain-value convention: `createVaporChamberApp(App, { count: 1,
+onSave })` passes values through unchanged, and a function under any key arrives as the function
+itself (Vue 3.6.0-rc.21, vuejs/core#16797), never called as a getter. For reactive root props,
+wrap the root in a component and pass reactive props to it.
+
 ```vue
 <script setup vapor>
 import { useCommand } from 'vapor-chamber/vapor';
@@ -58,8 +63,8 @@ import { isVaporAvailable } from 'vapor-chamber';
 if (isVaporAvailable()) { /* Vue 3.6+ with createVaporApp available */ }
 ```
 
-In a bundler, a bare `import 'vue'` carries Vapor: `vue.runtime.esm-bundler.js` re-exports
-`@vue/runtime-vapor`, so no alias is needed.[^bundler-vapor] On a no-build page, Vapor ships
+In a client bundler, a bare `import 'vue'` carries Vapor: `vue.runtime.esm-bundler.js` re-exports
+`@vue/runtime-vapor`, so no alias is needed in the client build.[^bundler-vapor] On a no-build page, Vapor ships
 only as `vue/dist/vue.runtime-with-vapor.esm-browser*.js`: load that file and hand it over with
 `configureVue(Vue)`. Never mix two Vue dists in one page. They are two disconnected reactivity
 instances, and the failure is silent.
@@ -243,7 +248,7 @@ command such as `drawerEnter`. Bind them with `<Transition v-bind="hooks">`. On 
 
 `<Transition mode="out-in">` works with these hooks on a sync bus or an async one. On a sync bus
 the hooks call `done()` at once, and Vue queues the swap, so it settles as the default mode does
-(vuejs/core#15727, fixed in 3.5.45 and 3.6.0-rc.15; both peer floors, <!-- vc:vuePeer35 -->3.5.48<!-- /vc:vuePeer35 --> and <!-- vc:vueAligned -->3.6.0-rc.20<!-- /vc:vueAligned -->, include it).
+(vuejs/core#15727, fixed in 3.5.45 and 3.6.0-rc.15; both peer floors, <!-- vc:vuePeer35 -->3.5.48<!-- /vc:vuePeer35 --> and <!-- vc:vueAligned -->3.6.0-rc.21<!-- /vc:vueAligned -->, include it).
 
 ## Build a form
 

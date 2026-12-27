@@ -31,6 +31,8 @@ function createMockApp() {
 function createMockDocument() {
   const listeners = new Map<string, Function>();
   return {
+    nodeType: 9,
+    parentNode: null,
     addEventListener(type: string, fn: Function) { listeners.set(type, fn); },
     removeEventListener(type: string) { listeners.delete(type); },
     // Simulate the browser invoking the delegated listener after an event
@@ -55,6 +57,7 @@ function createElement(tag = 'button', opts: { parent?: any; ownerDocument?: any
 
   const self: any = {
     tagName: tag.toUpperCase(),
+    nodeType: 1,
     // Written by the directive: data-vc-state.
     setAttribute(name: string, value: string) { attrs.set(name, String(value)); },
     removeAttribute(name: string) { attrs.delete(name); },
@@ -78,6 +81,7 @@ function createElement(tag = 'button', opts: { parent?: any; ownerDocument?: any
     disabled: false,
     dataset,
     parentElement: opts.parent ?? null,
+    parentNode: opts.parent ?? null,
     ownerDocument: opts.ownerDocument,
     get _classes() { return [...classes]; },
     get _listenerOpts() { return listenerOpts.get('click'); },
@@ -307,6 +311,7 @@ describe('createDirectivePlugin', () => {
       it('dispatches for a delegated element inside a shadow root', () => {
         const doc = createMockDocument();
         const host = createElement('my-widget', { ownerDocument: doc });
+        host.shadowRoot = {};
         const button = createElement('button', { ownerDocument: doc }); // lives in the shadow root
         let calls = 0;
         bus.register('a', () => { calls += 1; });
@@ -323,6 +328,48 @@ describe('createDirectivePlugin', () => {
           preventDefault() {},
         });
 
+        expect(calls).toBe(1);
+        vcDir.beforeUnmount(button);
+      });
+
+      it('crosses a shadow root to a delegated host through composedPath', () => {
+        const doc = createMockDocument();
+        const host = createElement('button', { ownerDocument: doc });
+        const root: any = { nodeType: 11 };
+        root.host = host;
+        host.shadowRoot = root;
+        const inner = createElement('span', { ownerDocument: doc });
+        inner.parentNode = root;
+        let calls = 0;
+        bus.register('a', () => { calls += 1; });
+        const vcDir = app.getDirective('vc-command');
+        vcDir.mounted(host, { value: 'a', modifiers: { delegate: true } });
+        doc.dispatchClick(host, {
+          type: 'click',
+          target: host,
+          composedPath: () => [inner, root, host, doc],
+          stopPropagation() {},
+          preventDefault() {},
+        });
+        expect(calls).toBe(1);
+        vcDir.beforeUnmount(host);
+      });
+
+      it('does not call composedPath for a click outside a shadow root', () => {
+        const doc = createMockDocument();
+        const button = createElement('button', { ownerDocument: doc });
+        const icon = createElement('span', { parent: button, ownerDocument: doc });
+        let calls = 0;
+        bus.register('a', () => { calls += 1; });
+        const vcDir = app.getDirective('vc-command');
+        vcDir.mounted(button, { value: 'a', modifiers: { delegate: true } });
+        doc.dispatchClick(icon, {
+          type: 'click',
+          target: icon,
+          composedPath: () => { throw new Error('composedPath should not be called'); },
+          stopPropagation() {},
+          preventDefault() {},
+        });
         expect(calls).toBe(1);
         vcDir.beforeUnmount(button);
       });

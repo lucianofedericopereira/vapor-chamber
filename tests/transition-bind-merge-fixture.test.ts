@@ -45,7 +45,8 @@ async function enterOnce(order: Order) {
   // A template that stopped reaching the merge would pass with only one source.
   expect(code).toContain('_VaporTransition');
   expect(code).toContain('onEnter:');
-  expect(code).toContain('$: [');
+  expect(code).toContain('_mergeProps');
+  expect(code).toContain('_ctx.t');
 
   const Root = v.defineVaporComponent({
     setup() {

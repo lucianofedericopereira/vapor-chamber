@@ -22,15 +22,18 @@ export type ToolInputSchema = {
 };
 
 function objectSchema(fields: FieldMap): ToolObjectSchema {
-  const properties: Record<string, { type?: string }> = {};
+  const entries: Array<[string, { type?: string }]> = [];
   const required: string[] = [];
   for (const [key, type] of Object.entries(fields)) {
-    if (type === 'any') properties[key] = {};
+    if (type === 'any') entries.push([key, {}]);
     else {
-      properties[key] = { type };
+      entries.push([key, { type }]);
       required.push(key);
     }
   }
+  // fromEntries defines own keys, so a declared `__proto__` field stays in the
+  // schema instead of being swallowed by the inherited setter.
+  const properties = Object.fromEntries(entries) as Record<string, { type?: string }>;
   const schema: ToolObjectSchema = { type: 'object', properties };
   if (required.length) schema.required = required;
   return schema;

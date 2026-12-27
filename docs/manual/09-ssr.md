@@ -63,4 +63,23 @@ createVaporChamberApp(App).mount('#app')
   `renderToString`, and goes with the request's bus.
 - Route data stays the router's.
 
+## Server bundles without Vapor
+
+Vue 3.6.0-rc.21 ships `vue/dist/vue.runtime.server.esm-bundler.js`, the runtime
+without Vapor for an SSR bundle. Alias bare `vue` to that file in the server build only; subpaths
+such as `vue/server-renderer` stay as they are:
+
+```ts
+// vite.config.ts - apply only while building for SSR (`isSsrBuild`)
+resolve: { alias: [{ find: /^vue$/, replacement: 'vue/dist/vue.runtime.server.esm-bundler.js' }] }
+```
+
+Components compiled in Vapor mode render through the standard runtime on the server, and the
+client bundle keeps `vue.runtime.esm-bundler.js` with Vapor. Alias `vue` exactly, never a prefix.
+
+That server build has no `createVaporApp` or `defineVaporComponent`. Keep `vapor-chamber/vapor`
+for the client entry or client-only modules: modules that server-render import the composables
+from `vapor-chamber/vue`, which builds against the Vapor-free server runtime
+(`vapor-chamber/vapor` fails the server build on its static Vapor imports).
+
 Next: [10. Testing](./10-testing.md).

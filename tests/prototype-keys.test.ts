@@ -8,6 +8,8 @@
 import { describe, expect } from 'vitest';
 import { commandKey } from '../src/command-bus';
 import { createFormBus } from '../src/form';
+import { createSchemaCommandBus } from '../src/schema';
+import { toolInputSchema } from '../src/tool-schema';
 import { validator } from '../src/plugins-core';
 import { validateSchemas, validateSchemasAsync } from '../src/plugins-schema';
 import { storeStates } from '../src/ssr';
@@ -150,5 +152,51 @@ describe('storeStates - a store id is a string from outside', () => {
     expect(Object.getOwnPropertyDescriptor(states, '__proto__')?.value).toEqual({ n: 1 });
     expect(Object.getPrototypeOf(states)).toBe(Object.prototype);
     store.$dispose();
+  });
+});
+
+describe('plain-object key helpers - derived form and schema fields', () => {
+  it('firstInvalid and aria ignore inherited members and enumerable prototype pollution', () => {
+    const form = createFormBus({ fields: { toString: '', name: '' } as Record<string, string> });
+    expect(form.firstInvalid()).toBeUndefined();
+    expect(form.aria('toString' as never)).toEqual({ 'aria-invalid': undefined, 'aria-describedby': undefined });
+    let invalid: unknown;
+    Object.defineProperty(Object.prototype, 'polluted', { value: 1, enumerable: true, configurable: true });
+    try {
+      form.set('name', 'x');
+      invalid = form.firstInvalid();
+    } finally {
+      // Before any expect: it walks objects with the same for...in.
+      delete (Object.prototype as Record<string, unknown>).polluted;
+      form.dispose();
+    }
+    expect(invalid).toBeUndefined();
+  });
+
+  it('a rule error for an own __proto__ field stays an own error', async () => {
+    const fields = JSON.parse('{"__proto__":"","name":""}') as Record<string, string>;
+    const rules = { ['__proto__']: (v: string) => (v ? null : 'required') } as never;
+    const form = createFormBus({ fields, rules });
+    await form.submit();
+    const errors = form.errors.value as Record<string, unknown>;
+    expect(Object.hasOwn(errors, '__proto__')).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(errors, '__proto__')?.value).toBe('required');
+    expect(form.isValid.value).toBe(false);
+    expect(form.firstInvalid()).toBe('__proto__');
+    form.dispose();
+  });
+
+  it('schema validation and tool generation keep an own __proto__ field and reject inherited ones', () => {
+    const bus = createSchemaCommandBus({ act: { target: { toString: 'string' } } } as never);
+    bus.register('act', () => 'ran');
+    const inherited = bus.dispatch('act', {} as never);
+    expect(inherited.ok).toBe(false);
+    expect(inherited.error?.message).toContain('toString: missing');
+
+    const fields = JSON.parse('{"__proto__":"string","name":"string"}') as never;
+    const schema = toolInputSchema({ target: fields } as never);
+    const properties = schema.properties.target!.properties;
+    expect(Object.hasOwn(properties, '__proto__')).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(properties, '__proto__')?.value).toEqual({ type: 'string' });
   });
 });

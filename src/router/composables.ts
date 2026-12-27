@@ -61,10 +61,14 @@ export function useQueryParam<T = unknown>(key: string, def?: QueryParamDef): Qu
  * declares nothing for the key.
  */
 function bindQueryParam<T>(router: Router, key: string, def: QueryParamDef | undefined, fallback: QueryParamDef | undefined): QueryParamHandle<T> {
+  const declared = (): QueryParamDef | undefined => {
+    const matched = router.currentRoute.value.location.matched;
+    const defs = matched[matched.length - 1]?.queryDefs;
+    return defs && Object.hasOwn(defs, key) ? defs[key] : undefined;
+  };
   const definition = (): QueryParamDef => {
     if (def) return def;
-    const matched = router.currentRoute.value.location.matched;
-    return matched[matched.length - 1]?.queryDefs[key] ?? fallback ?? {};
+    return declared() ?? fallback ?? {};
   };
   const write = (next: T | null, override?: 'push' | 'replace') => {
     const d = definition();
@@ -278,8 +282,9 @@ export function usePagination<T = unknown>(options: PaginationOptions<T> = {}): 
     // the normal ladder (override -> def.history -> key convention) instead of
     // overriding it.
     const matched = router.currentRoute.value.location.matched;
-    const declared = matched[matched.length - 1]?.queryDefs[key]?.history;
-    if (declared) page.value = target;
+    const defs = matched[matched.length - 1]?.queryDefs;
+    const history = defs && Object.hasOwn(defs, key) ? defs[key].history : undefined;
+    if (history) page.value = target;
     else page.push(target);
   };
 

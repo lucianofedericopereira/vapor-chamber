@@ -22571,6 +22571,222 @@ and `.probes/vael-ui-harvest-2026-12-18.md`.
   as our istanbul report has it. Node 24.23.0 and 26.14.0: `test:run` 5242
   passed, `test:vapor` 62; typecheck, `lint:check` 0.
 
+### 36.F64 Vue 3.6.0-rc.21 alignment cycle (2026-12-27, branch `rc21`)
+
+Read first, in full: docs/rc-alignment.md, docs/TESTING_PROCEDURE.md,
+docs/V8-RULES.md, 36.F63, the top of CHANGELOG.md, ROADMAP.md's RC lines,
+the whitepaper's appendix B.
+
+- **What rc.21 is.** Published 2026-12-25. `v3.6.0-rc.20..v3.6.0-rc.21`
+  holds 81 commits: the release commit, two reverts, fixes, refactors,
+  performance work and two Vue benchmark commits. It reverses rc.20's
+  listener-getter and shared slot-props experiments (`#16743`, `#16745`),
+  then lands one props convention for component and slot props (`#16797`,
+  `#16798`): a plain static object for fixed props, or one factory function
+  for dynamic props; `createSlotProps` and `createDynamicSlotProps` leave
+  Vue's exports. Root props follow `createApp()` plain values. Vue also
+  exports `isForFragment`, `isSlotOutletFragment` and
+  `isFlattenedSlotFragment`, and ships `vue.runtime.server.esm-bundler.js`
+  without Vapor. Every commit is V: 36.F64.1.
+- **Step 2, bump.** `vue`, `@vue/reactivity` and `@vue/runtime-vapor` move to
+  `^3.6.0-rc.21`; peers `>=3.5.48 || >=3.6.0-rc.21`; `vue35` stays
+  `^3.5.48`. Biome 2.6.12, rolldown 1.6.0, Vite 8.4.6 (root and both Vite
+  examples), Astro 7.5.3; `laravel/framework ^13.49.0`, PHP stays `^8.3`.
+  `docs:stamp` rewrites the examples' Vue pins. All three examples rebuilt
+  and `check:example` 0; the Laravel demo rebuilt from `setup.sh` on Laravel
+  13.49.0, Composer 2.9.7, PHP 8.5.14, and run in headless Chromium: `/cart`
+  added and cleared through the core IIFE, `/widget` crossed the shadow root
+  into the page listener through the elements IIFE and rc.21 Vue from the
+  CDN, no page or console errors. The old-page and contract flows were not
+  run; the README footnote says so. `test:browser` passed 16 files / 77
+  tests.
+- **Step 3, suites.** Build 0. `npm run test:run`: 522 files, 5251 passed,
+  9 skipped; `npm run test:vapor`: 19 files, 66 passed; both include the new
+  plain-key, lifecycle, retention and shadow-crossing regression cases.
+- **Step 4, gates.** Typecheck, lint, size:check and coverage run in the
+  closing gate; coverage is 100 x4.
+- **Step 5, Vue A/B.** The `@vue/reactivity` rc.20 and rc.21 dists differ
+  (`Dep`, `system`, `watch`), so `npm run ab:vue -- 3.6.0-rc.20` ran on Node
+  24.24.0, five independent runs: `effectScope + onScopeDispose` median
+  0.991x [0.967, 1.014], 75.01 -> 73.56 ns per scope create+dispose, SAME
+  under the 4.0% floor; `shallowRef create + 100 writes` median 1.011x
+  [1.000, 1.044], 2.53 -> 2.56 ns per write, SAME under the 1.5% floor.
+  Neither is a change at the action bands.
+- **Step 6, probes** (`.probes/rc21/`): the new predicates are functions on
+  the Vapor dist, `VaporSlotFlags.DYNAMIC_PROPS === 8`, no `VaporSuspense`
+  export, and the server runtime build has neither `@vue/runtime-vapor` nor
+  `createVaporApp`. The pending rc.20 lead for `<select v-model>` combined
+  with `v-vc-command`/optimistic was not probed: no such documented or
+  example shape exists, left open below.
+- **Changed in src**, each with its decision row:
+  - `src/router/vapor.ts`: the `view` slot writes
+    `createSlot('view', () => ({ Component: component() }))`, the rc.21
+    compiler factory; the `createSlotProps` import leaves. The helper test
+    compares with a fresh compile and pins the compiler predicates.
+  - `src/chamber-vapor.ts`, `src/vapor.ts`: root props are plain values;
+    the docblock and generated API page teach the contract.
+  - `src/transitions/vapor.ts`: `show` toggles queued before unmount now
+    check disposal; the pending step callback is a module-level `answerStep`
+    bound to a plain latch, so a never-settling handler promise holds no
+    setup scope or element; comments now name which KeepAlive shape pays
+    `watch` on rc.21. `src/router/facts.ts` carries the same scope note.
+  - `src/command-binding.ts`: delegated clicks use a parentNode walk and call
+    `composedPath()` only for a shadow host, as Vue does; `src/router/dom.ts`
+    does the same for click and hover, and `preheatIdle` removes a pending
+    `load` once-listener on cancel.
+  - `src/form.ts`, `src/schema.ts`, `src/tool-schema.ts`, `src/router/table.ts`,
+    `src/router/composables.ts`, `src/router/index.ts`, `src/store-base.ts`,
+    `src/http.ts`: the `src/dict.ts` prototype-key rule applied at the missed
+    runtime sites (own-key checks and `Object.fromEntries`/own-key writes).
+    `src/dict.ts` lists the new sites.
+- **Side-by-side findings fixed** (36.F64.2):
+  - rc.21 #29's lifecycle guard showed `VcTransition` could dispatch three
+    leave commands after unmount from a queued `nextTick(toggle)`; fixed with
+    `disposed` and a queued flag clear, pinned in dev and production scenarios.
+  - rc.21 #76's GC shape showed the pending promise retained the transition
+    scope and element; fixed with the latch callback; cancelled-enter
+    retention pinned. Unmount-time element collection is not a usable pin
+    here because Vue's unmounted block retained the node independently in the
+    probe, so the test keeps the mounted-retention shape.
+  - rc.21 #65/#68 plain-object and inherited-key reviews found the real
+    form/schema/tool/router/store/http defects above; each has a red-first
+    test under `tests/prototype-keys.test.ts` or
+    `tests/router/payload-name-prototype.test.ts`.
+  - rc.21 #10 led to the `preheatIdle` load-listener removal test.
+  - rc.21 #60 exposed an SSR docs trap: the server runtime has no Vapor
+    exports, so SSR modules must import `vapor-chamber/vue`; `/vapor` is the
+    client entry. `/vapor` cannot be made server-safe without losing its
+    static Vapor wiring, and the docs now say so.
+- **Bytes.** IIFE budgets are set to measured after the source changes and
+  toolchain move in `scripts/check-size.mjs`: 100,871 / 31,221, 73,107 /
+  22,774 and 75,470 / 23,442 raw / brotli. `dist/router/vapor.js` is 1,647 ->
+  1,623 raw and 688 -> 684 brotli; `router.js` 65,723 -> 66,683 raw / 15,375
+  -> 15,558 brotli; `transitions/vapor.js` 4,023 -> 4,462 raw / 1,273 -> 1,399
+  brotli; `store-share.js` 39,239 -> 39,373 raw / 8,977 -> 9,013 brotli. Both
+  arms were built on this rc.21 toolchain with `node scripts/build.mjs` because
+  the rc.20 source fails `tsc` against rc.21's removed `createSlotProps` type.
+  `consumer-bytes.mjs` against 04cd857 and HEAD: Blade consumer 42,128/13,529
+  -> 42,168/13,529 (+40/+0), `createCommandBus` alone +0/+0,
+  pattern-5-filament +236/+46, router-demo +151/+97, `createFormBus` alone
+  +313/+75, in a Vue app +307/+79, in a Vapor app +310/+70.
+- **Docs corrected.** The rc.20 whitepaper size row was being rewritten by
+  the current cycles' unversioned markers; pinned to `@1.41`. The old
+  rc.19 `VcTransition`/`routerFacts` notes were narrowed to simple/absent
+  KeepAlive. The new server runtime alias and plain root props are documented
+  in manual chapters 5 and 9 and the router guide.
+- **Left open, and why.** `VcTransition`'s `bus`, `namespace` and `timeout`
+  props are still read once at setup (`:show` is live); making them live is a
+  small behavior decision, recorded as a lead rather than changed in this
+  cycle. The combined `<select v-model>`/directive optimistic rollback shape
+  remains untested as there is no documented or example use. U1 (typed Vapor
+  surface) still moves: rc.21 changed `defineVaporComponent` props types and
+  exported `DynamicFragment`; U2 has no Vapor Suspense; U5's blocker is still
+  ours; U6 outlet hydration was not probed; U16 is unchanged.
+- **Step 9.** `tests/vue-bundler-vapor-exports.test.ts` passes: no `vapor`
+  subpath or condition appears in Vue's exports map; the new server dist file
+  is not a condition.
+
+#### 36.F64.1 The 81 commits
+
+| # | commit | subject | read | contact / verdict |
+| --- | --- | --- | --- | --- |
+| 01 | 84d8c756c | chore: add breaking change note to 3.6.0-rc.20 changelog (#16742) | V | changelog only; historical rc.20 note superseded here |
+| 02 | 1c9159b97 | revert: perf(vapor): pass static component listeners directly on rawProps (#16703) (#16743) | V | contact: reverts listener getters; root-props plain-value contract comes from #51 |
+| 03 | 413e29a36 | revert: refactor(vapor): share reactive store primitives across props and slot props (#16697) (#16745) | V | contact: removes createSlotProps/createDynamicSlotProps; outlet factory comes from #52 |
+| 04 | a23e26c54 | fix(runtime-vapor): read slot props on use again (#16747) | V | pass-through: slot props read lazily; outlet view-slot tests pin it |
+| 05 | 92941da6c | chore(ci): publish each commit preview from a single event (#16755) | V | no contact: Vue CI workflow only |
+| 06 | f7293cb89 | refactor(compiler-vapor): drop dead codegen paths | V | compiler-only: dead codegen paths; compiled fixtures pass |
+| 07 | 6b21a9f18 | refactor(compiler-vapor): drop unreachable transform guards | V | compiler-only: unreachable guards dropped |
+| 08 | fe0c91c71 | refactor(compiler-vapor): drop unused IR fields | V | no contact: unused compiler IR fields |
+| 09 | 0f2bacb1f | refactor(vapor): drop the unused refFor arg of setTemplateRefBinding | V | no contact: setTemplateRefBinding refFor removed |
+| 10 | 3980fa1d9 | fix(runtime-vapor): re-arm a fired once listener after its handler is removed | V | pass-through: once listener re-arm; our native once usage has no fired latch |
+| 11 | 340d6feb3 | refactor(runtime-vapor): drop unused createTextNode and DynamicFragment exports | V | no contact: unused runtime-vapor value exports dropped (DynamicFragment type restored by #50) |
+| 12 | f9e07a1e2 | refactor(runtime-vapor): drop the v-for selector generation counter | V | pass-through: v-for selector generation counter removed |
+| 13 | 02f9fa94d | refactor(runtime-vapor): drop stale hydration paths | V | no contact: stale hydration internals removed |
+| 14 | 16027c8e1 | refactor(runtime-vapor): trim component, async, custom element and HMR glue | V | pass-through: component/async/custom-element/HMR glue trimmed |
+| 15 | af17f2d21 | refactor(runtime-vapor): render dynamic TransitionGroup with DynamicFragment | V | pass-through: dynamic TransitionGroup uses DynamicFragment |
+| 16 | 085a13aa1 | refactor(runtime-vapor): drop dynamic fragment and slot outlet flags, reuse useTransitionState | V | pass-through: fragment/slot flags removed; outlet anchor tests pass |
+| 17 | 7819182a8 | refactor(runtime-vapor): drop the template clone and render effect fast paths | V | pass-through: template clone and render-effect fast paths dropped |
+| 18 | 42afb8b07 | refactor(runtime-vapor): mark only delegated event invokers | V | pass-through: delegated invoker marking only; our events are lib-owned |
+| 19 | ee0036659 | refactor(vapor): sync selects with a MutationObserver on their options | V | pass-through: selects sync via MutationObserver; no Vue select v-model in src/examples |
+| 20 | b2cff7008 | fix(compiler-vapor): preserve the order of lifted v-for bindings (#16767) | V | compiler-only: lifted v-for binding order |
+| 21 | 030e187db | perf(runtime-vapor): fix tree-shaking of unused async components and optional paths | V | pass-through: async tree-shaking marker; no own typo, /vapor wiring unchanged |
+| 22 | 93ab3c121 | perf(runtime-vapor): keep v-show and custom element prop paths out of plain interop bundles | V | bundle-only: v-show/custom-element paths out of interop bundles |
+| 23 | 4b2141274 | perf(runtime-core): keep vapor interop branches and flags out of non-vapor builds | V | no contact: removed internal core exports are not imported here |
+| 24 | 1d52b8332 | fix(compiler-vapor): map v-for selector getters to their template position | V | compiler-only: v-for selector source maps |
+| 25 | 49b02e544 | refactor(compiler-vapor): drop the dead isTS plugin injection, vBind loc and placeholder error code | V | compiler-only: dead isTS/vBind/error code dropped |
+| 26 | 48efd019a | refactor(runtime-vapor): drop the ForBlock scope getter, redundant transition checks and unused internal exports | V | no contact: internal exports/ForBlock scope dropped; elementOf nodes/block stay |
+| 27 | 970bf6e37 | refactor(runtime-vapor): drop the createInvoker export | V | no contact: createInvoker export dropped |
+| 28 | c3b78ca0c | refactor(runtime-vapor): invoke interop fragment hooks with invokeArrayFns | V | pass-through: interop fragment hooks use invokeArrayFns |
+| 29 | 214d32eb1 | refactor(runtime-vapor): reuse watch for the KeepAlive filter | V | contact: KeepAlive filter reuses watch; probe shows full KeepAlive brings watch (3.8 KB brotli), simple does not; VcTransition comments updated and post-unmount toggle fixed |
+| 30 | e1bc88743 | perf(runtime-vapor): drop the deep traverse from the checkbox model | V | pass-through: checkbox model deep traverse dropped; no Vue checkbox model here |
+| 31 | 85b852179 | perf(runtime-vapor): skip the root chain walk when v-show targets an element | V | pass-through: v-show element fast path; our show writes directly |
+| 32 | 4d9eee1b4 | perf(runtime-vapor): bind emit and expose on first use | V | pass-through: lazy emit/expose getters; mount-exposed and widget tests pin |
+| 33 | 4f8ac17dc | perf(runtime-vapor): create propsValues on the first delivery that needs it | V | pass-through: propsValues lazy allocation |
+| 34 | dd852c3b9 | perf(runtime-vapor): pass static props with a string class straight through | V | pass-through: static string class fast path |
+| 35 | 2994514e8 | perf(runtime-vapor): store rawValues and propsValues in plain objects | V | pass-through: Vue plain rawValues/propsValues; we keep dict prototype safety |
+| 36 | 8f7789fde | perf(runtime-vapor): merge initial fallthrough detection into props delivery | V | pass-through: initial fallthrough detection merged |
+| 37 | f25e29454 | perf(runtime-vapor): add fast path for static-key collectProps | V | pass-through: static-key collectProps fast path |
+| 38 | 0f0fac3bd | perf(runtime-vapor): share initial propsValues with rawValues and iterate records directly | V | contact: rootProps plain object path; root-props test and API docs updated |
+| 39 | ba187a529 | perf(runtime-vapor): skip batching in deliverInputs when no subscribers exist | V | pass-through: skip empty batching; untracked fast path is a separate lead |
+| 40 | 616da5fb7 | perf(runtime-vapor): avoid array and context allocations during component setup | V | pass-through: setup allocation reductions; our composable array allocation leads recorded |
+| 41 | 66eb588e0 | perf(runtime-vapor): skip $root metadata stamping when component has no fallthrough | V | pass-through: root metadata stamping skipped |
+| 42 | 562bee38b | perf(runtime-vapor): fast-path initial renderEffect in prod | V | pass-through: initial renderEffect prod fast path |
+| 43 | 7a325ffd6 | perf(vapor): share row scope and fast-clear component v-for lists | V | pass-through: shared ForBlock scope; no component v-for fixture here |
+| 44 | 5209c504a | perf(runtime-vapor): place createFor anchor upfront for initial mounts | V | pass-through: createFor anchor upfront |
+| 45 | 17fef808a | perf(runtime-vapor): cache wrapped reactive items during createFor key scan | V | pass-through: createFor key scan caching |
+| 46 | 177527e1e | perf(vapor): lift key-only component props in v-for to once | V | compiler-only: key-only component v-for props once |
+| 47 | 61286016f | perf(runtime-vapor): reuse unchanged component props | V | contact: reused props; outlet view-slot factory and VcTransition fixed props pass |
+| 48 | 37df580c9 | test(benchmark): add Chromium VDOM vs Vapor and revision benchmarks | V | no contact: Vue private Chromium benchmark workspace |
+| 49 | 10549d0a4 | perf(runtime): precompute prop cast flags and avoid dictionary rawCastValues (#16786) | V | no contact: prop cast flags/rawCastValues internals |
+| 50 | 95ec21476 | types(runtime-vapor): export DynamicFragment type (#16802) | V | type contact: DynamicFragment type exported; consumer declarations typecheck |
+| 51 | 808ac710d | perf(vapor): optimize component props passing and async delivery (#16797) | V | contact: component props plain object or one factory; root props follow createApp plain values; outlet view slot, tests and docs updated |
+| 52 | 5e7c1cdff | refactor(vapor): deliver slot props asynchronously via single factory (#16798) | V | contact: slot props single factory; createSlotProps removed; outlet writes createSlot factory |
+| 53 | bb97ab809 | perf(runtime-core): queue post jobs with a negative id apart from the rest (#16750) | V | no contact: post jobs negative id scheduler internals |
+| 54 | f7966b57c | fix(runtime-vapor): select a disabled placeholder option for an empty value (#16789) | V | pass-through: disabled placeholder select fix; our restore always assigns and no Vapor select template exists |
+| 55 | 9301c6f99 | fix(runtime-vapor): sync Transition props before its content updates (#16791) | V | pass-through: Transition props sync; VcTransition static non-show props is a recorded lead |
+| 56 | 4e0e92e74 | fix(suspense): set template refs before mounted hooks and post effects (#16792) | V | pass-through: Suspense refs before mounted/post effects; blade ref invariant benefits |
+| 57 | 577196c48 | fix(watch): keep post watchers alive after a discarded suspense branch (#16793) | V | pass-through: post watchers across discarded Suspense branch; no post watch in src |
+| 58 | fca1335d7 | feat(runtime-vapor): expose slot outlet and for fragment predicates (#16811) | V | feature: fragment predicates exported and pinned in bundler-entry test |
+| 59 | 6b1c02c06 | fix(runtime-vapor): call onActivated on first page visit in production (#16819) | V | pass-through: onActivated on first production visit; guard hook wiring unchanged |
+| 60 | d701f1922 | feat(vue): add a runtime build without vapor for server bundles (#16822) | V | feature: server runtime build without Vapor pinned and documented; SSR modules must use /vue |
+| 61 | e2d0d44b2 | fix(runtime-vapor): hydrate select value from v-bind and attrs (#16824) | V | pass-through: select hydration from v-bind/attrs |
+| 62 | 4c86a9cd5 | fix(transition): keep a vapor slot mounted during its own out-in leave (#16823) | V | pass-through: vapor slot out-in leave; outlet view-slot out-in test added |
+| 63 | f94af95d8 | fix(runtime-vapor): render deferred branches after a vdom slot leave (#16826) | V | pass-through: deferred branches after vdom slot leave |
+| 64 | 58271ef8e | perf(vapor): avoid mergeProps copy for single v-bind and v-on | V | compiler-only: avoid mergeProps copy; transition merge fixture pins factory shape |
+| 65 | 805502323 | perf(vapor): avoid fallthrough attrs copies and prop patch allocations | V | pass-through: fallthrough attrs copies avoided; same-shape dict findings fixed in our modules |
+| 66 | e550d4b9b | perf(vapor): schedule render effects directly and fast-path fixed prop updates | V | pass-through: direct render-effect scheduling and fixed prop updates |
+| 67 | a3e5bc5c4 | perf(reactivity): store Dep.subs as a plain field and clean up in unlink | V | no contact: Dep subs plain field and unlink cleanup |
+| 68 | db83a6fd7 | perf(vapor): avoid redundant checks in componentProps hot paths | V | pass-through: componentProps redundant checks; same-shape inherited-key findings fixed in forms/schemas/router/http |
+| 69 | 47c07f8bf | fix(runtime-core): reactivate kept-alive vdom content during its leave (#16829) | V | pass-through: reactivate kept-alive vdom content during leave |
+| 70 | 7754a787f | fix(runtime-vapor): don't crash when a vdom component with a slot root leaves (#16830) | V | pass-through: vdom component with slot root leave crash fix |
+| 71 | c2108a247 | perf(reactivity): avoid proxy type and enumeration traps in traverse (#16831) | V | no contact: reactivity traverse avoids proxy traps; no deep watch in src |
+| 72 | 75554fb0f | perf(runtime-core): call SSR setters directly for a single runtime | V | pass-through: SSR setters direct for one runtime |
+| 73 | 9bcfb54ed | perf(runtime-vapor): defer batching for fixed-key slot props | V | contact: fixed-key slot props deferred batching; outlet view-slot fixed key factory uses it |
+| 74 | a7a04b9d7 | perf(compiler-vapor): cache repeated v-for ref reads in props factories | V | compiler-only: cached v-for ref reads in props factories |
+| 75 | 01a2cc3af | test(benchmark): cover ten dynamic props with mixed types and defaults | V | no contact: Vue benchmark fixtures |
+| 76 | f8b565f8f | fix(runtime-vapor): finish the leave of a component with a slot root | V | pass-through: finish leave of component with slot root; VcTransition pending callback retention fixed from same shape |
+| 77 | 196730a13 | fix(runtime-vapor): transition the fallback of a slot root under a vdom Transition | V | pass-through: transition fallback of slot root under vdom Transition |
+| 78 | 93954e30b | fix(runtime-vapor): keep the fallback of a hydrated slot root leaving as content arrives | V | pass-through: hydrated slot-root fallback leave |
+| 79 | 0b2d4b8ed | fix(runtime-vapor): animate the rows of a vdom slot in TransitionGroup (#16834) | V | pass-through: TransitionGroup rows of vdom slot animate |
+| 80 | e3f801ed4 | fix(reactivity): check the skip flag before unwrapping in traverse (#16845) | V | no contact: traverse skip flag before unwrapping |
+| 81 | 8b26bddc0 | release: v3.6.0-rc.21 | V | release: rc.21 CHANGELOG and version fields only |
+
+#### 36.F64.2 Side-by-side readings
+
+The five readers covered core/runtime, compiler, bindings, router, store and
+examples, reading each commit diff with context and checking our code and
+tests. The contact rows are in 36.F64.1. Findings changed code in five places:
+the VcTransition lifecycle and retention paths; the delegated click and
+preheat paths; the prototype-key helpers; the SSR `/vapor` documentation; and
+the new rc.21 feature pins. The KeepAlive `watch` finding changed no import:
+on rc.21 a full VaporKeepAlive carries `watch` again (+3.84-3.91 KB brotli
+over a simple KeepAlive in a Vite production probe), while simple or absent
+KeepAlive pays none, so `VcTransition` and `routerFacts` keep their `effect`
+shape and narrow the claim to those shapes. The `VcTransition` non-`show`
+props lead and the untested combined select shape are left open with reasons
+above.
+
 ## 37. Release notes as first written, v0.1.0 to v1.26.0 (moved from CHANGELOG.md, 2026-10-28)
 
 Each release note below is the text CHANGELOG.md carried until 2026-10-28, moved here verbatim, with its headings one level down. CHANGELOG.md now keeps one line per change for these releases, in the shape of v1.27.0 and later, and points here for the rest: the mechanism, the measurements, the tests and the story of each fix. A stamp marker in this text is pinned to its own release (`vc:name@1.18`), so it keeps the number that was true then.

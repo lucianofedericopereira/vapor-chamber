@@ -628,7 +628,10 @@ export function createRouter<TName extends string = string>(options: RouterOptio
     forward: () => history.go(1),
     go: (delta) => history.go(delta),
     setQuery: (patch: QueryPatch, opts = {}) =>
-      engine.setQuery(patch, opts, (key) => resolveQueryHistory(key, currentLeafDefs()[key])),
+      engine.setQuery(patch, opts, (key) => {
+        const defs = currentLeafDefs();
+        return resolveQueryHistory(key, Object.hasOwn(defs, key) ? defs[key] : undefined);
+      }),
     setRouteData: engine.setRouteData,
     beforeEach: (guard) => scoped(engine.beforeEach(guard)),
     afterEach: (hook) => scoped(engine.afterEach(hook)),

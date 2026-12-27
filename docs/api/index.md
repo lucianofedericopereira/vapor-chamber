@@ -45,7 +45,7 @@ install it with `bus.use()`.
 
 ### bindCommands
 
-**Function** - [src/command-binding.ts:834](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L834)
+**Function** - [src/command-binding.ts:839](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/command-binding.ts#L839)
 
 ```ts
 bindCommands(root: Element | Document, options: { bus: BaseBus; }) => () => void
@@ -116,7 +116,7 @@ the markup and warns in development. Returns `unbind()`.
 
 ### busApiSchema
 
-**Function** - [src/schema.ts:606](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L606)
+**Function** - [src/schema.ts:608](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L608)
 
 ```ts
 busApiSchema() => Record<string, { description: string; params: Record<string, string>; returns: string; }>
@@ -383,7 +383,7 @@ if (result.ok) console.log(result.value); // { name: 'Alice', ... }
 
 ### createAsyncSchemaCommandBus
 
-**Function** - [src/schema.ts:531](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L531)
+**Function** - [src/schema.ts:532](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L532)
 
 ```ts
 createAsyncSchemaCommandBus<S extends BusSchema>(schema: S, options?: AsyncSchemaCommandBusOptions) => AsyncSchemaCommandBus<InferMap<S>>
@@ -602,7 +602,7 @@ realtime.dispose();
 
 ### createFormBus
 
-**Function** - [src/form.ts:273](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/form.ts#L273)
+**Function** - [src/form.ts:275](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/form.ts#L275)
 
 ```ts
 createFormBus<T extends Record<string, any>>(options: FormBusOptions<T>) => FormBus<T>
@@ -615,7 +615,7 @@ authGuard, etc.) intercept them like any other command.
 
 ### createHttpClient
 
-**Function** - [src/http.ts:1168](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L1168)
+**Function** - [src/http.ts:1170](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L1170)
 
 ```ts
 createHttpClient(instanceDefaults?: Partial<HttpRequestConfig>) => HttpClient
@@ -670,7 +670,7 @@ createReaction('cartAdd', 'inventoryCheck', {
 
 ### createSchemaCommandBus
 
-**Function** - [src/schema.ts:577](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L577)
+**Function** - [src/schema.ts:579](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L579)
 
 ```ts
 createSchemaCommandBus<S extends BusSchema>(schema: S, options?: SchemaCommandBusOptions) => SchemaCommandBus<InferMap<S>>
@@ -1039,7 +1039,7 @@ const systemPrompt = `When the bus returns an error, use this table:\n${describe
 
 ### describeSchema
 
-**Function** - [src/schema.ts:446](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L446)
+**Function** - [src/schema.ts:447](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L447)
 
 ```ts
 describeSchema(schema: BusSchema) => string
@@ -1505,7 +1505,7 @@ input.addEventListener('input', async () => {
 
 ### postCommand
 
-**Function** - [src/http.ts:789](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L789)
+**Function** - [src/http.ts:791](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L791)
 
 ```ts
 postCommand<T = unknown>(url: string, body: unknown, config?: HttpConfig) => Promise<HttpResponse<T>>
@@ -1589,7 +1589,7 @@ defineChamberStore('cart', { state, reducers, persist: saveTo({ key: 'vc:cart' }
 
 ### schemaLogger
 
-**Function** - [src/schema.ts:353](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L353)
+**Function** - [src/schema.ts:354](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L354)
 
 ```ts
 schemaLogger(schema: BusSchema, options?: SchemaLoggerOptions) => PluginParts
@@ -1597,7 +1597,7 @@ schemaLogger(schema: BusSchema, options?: SchemaLoggerOptions) => PluginParts
 
 ### schemaValidator
 
-**Function** - [src/schema.ts:296](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L296)
+**Function** - [src/schema.ts:297](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L297)
 
 ```ts
 schemaValidator(schema: BusSchema) => PluginParts
@@ -1752,7 +1752,7 @@ bus.use(supersede({ actions: ['productSearch'] }));
 
 ### synthesize
 
-**Function** - [src/schema.ts:426](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L426)
+**Function** - [src/schema.ts:427](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L427)
 
 ```ts
 synthesize(schema: BusSchema, bus: CommandBus | AsyncCommandBus, text: string, options?: SynthesizeOptions) => Promise<CommandResult>
@@ -1776,7 +1776,7 @@ const result = await synthesize(schema, bus, 'add 2 of item 5', {
 
 ### toAnthropicTools
 
-**Function** - [src/schema.ts:269](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L269)
+**Function** - [src/schema.ts:270](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L270)
 
 ```ts
 toAnthropicTools(schema: BusSchema) => AnthropicTool[]
@@ -1784,7 +1784,7 @@ toAnthropicTools(schema: BusSchema) => AnthropicTool[]
 
 ### toOpenAITools
 
-**Function** - [src/schema.ts:277](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L277)
+**Function** - [src/schema.ts:278](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L278)
 
 ```ts
 toOpenAITools(schema: BusSchema) => OpenAITool[]
@@ -1792,7 +1792,7 @@ toOpenAITools(schema: BusSchema) => OpenAITool[]
 
 ### toTools
 
-**Function** - [src/schema.ts:288](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L288)
+**Function** - [src/schema.ts:289](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L289)
 
 ```ts
 toTools(schema: BusSchema, provider?: "anthropic" | "openai") => AnthropicTool[] | OpenAITool[]
@@ -2724,7 +2724,7 @@ export type AsyncHook = (cmd: Command, result: CommandResult) => void | Promise<
 
 ### AsyncSchemaCommandBus
 
-**Type alias** - [src/schema.ts:512](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L512)
+**Type alias** - [src/schema.ts:513](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L513)
 
 ```ts
 export type AsyncSchemaCommandBus<M extends CommandMap = CommandMap> = AsyncCommandBus<M> & {
@@ -2738,7 +2738,7 @@ export type AsyncSchemaCommandBus<M extends CommandMap = CommandMap> = AsyncComm
 
 ### AsyncSchemaCommandBusOptions
 
-**Type alias** - [src/schema.ts:502](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L502)
+**Type alias** - [src/schema.ts:503](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L503)
 
 ```ts
 export type AsyncSchemaCommandBusOptions = AsyncCommandBusOptions & { validate?: boolean };
@@ -3348,7 +3348,7 @@ still answers by this mode.
 
 ### DownloadResult
 
-**Type alias** - [src/http.ts:924](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L924)
+**Type alias** - [src/http.ts:926](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L926)
 
 ```ts
 export type DownloadResult = {
@@ -3654,7 +3654,7 @@ export type HttpBatchOptions = {
 
 ### HttpClient
 
-**Type alias** - [src/http.ts:940](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L940)
+**Type alias** - [src/http.ts:942](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L942)
 
 ```ts
 export type HttpClient = {
@@ -3782,7 +3782,7 @@ What it does beyond a bare `fetch`:
 
 ### HttpMethod
 
-**Type alias** - [src/http.ts:859](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L859)
+**Type alias** - [src/http.ts:861](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L861)
 
 ```ts
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -3790,7 +3790,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 ### HttpRequestConfig
 
-**Type alias** - [src/http.ts:862](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L862)
+**Type alias** - [src/http.ts:864](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L864)
 
 ```ts
 export type HttpRequestConfig = HttpConfig & {
@@ -4030,7 +4030,7 @@ the bus validates and lists. tests/schema-camel-keys.test.ts.
 
 ### InterceptorManager
 
-**Type alias** - [src/http.ts:935](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L935)
+**Type alias** - [src/http.ts:937](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L937)
 
 ```ts
 export type InterceptorManager<T> = {
@@ -4051,7 +4051,7 @@ Listener callback for on() subscriptions (wildcard-capable)
 
 ### LlmAdapter
 
-**Type alias** - [src/schema.ts:397](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L397)
+**Type alias** - [src/schema.ts:398](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L398)
 
 ```ts
 export type LlmAdapter = (
@@ -4472,7 +4472,7 @@ Receives every report with the formatter's arguments.
 
 ### ResponseType
 
-**Type alias** - [src/http.ts:860](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L860)
+**Type alias** - [src/http.ts:862](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L862)
 
 ```ts
 export type ResponseType = 'json' | 'blob' | 'text';
@@ -4540,7 +4540,7 @@ or an attempt count.
 
 ### SafeResult
 
-**Type alias** - [src/http.ts:918](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L918)
+**Type alias** - [src/http.ts:920](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/http.ts#L920)
 
 ```ts
 export type SafeResult<T = unknown> = {
@@ -4580,7 +4580,7 @@ What `saveTo` takes.
 
 ### SchemaCommandBus
 
-**Type alias** - [src/schema.ts:504](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L504)
+**Type alias** - [src/schema.ts:505](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L505)
 
 ```ts
 export type SchemaCommandBus<M extends CommandMap = CommandMap> = CommandBus<M> & {
@@ -4594,7 +4594,7 @@ export type SchemaCommandBus<M extends CommandMap = CommandMap> = CommandBus<M> 
 
 ### SchemaCommandBusOptions
 
-**Type alias** - [src/schema.ts:490](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L490)
+**Type alias** - [src/schema.ts:491](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L491)
 
 ```ts
 export type SchemaCommandBusOptions = CommandBusOptions & {
@@ -4730,7 +4730,7 @@ export type SupersedeOptions = {
 
 ### SynthesizeOptions
 
-**Type alias** - [src/schema.ts:403](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L403)
+**Type alias** - [src/schema.ts:404](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L404)
 
 ```ts
 export type SynthesizeOptions = {
@@ -4753,7 +4753,7 @@ Extract the target type for action A from a CommandMap. Used in typed bus interf
 
 ### ToolCallInput
 
-**Type alias** - [src/schema.ts:469](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L469)
+**Type alias** - [src/schema.ts:470](https://github.com/lucianofedericopereira/vapor-chamber/blob/main/src/schema.ts#L470)
 
 ```ts
 export type ToolCallInput = {

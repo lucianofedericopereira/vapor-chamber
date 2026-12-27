@@ -65,6 +65,10 @@ export type VcTransitionObservations = {
     logAfterUnmount: string[];
     present: boolean;
   };
+  unmountQueued: {
+    logAfterUnmount: string[];
+    present: boolean;
+  };
   timeout: {
     leave: { presentBefore: boolean; present: boolean; log: string[]; warnings: number };
     enter: { log: string[]; warnings: number };
@@ -406,6 +410,24 @@ export async function runVcTransitionObservations(
   timersE.restore();
   me.done();
 
+  // (o) unmount after a show update has queued VcTransition's deferred toggle:
+  // the stopped effect still runs its getter when run() is called directly, so
+  // the queued toggle must check disposal and dispatch nothing.
+  const q = recorder('sync', 'modal');
+  const sq = v.reactive({ open: true, label: 'panel' });
+  const mq = mount(code.panel, { s: sq, bus: q.bus });
+  q.take();
+  const stopUnmountWatcher = v.watch(
+    () => sq.open,
+    () => mq.unmount(),
+    { flush: 'post' },
+  );
+  sq.open = false;
+  await settle();
+  stopUnmountWatcher();
+  const unmountQueued = { logAfterUnmount: q.take(), present: mq.present() };
+  mq.done();
+
   // (f) a handler that never settles must not strand the element.
   const never = new Promise<void>(() => {});
   const warnF = captureWarnings();
@@ -539,6 +561,7 @@ export async function runVcTransitionObservations(
     reopenMidLeave: { whileLeaving: dWhile, afterReopen: dReopen, afterOldLeaveAnswers: dAfterOld, closedAgain: dClosedAgain },
     closeMidEnter,
     unmountMidLeave,
+    unmountQueued,
     timeout: { leave: timeoutLeave, enter: timeoutEnter },
     rejects,
     syncBusPromise,

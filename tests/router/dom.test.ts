@@ -127,6 +127,26 @@ describe('installDomIntegration - click interception', () => {
     teardown();
   });
 
+  it('follows composedPath when a click is retargeted to a shadow host', () => {
+    const anchor = document.createElement('a');
+    anchor.href = '/admin/shadow';
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const inner = document.createElement('span');
+    root.appendChild(inner);
+    anchor.appendChild(host);
+    document.body.appendChild(anchor);
+    const navigate = vi.fn();
+    const teardown = installDomIntegration({ base: '/admin', canHandle: () => true, navigate });
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    Object.defineProperty(event, 'target', { value: host });
+    Object.defineProperty(event, 'composedPath', { value: () => [inner, root, host, anchor, document] });
+    document.dispatchEvent(event);
+
+    expect(navigate).toHaveBeenCalledWith('/shadow', false);
+    teardown();
+  });
+
   it('does nothing after teardown', () => {
     const anchor = document.createElement('a');
     anchor.href = '/admin/products';
@@ -522,6 +542,22 @@ describe('preheatIdle - environment branches', () => {
     await new Promise((r) => setTimeout(r, 10));
 
     expect(order).toEqual([1]);
+    delete (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
+    Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+  });
+
+  it('cancelled before load, the load listener comes off and nothing is scheduled', async () => {
+    Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
+    const idle = vi.fn((cb: () => void) => cb());
+    (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback = idle;
+    const factory = vi.fn(async () => {});
+    const cancel = preheatIdle([factory]);
+    cancel();
+    window.dispatchEvent(new Event('load'));
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(idle).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
     delete (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
     Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
   });
