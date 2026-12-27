@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/vapor-chamber.png" alt="Vapor Chamber">
+  <img src="assets/logo.png" alt="Vapor Chamber">
 </p>
 
 <p align="center">

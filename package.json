@@ -176,6 +176,7 @@
     "!scripts/ab",
     "!scripts/bench-bands.mjs",
     "contract",
+    "assets/logo.png",
     "ROADMAP.md",
     "CHANGELOG.md",
     "LICENSE"
